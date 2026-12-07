@@ -1,0 +1,51 @@
+{
+  "ok": true,
+  "blockedByHardCap": false,
+  "hardCapUsd": 5,
+  "accruedUsd": 0.31271,
+  "totalRunCostUsd": 0.31271,
+  "costUsdKind": "estimated",
+  "model": "claude-opus-4-8",
+  "wordCount": 590,
+  "chapters": 2,
+  "memoChars": 13810,
+  "rubricChars": 13773,
+  "calls": [
+    {
+      "role": "memo_generation",
+      "model": "claude-opus-4-8",
+      "inputTokens": 6786,
+      "outputTokens": 4710,
+      "cachedTokens": 0,
+      "cacheCreationTokens": 0,
+      "costUsd": 0.15168,
+      "durationMs": 82972
+    },
+    {
+      "role": "rubric_generation",
+      "model": "claude-opus-4-8",
+      "inputTokens": 6466,
+      "outputTokens": 5148,
+      "cachedTokens": 0,
+      "cacheCreationTokens": 0,
+      "costUsd": 0.16103,
+      "durationMs": 52997
+    }
+  ],
+  "pricingNote": {
+    "profile": "anthropic_opus_4_8_2026_09",
+    "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+    "opus_rates": {
+      "input": 5,
+      "output": 25,
+      "cacheRead": 0.5,
+      "cacheWrite5m": 6.25
+    }
+  },
+  "fixture": {
+    "id": "synthetic-harbor-signal-ch1-2",
+    "title": "Harbor Signal (synthetic audit sample)",
+    "chapters": 2
+  },
+  "sourceArtifact": "literary-agent-two-chapter-audit-memo-v1-2026-12-07T14-36-00-671Z.json"
+}

@@ -215,3 +215,59 @@ describe("normalizeCommercialMemoStatistics — stale version mismatch", () => {
     assert.equal(validateWordCountClaims(PRODUCTION_FAILURE_MEMO, STALE_CANONICAL).valid, true);
   });
 });
+
+describe("normalizeCommercialMemoStatistics — afterModelRepair salvage", () => {
+  it("strict mode still fails closed on leftover current-total drift", () => {
+    const memo = `${PROD_OPENING}
+
+The draft currently runs 98,112 words.`;
+    const result = normalizeCommercialMemoStatistics({
+      memoContent: memo,
+      canonicalWordCount: PROD_CANONICAL,
+    });
+    assert.equal(result.ok, false);
+  });
+
+  it("after model repair, rewrites leftover current-total numbers to canonical", () => {
+    const memo = `${PROD_OPENING}
+
+The draft currently runs 98,112 words. Watch positioning at that length.`;
+    const result = normalizeCommercialMemoStatistics({
+      memoContent: memo,
+      canonicalWordCount: PROD_CANONICAL,
+      afterModelRepair: true,
+    });
+    assert.equal(result.ok, true, result.ok ? "" : result.error);
+    assert.doesNotMatch(result.content, /98,112/);
+    assert.match(result.content, /108,296 words/);
+    const gate = validateMemoBeforeRubric({
+      memoContent: result.content,
+      canonicalWordCount: PROD_CANONICAL,
+      repairAttempted: true,
+    });
+    assert.equal(gate.ok, true, gate.error ?? "");
+  });
+
+  it("after model repair, salvages short-manuscript memos with wrong competing totals", () => {
+    const shortCanonical = 33_005;
+    const opening = canonicalManuscriptLengthSentence(shortCanonical);
+    const memo = `${opening}
+
+This 80,000-word thriller still needs a back half. The manuscript is incomplete at novella length.`;
+    const strict = normalizeCommercialMemoStatistics({
+      memoContent: memo,
+      canonicalWordCount: shortCanonical,
+    });
+    // May or may not fail in strict mode depending on hyphen descriptor rewrite;
+    // afterModelRepair must succeed either way.
+    const salvaged = normalizeCommercialMemoStatistics({
+      memoContent: memo,
+      canonicalWordCount: shortCanonical,
+      afterModelRepair: true,
+    });
+    assert.equal(salvaged.ok, true, salvaged.ok ? "" : salvaged.error);
+    assert.match(salvaged.content, new RegExp(opening.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+    assert.doesNotMatch(salvaged.content, /80,000/);
+    void strict;
+  });
+});

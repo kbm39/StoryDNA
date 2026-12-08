@@ -238,13 +238,114 @@ function isSafelyNormalizableContradiction(contradiction: WordCountContradiction
   return false;
 }
 
+function claimedNumberPatterns(claimedWords: number): string[] {
+  const withCommas = formatCount(claimedWords);
+  const plain = String(claimedWords);
+  const patterns = [withCommas, plain];
+  if (claimedWords >= 1000 && claimedWords % 1000 === 0) {
+    patterns.push(`${claimedWords / 1000}k`, `${claimedWords / 1000}K`);
+  }
+  return [...new Set(patterns)];
+}
+
+/**
+ * After model repair: rewrite leftover wrong current-total numbers to the
+ * canonical count inside their quoted spans (or drop unsupported qualitative
+ * phrases). Does not invent editorial claims — only corrects numeric drift the
+ * model left behind so a paid repair is not discarded for salvageable leftovers.
+ */
+function salvageRemainingCurrentTotalsAfterRepair(
+  memo: string,
+  canonicalWordCount: number,
+): string {
+  let next = memo;
+  const canonicalText = formatCount(canonicalWordCount);
+  const validation = validateWordCountClaims(next, canonicalWordCount);
+
+  for (const contradiction of validation.contradictions) {
+    const type = contradiction.claimType ?? "current_total";
+    if (type !== "current_total") continue;
+    if (contradiction.quotation.startsWith("Multiple conflicting current-length totals")) {
+      continue;
+    }
+
+    // Unsupported qualitative phrases (no usable number): drop the sentence.
+    if (!contradiction.claimedWords || contradiction.claimedWords <= 0) {
+      const quoted = contradiction.quotation.trim();
+      if (quoted && next.includes(quoted)) {
+        next = next.replace(quoted, "").replace(/\n{3,}/g, "\n\n");
+      }
+      continue;
+    }
+
+    if (contradiction.claimedWords === canonicalWordCount) continue;
+
+    const quoted = contradiction.quotation;
+    if (!quoted || !next.includes(quoted)) continue;
+
+    let rewritten = quoted;
+    for (const pattern of claimedNumberPatterns(contradiction.claimedWords)) {
+      const escaped = pattern.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const re = new RegExp(escaped);
+      if (re.test(rewritten)) {
+        rewritten = rewritten.replace(re, canonicalText);
+        break;
+      }
+    }
+    if (rewritten !== quoted) {
+      next = next.replace(quoted, rewritten);
+    }
+  }
+
+  return next.replace(/\n{3,}/g, "\n\n").trim();
+}
+
+function runDeterministicNormalizationPasses(
+  memo: string,
+  canonicalWordCount: number,
+): { memo: string; changed: boolean } {
+  let next = memo;
+  let changed = false;
+
+  const normalizedOpening = enforceSingleCanonicalOpening(next, canonicalWordCount);
+  if (normalizedOpening !== next) {
+    next = normalizedOpening;
+    changed = true;
+  }
+
+  const afterLinkedCuts = replaceLinkedCutResultingTotals(next, canonicalWordCount);
+  if (afterLinkedCuts !== next) {
+    next = afterLinkedCuts;
+    changed = true;
+  }
+
+  const afterCompoundCuts = replaceInvalidCompoundCutRanges(next, canonicalWordCount);
+  if (afterCompoundCuts !== next) {
+    next = afterCompoundCuts;
+    changed = true;
+  }
+
+  const afterInlineTotals = replaceStaleInlineTotalDescriptors(next, canonicalWordCount);
+  if (afterInlineTotals !== next) {
+    next = afterInlineTotals;
+    changed = true;
+  }
+
+  return { memo: next, changed };
+}
+
 /**
  * Deterministic memo statistics normalization after model repair.
  * Fail-closed when a remaining contradiction cannot be safely classified.
+ *
+ * When `afterModelRepair` is true, also salvage leftover current-total numeric
+ * drift the model left behind so the review is not discarded after a paid repair.
  */
 export function normalizeCommercialMemoStatistics(args: {
   memoContent: string;
   canonicalWordCount: number;
+  /** Enable stronger salvage only after a model repair pass. */
+  afterModelRepair?: boolean;
 }): MemoStatisticsNormalizationResult {
   const { canonicalWordCount } = args;
   if (canonicalWordCount <= 0) {
@@ -270,35 +371,30 @@ export function normalizeCommercialMemoStatistics(args: {
 
   let changed = memo !== memoBody;
 
-  const normalizedOpening = enforceSingleCanonicalOpening(memo, canonicalWordCount);
-  if (normalizedOpening !== memo) {
-    memo = normalizedOpening;
-    changed = true;
-  }
+  const firstPass = runDeterministicNormalizationPasses(memo, canonicalWordCount);
+  memo = firstPass.memo;
+  changed = changed || firstPass.changed;
 
-  const afterLinkedCuts = replaceLinkedCutResultingTotals(memo, canonicalWordCount);
-  if (afterLinkedCuts !== memo) {
-    memo = afterLinkedCuts;
-    changed = true;
-  }
-
-  const afterCompoundCuts = replaceInvalidCompoundCutRanges(memo, canonicalWordCount);
-  if (afterCompoundCuts !== memo) {
-    memo = afterCompoundCuts;
-    changed = true;
-  }
-
-  const afterInlineTotals = replaceStaleInlineTotalDescriptors(memo, canonicalWordCount);
-  if (afterInlineTotals !== memo) {
-    memo = afterInlineTotals;
-    changed = true;
-  }
-
-  const validation = validateWordCountClaims(memo, canonicalWordCount);
-
-  const content = joinMemoAndRubricTail(memo, rubricTail);
+  let validation = validateWordCountClaims(memo, canonicalWordCount);
+  let content = joinMemoAndRubricTail(memo, rubricTail);
   if (validation.valid && hasExactCanonicalStatement(content, canonicalWordCount)) {
     return { ok: true, content, changed };
+  }
+
+  if (args.afterModelRepair) {
+    const salvaged = salvageRemainingCurrentTotalsAfterRepair(memo, canonicalWordCount);
+    if (salvaged !== memo) {
+      memo = salvaged;
+      changed = true;
+    }
+    const secondPass = runDeterministicNormalizationPasses(memo, canonicalWordCount);
+    memo = secondPass.memo;
+    changed = changed || secondPass.changed;
+    validation = validateWordCountClaims(memo, canonicalWordCount);
+    content = joinMemoAndRubricTail(memo, rubricTail);
+    if (validation.valid && hasExactCanonicalStatement(content, canonicalWordCount)) {
+      return { ok: true, content, changed };
+    }
   }
 
   const unclassifiedContradictions = validation.contradictions.filter(

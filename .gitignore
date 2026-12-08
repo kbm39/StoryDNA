@@ -59,3 +59,6 @@ next-env.d.ts
 
 # Paid Literary Agent two-chapter audit artifacts
 .literary-agent-audit-results/
+
+# Developmental Editor hard-capped dry draft artifacts
+.developmental-editor-draft-results/

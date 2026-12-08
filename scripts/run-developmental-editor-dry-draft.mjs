@@ -76,7 +76,7 @@ if (args.help) {
   ANTHROPIC_API_KEY=... node --import ./scripts/test-path-alias.mjs --experimental-strip-types \\
     scripts/run-developmental-editor-dry-draft.mjs \\
     --ack I-ACKNOWLEDGE-DEVELOPMENTAL-EDITOR-DRY-DRAFT-SPEND \\
-    [--hard-cap 2] [--model claude-sonnet-4] [--chapters 1|2] \\
+    [--hard-cap 2] [--model claude-opus-4-8] [--chapters 1|2] \\
     [--manuscript path/to/text-or-.docx] [--brief path/to/brief.json] [--title "..."]`);
   process.exit(0);
 }
@@ -109,7 +109,7 @@ console.log(
   JSON.stringify(
     {
       hardCapUsd: args.hardCap,
-      model: args.model ?? "(module default sonnet)",
+      model: args.model ?? "(module default opus-4-8)",
       chapters: args.chapters,
       apiKeyPresent: Boolean(process.env.ANTHROPIC_API_KEY),
       manuscriptPath: args.manuscriptPath ?? "(synthetic fixture)",

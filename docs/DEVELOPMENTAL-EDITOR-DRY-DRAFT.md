@@ -15,7 +15,7 @@ Optional:
 - `--manuscript path/to/file.txt|.docx` — requires `CHAPTER …` headings; sends first 1–2 chapters only
 - `--brief path/to/brief.json` — a `DevelopmentalBrief` JSON (from handoff intake)
 - `--chapters 1|2` — excerpt gate (default 2)
-- `--model claude-sonnet-4` (default) or another Anthropic model still under the cap
+- `--model claude-opus-4-8` (default) or another Anthropic model still under the cap
 
 Without `--manuscript` / `--brief`, uses the synthetic Harbor Signal fixture + fixture brief.
 

@@ -43,7 +43,7 @@ describe("developmental editor dry draft", () => {
     });
     const estimatedInputTokens = estimateInputTokensForHardCap(prompt.length, 2_000);
     const worst = estimateWorstCaseCallUsd({
-      model: "claude-sonnet-4",
+      model: "claude-opus-4-8",
       estimatedInputTokens,
       maxOutputTokens: DEVELOPMENTAL_EDITOR_DRY_DRAFT_MAX_TOKENS,
     });

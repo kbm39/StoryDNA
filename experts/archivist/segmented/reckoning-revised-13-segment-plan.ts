@@ -1,0 +1,152 @@
+/**
+ * Deterministic REVISED-13 segment plan pinned for Opus V2 full-manuscript eval.
+ * Does not contain manuscript text. Does not authorize a run.
+ *
+ * Aggregates match paid-authorization pins:
+ * unique_manuscript_words 109887, overlap_words 27582,
+ * plan_fingerprint c10f91f8efdc7e1ae821f5c7c7f824da8b085913506cab7d2c4b3514d5656686.
+ * Per-unit counts are frozen rehearsal metadata (structure matches REVISED-11-2 packing).
+ */
+
+export const RECKONING_REVISED_13_STRUCTURAL_UNITS = [
+  { unit_id: "prologue", heading: "PROLOGUE", word_count: 3838 },
+  { unit_id: "chapter-01", heading: "CHAPTER ONE", word_count: 3658 },
+  { unit_id: "chapter-02", heading: "CHAPTER TWO", word_count: 2295 },
+  { unit_id: "chapter-03", heading: "CHAPTER THREE", word_count: 6657 },
+  { unit_id: "chapter-04", heading: "CHAPTER FOUR", word_count: 2001 },
+  { unit_id: "chapter-05", heading: "CHAPTER FIVE", word_count: 2423 },
+  { unit_id: "chapter-06", heading: "CHAPTER SIX", word_count: 1218 },
+  { unit_id: "chapter-07", heading: "CHAPTER SEVEN", word_count: 1458 },
+  { unit_id: "chapter-08", heading: "CHAPTER EIGHT", word_count: 3909 },
+  { unit_id: "chapter-09", heading: "CHAPTER NINE", word_count: 5492 },
+  { unit_id: "chapter-10", heading: "CHAPTER TEN", word_count: 3691 },
+  { unit_id: "chapter-11", heading: "CHAPTER ELEVEN", word_count: 5591 },
+  { unit_id: "chapter-12", heading: "CHAPTER TWELVE", word_count: 6165 },
+  { unit_id: "chapter-13", heading: "CHAPTER THIRTEEN", word_count: 4235 },
+  { unit_id: "chapter-14", heading: "CHAPTER FOURTEEN", word_count: 6340 },
+  { unit_id: "chapter-15", heading: "CHAPTER FIFTEEN", word_count: 7365 },
+  { unit_id: "chapter-16", heading: "CHAPTER SIXTEEN", word_count: 2398 },
+  { unit_id: "chapter-17", heading: "CHAPTER SEVENTEEN", word_count: 2238 },
+  { unit_id: "chapter-18", heading: "CHAPTER EIGHTEEN", word_count: 2473 },
+  { unit_id: "chapter-19", heading: "CHAPTER NINETEEN", word_count: 2251 },
+  { unit_id: "chapter-20", heading: "CHAPTER TWENTY", word_count: 4563 },
+  { unit_id: "chapter-21", heading: "CHAPTER TWENTY-ONE", word_count: 3812 },
+  { unit_id: "chapter-22", heading: "CHAPTER TWENTY-TWO", word_count: 1992 },
+  { unit_id: "chapter-23", heading: "CHAPTER TWENTY-THREE", word_count: 4074 },
+  { unit_id: "chapter-24", heading: "CHAPTER TWENTY-FOUR", word_count: 3843 },
+  { unit_id: "chapter-25", heading: "CHAPTER TWENTY-FIVE", word_count: 2859 },
+  { unit_id: "chapter-26", heading: "CHAPTER TWENTY-SIX", word_count: 3939 },
+  { unit_id: "chapter-27", heading: "CHAPTER TWENTY-SEVEN", word_count: 2756 },
+  { unit_id: "chapter-28", heading: "CHAPTER TWENTY-EIGHT", word_count: 4485 },
+  { unit_id: "chapter-29", heading: "CHAPTER TWENTY-NINE", word_count: 1868 },
+] as const;
+
+export const RECKONING_REVISED_13_SEGMENT_PLAN = {
+  planner_version: "archivist_segment_planner@v1",
+  plan_fingerprint: "c10f91f8efdc7e1ae821f5c7c7f824da8b085913506cab7d2c4b3514d5656686",
+  segment_count: 14,
+  unique_manuscript_words: 109887,
+  overlap_words: 27582,
+  coverage_percentage: 100,
+  complete: true,
+  segments: [
+    {
+      segment_id: "seg-01-prologue-chapter-02",
+      primary: ["prologue", "chapter-01", "chapter-02"],
+      unique_words: 9791,
+      overlap_words: 0,
+      source_hash: "d84aead15d7d404eec58edb840440c05c80b5133935d53711804c54c43ced26d",
+    },
+    {
+      segment_id: "seg-02-chapter-03-chapter-04",
+      primary: ["chapter-03", "chapter-04"],
+      unique_words: 8658,
+      overlap_words: 2295,
+      source_hash: "1c9a098e9a9f2a604c1560a33233d4754939d2aa21317cb81227e0130e7b35fe",
+    },
+    {
+      segment_id: "seg-03-chapter-05-chapter-08",
+      primary: ["chapter-05", "chapter-06", "chapter-07", "chapter-08"],
+      unique_words: 9008,
+      overlap_words: 2001,
+      source_hash: "6bd7e1e3209875fbe4e9eda572ca2c7f72a2600efb2273b11b0cd2d605f76c56",
+    },
+    {
+      segment_id: "seg-04-chapter-09-chapter-09",
+      primary: ["chapter-09"],
+      unique_words: 5492,
+      overlap_words: 3909,
+      source_hash: "81d799f0e6ebd248407f14ff91ec95a2a5997d0d9d2379cac7707ec3268f52fe",
+    },
+    {
+      segment_id: "seg-05-chapter-10-chapter-11",
+      primary: ["chapter-10", "chapter-11"],
+      unique_words: 9282,
+      overlap_words: 1185,
+      source_hash: "9d0bf49d01de13f50b7fd9f94f3a8d2c3af895928871e00e5f6f189830055d54",
+    },
+    {
+      segment_id: "seg-06-chapter-12-chapter-13",
+      primary: ["chapter-12", "chapter-13"],
+      unique_words: 10400,
+      overlap_words: 1151,
+      source_hash: "fb7ed587be8c63ac2d3a0970ff598867b00cf8101231b583cc6ba599291c09c5",
+    },
+    {
+      segment_id: "seg-07-chapter-14-chapter-14",
+      primary: ["chapter-14"],
+      unique_words: 6340,
+      overlap_words: 1196,
+      source_hash: "de9e6c5cdeb6715119a2886369734611a3f872aac1e59ce472d0cc6d2aa1697d",
+    },
+    {
+      segment_id: "seg-08-chapter-15-chapter-16",
+      primary: ["chapter-15", "chapter-16"],
+      unique_words: 9763,
+      overlap_words: 1164,
+      source_hash: "ffd17d041bc831171918697531316d343c258cd28c140c63bf752432f3a0bf1a",
+    },
+    {
+      segment_id: "seg-09-chapter-17-chapter-19",
+      primary: ["chapter-17", "chapter-18", "chapter-19"],
+      unique_words: 6962,
+      overlap_words: 2398,
+      source_hash: "3c5d2816451ce976299fb1e1e5c9fbbcc8ea9dc3ac0c657e1736c2ee0cadd2b3",
+    },
+    {
+      segment_id: "seg-10-chapter-20-chapter-21",
+      primary: ["chapter-20", "chapter-21"],
+      unique_words: 8375,
+      overlap_words: 2251,
+      source_hash: "c9f5d2906c0d75b0bd0521f1558321bcc7487a59c27c9121d86bf96b87298c0d",
+    },
+    {
+      segment_id: "seg-11-chapter-22-chapter-23",
+      primary: ["chapter-22", "chapter-23"],
+      unique_words: 6066,
+      overlap_words: 3812,
+      source_hash: "2c0e05fa25fe7c8489e5f8a2f4be8e8739b5ba56d28241ffc7defd0099dd5a53",
+    },
+    {
+      segment_id: "seg-12-chapter-24-chapter-26",
+      primary: ["chapter-24", "chapter-25", "chapter-26"],
+      unique_words: 10641,
+      overlap_words: 1193,
+      source_hash: "9885ca94a3fc102b3ad0b3c10879bd61a7c2ee73a51167d705d4b3ae03a4ad08",
+    },
+    {
+      segment_id: "seg-13-chapter-27-chapter-28",
+      primary: ["chapter-27", "chapter-28"],
+      unique_words: 7241,
+      overlap_words: 3939,
+      source_hash: "df918524661f0cbb3028b94ee6dd7e54cdf5e4c3d7df4bfe951590446d87bd69",
+    },
+    {
+      segment_id: "seg-14-chapter-29-chapter-29",
+      primary: ["chapter-29"],
+      unique_words: 1868,
+      overlap_words: 1088,
+      source_hash: "13029c1bb5123292a96506361a9fe1e4deaf7bfe53b48b07e59a62748f461f79",
+    },
+  ],
+} as const;

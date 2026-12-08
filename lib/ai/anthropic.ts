@@ -79,7 +79,10 @@ import {
   runWithProviderExecutionKeepAlive,
 } from "@/lib/ai/provider-execution";
 
-const MODEL = process.env.ANTHROPIC_MODEL || "claude-opus-4-8";
+/** Read at call time so paid runners can set ANTHROPIC_MODEL before each request. */
+function resolvedAnthropicModel(): string {
+  return process.env.ANTHROPIC_MODEL || "claude-opus-4-8";
+}
 // Claude Opus 4.8 has a 1M-token context window, so a whole novel fits. The
 // cap is just a sanity bound; raise it if you ever need to.
 const MAX_INPUT_CHARS = Number(process.env.ANTHROPIC_MAX_INPUT_CHARS || 3_000_000);
@@ -155,7 +158,7 @@ export async function generateCraftReview(text: string): Promise<ReviewResult> {
   const client = new Anthropic();
 
   const response = await client.messages.create({
-    model: MODEL,
+    model: resolvedAnthropicModel(),
     max_tokens: 8000,
     thinking: { type: "adaptive" },
     system: SYSTEM,
@@ -170,7 +173,7 @@ export async function generateCraftReview(text: string): Promise<ReviewResult> {
   const content = textOf(response);
   if (!content) throw new Error("Claude returned an empty response.");
 
-  return { content, model: response.model || MODEL, truncated, charsSent: clamped.length };
+  return { content, model: response.model || resolvedAnthropicModel(), truncated, charsSent: clamped.length };
 }
 
 /** Producer's read (TV/film adaptation). */
@@ -184,7 +187,7 @@ export async function generateScreenReview(text: string): Promise<ReviewResult> 
   const client = new Anthropic();
 
   const response = await client.messages.create({
-    model: MODEL,
+    model: resolvedAnthropicModel(),
     max_tokens: 8000,
     thinking: { type: "adaptive" },
     system: SCREEN_SYSTEM,
@@ -198,7 +201,7 @@ export async function generateScreenReview(text: string): Promise<ReviewResult> 
 
   const content = textOf(response);
   if (!content) throw new Error("Claude returned an empty response.");
-  return { content, model: response.model || MODEL, truncated, charsSent: clamped.length };
+  return { content, model: response.model || resolvedAnthropicModel(), truncated, charsSent: clamped.length };
 }
 
 /**
@@ -231,7 +234,7 @@ export async function generateReview(
   const response = await anthropicStreamFinalMessage(
     client,
     {
-      model: MODEL,
+      model: resolvedAnthropicModel(),
       max_tokens: def.maxTokens,
       thinking: { type: "adaptive" },
       system: buildSystemPrompt(def),
@@ -248,7 +251,7 @@ export async function generateReview(
   const content = textOf(response);
   if (!content) throw new Error("Claude returned an empty response.");
 
-  const model = response.model || MODEL;
+  const model = response.model || resolvedAnthropicModel();
   const reviewMeta = buildReviewMeta(def, {
     model,
     originalChars: text.length,
@@ -306,7 +309,7 @@ export async function generateAgentRubric(args: {
   const response = await anthropicCreateMessage(
     client,
     {
-      model: MODEL,
+      model: resolvedAnthropicModel(),
       max_tokens: COMMERCIAL_RUBRIC_MAX_TOKENS,
       system:
         "You score commercial fiction manuscripts. Output ONLY valid JSON matching STORYDNA_COMMERCIAL_FICTION_RUBRIC_V1. No markdown fences, no prose, no letter grades.",
@@ -322,7 +325,7 @@ export async function generateAgentRubric(args: {
 
   const content = textOf(response);
   if (!content) throw new Error("Claude returned an empty rubric response.");
-  const model = response.model || MODEL;
+  const model = response.model || resolvedAnthropicModel();
   return {
     content,
     model,
@@ -371,7 +374,7 @@ export async function repairCommercialReviewValidation(args: {
   });
 
   const stream = client.messages.stream({
-    model: MODEL,
+    model: resolvedAnthropicModel(),
     max_tokens: LITERARY_AGENT.maxTokens,
     thinking: { type: "adaptive" },
     system: buildSystemPrompt(LITERARY_AGENT),
@@ -380,7 +383,7 @@ export async function repairCommercialReviewValidation(args: {
   const response = await stream.finalMessage();
   const content = textOf(response);
   if (!content) throw new Error("Claude returned an empty repair response.");
-  const model = response.model || MODEL;
+  const model = response.model || resolvedAnthropicModel();
   return {
     content,
     model,
@@ -416,7 +419,7 @@ export async function repairCommercialMemoValidation(args: {
   const response = await anthropicStreamFinalMessage(
     client,
     {
-      model: MODEL,
+      model: resolvedAnthropicModel(),
       max_tokens: LITERARY_AGENT.maxTokens,
       thinking: { type: "adaptive" },
       system: buildSystemPrompt(LITERARY_AGENT),
@@ -426,7 +429,7 @@ export async function repairCommercialMemoValidation(args: {
   );
   const content = textOf(response);
   if (!content) throw new Error("Claude returned an empty memo repair response.");
-  const model = response.model || MODEL;
+  const model = response.model || resolvedAnthropicModel();
   return {
     content,
     model,
@@ -459,7 +462,7 @@ export async function repairCommercialReviewWordCount(args: {
   });
 
   const stream = client.messages.stream({
-    model: MODEL,
+    model: resolvedAnthropicModel(),
     max_tokens: LITERARY_AGENT.maxTokens,
     thinking: { type: "adaptive" },
     system: buildSystemPrompt(LITERARY_AGENT),
@@ -468,7 +471,7 @@ export async function repairCommercialReviewWordCount(args: {
   const response = await stream.finalMessage();
   const content = textOf(response);
   if (!content) throw new Error("Claude returned an empty repair response.");
-  const model = response.model || MODEL;
+  const model = response.model || resolvedAnthropicModel();
   return { content, model, truncated: false, charsSent: content.length };
 }
 
@@ -506,7 +509,7 @@ export async function generateRevisionCandidatesRaw(
   const response = await anthropicStreamFinalMessage(
     client,
     {
-      model: MODEL,
+      model: resolvedAnthropicModel(),
       max_tokens: 16000,
       system:
         "You convert your own editorial review into structured, grounded revision candidates. Output only the JSON object requested.",
@@ -522,7 +525,7 @@ export async function generateRevisionCandidatesRaw(
 
   return {
     content: textOf(response) ?? "",
-    model: response.model || MODEL,
+    model: response.model || resolvedAnthropicModel(),
     generationMeta: generationMetaFromResponse(response, 16000),
   };
 }
@@ -574,7 +577,7 @@ export async function repairRevisionCandidatesJson(
   const response = await anthropicCreateMessage(
     client,
     {
-      model: MODEL,
+      model: resolvedAnthropicModel(),
       max_tokens: 16000,
       system:
         "You repair invalid JSON so it matches the requested schema. Return only JSON. Do not change editorial meaning or invent missing content.",
@@ -594,7 +597,7 @@ export async function repairRevisionCandidatesJson(
   if (!content) throw new Error("Claude returned an empty revision-candidate repair response.");
   return {
     content,
-    model: response.model || MODEL,
+    model: response.model || resolvedAnthropicModel(),
     generationMeta: generationMetaFromResponse(response, 16000),
   };
 }
@@ -609,7 +612,7 @@ export async function generateQueryLetter(
   const { text } = clampManuscript(book.source, MAX_INPUT_CHARS);
 
   const response = await client.messages.create({
-    model: MODEL,
+    model: resolvedAnthropicModel(),
     max_tokens: 4000,
     system: QUERY_LETTER_SYSTEM,
     messages: [
@@ -633,7 +636,7 @@ export async function generateQueryLetter(
 
   const content = textOf(response);
   if (!content) throw new Error("Claude returned an empty response.");
-  return { content, model: response.model || MODEL };
+  return { content, model: response.model || resolvedAnthropicModel() };
 }
 
 /** Summarize an author-provided marketability report into key components + key issues. */
@@ -643,7 +646,7 @@ export async function summarizeMarketability(reportText: string): Promise<Sugges
   const { text } = clampManuscript(reportText, MAX_INPUT_CHARS);
 
   const response = await client.messages.create({
-    model: MODEL,
+    model: resolvedAnthropicModel(),
     max_tokens: 4000,
     thinking: { type: "adaptive" },
     system: MARKETABILITY_SYSTEM,
@@ -652,7 +655,7 @@ export async function summarizeMarketability(reportText: string): Promise<Sugges
 
   const content = textOf(response);
   if (!content) throw new Error("Claude returned an empty response.");
-  return { content, model: response.model || MODEL };
+  return { content, model: response.model || resolvedAnthropicModel() };
 }
 
 /** Generate a slide-based pitch deck, grounded in the full source (Claude reads it whole). */
@@ -666,7 +669,7 @@ export async function generatePitchDeck(input: PitchDeckInput): Promise<Suggesti
       : buildPitchDeckPrompt(text, input.marketability);
 
   const response = await client.messages.create({
-    model: MODEL,
+    model: resolvedAnthropicModel(),
     max_tokens: 12000,
     thinking: { type: "adaptive" },
     system: PITCH_DECK_SYSTEM,
@@ -674,7 +677,7 @@ export async function generatePitchDeck(input: PitchDeckInput): Promise<Suggesti
   });
   const content = textOf(response);
   if (!content) throw new Error("Claude returned an empty response.");
-  return { content, model: response.model || MODEL };
+  return { content, model: response.model || resolvedAnthropicModel() };
 }
 
 /** Generate a grounded manuscript document (synopsis, opening critique, line edit, etc.). */
@@ -693,7 +696,7 @@ export async function generateDocument(
   const extra = docType === "marketing" ? marketabilityBlock(marketability) : "";
 
   const response = await client.messages.create({
-    model: MODEL,
+    model: resolvedAnthropicModel(),
     max_tokens: 16000,
     thinking: { type: "adaptive" },
     system: spec.system,
@@ -703,7 +706,7 @@ export async function generateDocument(
   });
   const content = textOf(response);
   if (!content) throw new Error("Claude returned an empty response.");
-  return { content, model: response.model || MODEL };
+  return { content, model: response.model || resolvedAnthropicModel() };
 }
 
 /** Generate a cohesive multi-book series treatment from a prebuilt prompt. */
@@ -712,7 +715,7 @@ export async function generateSeriesTreatmentDoc(userPrompt: string): Promise<Su
   const client = new Anthropic();
   // Long document — stream with a generous budget (shared with adaptive thinking).
   const stream = client.messages.stream({
-    model: MODEL,
+    model: resolvedAnthropicModel(),
     max_tokens: 32000,
     thinking: { type: "adaptive" },
     system: TREATMENT_SYSTEM,
@@ -721,7 +724,7 @@ export async function generateSeriesTreatmentDoc(userPrompt: string): Promise<Su
   const response = await stream.finalMessage();
   const content = textOf(response);
   if (!content) throw new Error("Claude returned an empty response.");
-  return { content, model: response.model || MODEL };
+  return { content, model: response.model || resolvedAnthropicModel() };
 }
 
 /** Build a pitch-ready screen treatment from the manuscript. */
@@ -739,7 +742,7 @@ export async function generateTreatment(
   // max_tokens budget, so give it a generous ceiling (and stream, which the SDK
   // requires at this size) to avoid the document being cut off mid-episode.
   const stream = client.messages.stream({
-    model: MODEL,
+    model: resolvedAnthropicModel(),
     max_tokens: 32000,
     thinking: { type: "adaptive" },
     system: TREATMENT_SYSTEM,
@@ -754,7 +757,7 @@ export async function generateTreatment(
 
   const content = textOf(response);
   if (!content) throw new Error("Claude returned an empty response.");
-  return { content, model: response.model || MODEL };
+  return { content, model: response.model || resolvedAnthropicModel() };
 }
 
 /** Turn a Claude review into discrete checklist issues. */
@@ -766,7 +769,7 @@ export async function extractIssuesFromReview(
 
   // Thinking off + "JSON only" keeps the output a clean, parseable object.
   const response = await client.messages.create({
-    model: MODEL,
+    model: resolvedAnthropicModel(),
     max_tokens: 4000,
     system: "You convert editorial feedback into a clean list of discrete, actionable issues. Output only the JSON object requested.",
     messages: [
@@ -787,7 +790,7 @@ export async function discoverStoryDNA(
   const client = new Anthropic();
 
   const response = await client.messages.create({
-    model: MODEL,
+    model: resolvedAnthropicModel(),
     max_tokens: 8000,
     system: STORYDNA_SYSTEM,
     messages: [{ role: "user", content: buildStoryDnaPrompt(text, MAX_INPUT_CHARS) }],
@@ -795,7 +798,7 @@ export async function discoverStoryDNA(
 
   const content = textOf(response);
   if (!content) throw new Error("Claude returned an empty response.");
-  return { data: parseStoryDna(content), model: response.model || MODEL };
+  return { data: parseStoryDna(content), model: response.model || resolvedAnthropicModel() };
 }
 
 /** Split an uploaded editorial analysis into discrete comments. */
@@ -807,7 +810,7 @@ export async function extractEditorialComments(
   const { text } = clampManuscript(analysisText, MAX_INPUT_CHARS);
 
   const response = await client.messages.create({
-    model: MODEL,
+    model: resolvedAnthropicModel(),
     max_tokens: 8000,
     system: "You split an editorial analysis into discrete, individual comments. Output only the JSON object requested.",
     messages: [
@@ -829,7 +832,7 @@ export async function assessEditorialComments(
   const client = new Anthropic();
 
   const response = await client.messages.create({
-    model: MODEL,
+    model: resolvedAnthropicModel(),
     max_tokens: 8000,
     system: "You are a developmental editor judging another editor's comments against the manuscript. Output only the JSON object requested.",
     messages: [
@@ -839,7 +842,7 @@ export async function assessEditorialComments(
 
   const content = textOf(response);
   if (!content) throw new Error("Claude returned an empty response.");
-  return { assessments: parseAssessments(content), model: response.model || MODEL };
+  return { assessments: parseAssessments(content), model: response.model || resolvedAnthropicModel() };
 }
 
 /** Propose concrete fixes for a single issue, grounded in the manuscript. */
@@ -852,7 +855,7 @@ export async function suggestFix(
   const client = new Anthropic();
 
   const response = await client.messages.create({
-    model: MODEL,
+    model: resolvedAnthropicModel(),
     max_tokens: 6000,
     thinking: { type: "adaptive" },
     system: "You are a seasoned developmental editor who proposes concrete, specific fixes grounded in the actual text.",
@@ -866,7 +869,7 @@ export async function suggestFix(
 
   const content = textOf(response);
   if (!content) throw new Error("Claude returned an empty response.");
-  return { content, model: response.model || MODEL };
+  return { content, model: response.model || resolvedAnthropicModel() };
 }
 
 /** Re-check outstanding issues against a revised draft + give a craft grade. */
@@ -878,7 +881,7 @@ export async function recheckIssues(
   const client = new Anthropic();
 
   const response = await client.messages.create({
-    model: MODEL,
+    model: resolvedAnthropicModel(),
     max_tokens: 6000,
     system: "You are a developmental editor re-assessing a revised manuscript. Judge issues strictly against the new text. Output only the JSON object requested.",
     messages: [
@@ -891,7 +894,7 @@ export async function recheckIssues(
 
   const content = textOf(response);
   if (!content) throw new Error("Claude returned an empty response.");
-  return { ...parseRecheck(content), model: response.model || MODEL };
+  return { ...parseRecheck(content), model: response.model || resolvedAnthropicModel() };
 }
 
 /** Turn an approved suggestion into concrete find/replace edits. */
@@ -904,7 +907,7 @@ export async function proposeEdits(
   const client = new Anthropic();
 
   const response = await client.messages.create({
-    model: MODEL,
+    model: resolvedAnthropicModel(),
     max_tokens: 6000,
     system: "You convert editorial fixes into precise, verbatim find-and-replace edits. Output only the JSON object requested.",
     messages: [
@@ -917,7 +920,7 @@ export async function proposeEdits(
 
   const content = textOf(response);
   if (!content) throw new Error("Claude returned an empty response.");
-  return { ...parseEdits(content), model: response.model || MODEL };
+  return { ...parseEdits(content), model: response.model || resolvedAnthropicModel() };
 }
 
 /** Brainstorm scene ideas (character- and theme-forward, literary angle). */
@@ -929,7 +932,7 @@ export async function brainstormScene(
   const client = new Anthropic();
 
   const response = await client.messages.create({
-    model: MODEL,
+    model: resolvedAnthropicModel(),
     max_tokens: 4000,
     thinking: { type: "adaptive" },
     system: "You are a literary brainstorming partner who thinks in character, subtext, and theme. Favor emotionally truthful, character-driven options that deepen meaning, not just plot mechanics.",
@@ -940,7 +943,7 @@ export async function brainstormScene(
 
   const content = textOf(response);
   if (!content) throw new Error("Claude returned an empty response.");
-  return { content, model: response.model || MODEL };
+  return { content, model: response.model || resolvedAnthropicModel() };
 }
 
 function generationMetaFromResponse(

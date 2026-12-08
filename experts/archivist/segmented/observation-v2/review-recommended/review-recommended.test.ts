@@ -13,11 +13,11 @@ import {
   isPhase1ReviewEligiblePair,
   presentReviewRecommendedModel,
   recordPassageReviewDecision,
-  replaySavedDa1cb4fbReviewRecommended,
   reviewFingerprint,
   summarizeClusterReviewStatus,
 } from "./index.ts";
 import { diagnoseNamespacedPair } from "./eligibility.ts";
+import { replaySavedDa1cb4fbReviewRecommended } from "./replay-da1cb4fb.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../../../../../");
 

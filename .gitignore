@@ -56,3 +56,6 @@ next-env.d.ts
 /.calibration-results/
 /.archivist-cert-results/
 
+
+# Paid Literary Agent two-chapter audit artifacts
+.literary-agent-audit-results/

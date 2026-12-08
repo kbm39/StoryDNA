@@ -43,4 +43,5 @@ export {
   summarizeClusterReviewStatus,
 } from "./decisions.ts";
 export { presentReviewRecommendedCard, presentReviewRecommendedModel } from "./present.ts";
-export { replaySavedDa1cb4fbReviewRecommended } from "./replay-da1cb4fb.ts";
+// Replay helpers that import the Opus V2 runner stay in ./replay-da1cb4fb.ts
+// so the manuscript page bundle does not require reckoning-revised-13-segment-plan.

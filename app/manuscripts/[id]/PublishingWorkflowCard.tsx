@@ -10,14 +10,33 @@ import {
 import { workflowDisplayName } from "@/lib/editorial-workflow/phase-labels";
 import { useWorkflowSubscription } from "./useWorkflowSubscription";
 
+const MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+] as const;
+
+/** Deterministic local timestamp — no locale ICU differences between Node and browser. */
 function fmtWhen(iso: string | null | undefined): string {
   if (!iso) return "—";
-  return new Date(iso).toLocaleString(undefined, {
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  });
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "—";
+  const month = MONTHS[d.getMonth()];
+  const day = d.getDate();
+  let hour = d.getHours();
+  const minute = String(d.getMinutes()).padStart(2, "0");
+  const ampm = hour >= 12 ? "PM" : "AM";
+  hour = hour % 12 || 12;
+  return `${month} ${day}, ${hour}:${minute} ${ampm}`;
 }
 
 const ACTIVE = new Set(["queued", "preparing", "running", "waiting", "paused"]);
@@ -46,7 +65,6 @@ export default function PublishingWorkflowCard({
   const isActive = ACTIVE.has(workflow.status);
   const canCancel =
     isActive &&
-    workflow.status !== "queued" &&
     !workflow.cancellationRequestedAt &&
     !workflow.cancelledAt;
 

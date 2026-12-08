@@ -49,6 +49,7 @@ import { isArchivistDryRunUiAllowed } from "@/lib/archivist-dry-run/allow.ts";
 import { loadArchivistCandidateReviewForManuscript } from "@/lib/archivist-candidate-review/load.ts";
 import { loadArchivistReviewRecommendedForManuscript } from "@/lib/archivist-review-recommended/load.ts";
 import RevisionCandidatesPreview from "./RevisionCandidatesPreview";
+import LiteraryAgentHandoffPreview from "./LiteraryAgentHandoffPreview";
 import { ReviewGradingPanel } from "./ReviewGradingPanel";
 import { RevisionImpactPanel } from "./RevisionImpactPanel";
 import { ReviewProvenanceBanner } from "./ReviewProvenanceBanner";
@@ -56,6 +57,7 @@ import { CommercialReviewHistory } from "./CommercialReviewHistory";
 import { memoContentForDisplay } from "@/lib/review-display";
 import { ManuscriptWordCountReport } from "./ManuscriptWordCountReport";
 import { getEditorialIssues, getRevisionCandidates } from "@/lib/agent-revisions";
+import { buildLiteraryAgentHandoffPlanFromRecords } from "@/lib/literary-agent-handoff";
 import { getRevisionGenerationStatus } from "@/app/actions/agent-revisions";
 import {
   getActivePublishingWorkflow,
@@ -607,11 +609,22 @@ export default async function ManuscriptPage({
         )}
 
         {editorialIssues.length > 0 && (
-          <RevisionCandidatesPreview
-            issues={editorialIssues}
-            candidates={revisionCandidates}
-            manuscriptId={id}
-          />
+          <>
+            <RevisionCandidatesPreview
+              issues={editorialIssues}
+              candidates={revisionCandidates}
+              manuscriptId={id}
+            />
+            <LiteraryAgentHandoffPreview
+              plan={buildLiteraryAgentHandoffPlanFromRecords({
+                issues: editorialIssues,
+                candidates: revisionCandidates,
+                memoContent: commercial?.content
+                  ? memoContentForDisplay(commercial.content)
+                  : null,
+              })}
+            />
+          </>
         )}
       </section>
 

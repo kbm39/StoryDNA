@@ -27,3 +27,9 @@ export {
   targetForIssueArea,
   targetForSourceSection,
 } from "./route-issues.ts";
+
+export {
+  buildLiteraryAgentHandoffPlanFromRecords,
+  toHandoffCandidateInput,
+  toHandoffIssueInput,
+} from "./from-editorial-records.ts";

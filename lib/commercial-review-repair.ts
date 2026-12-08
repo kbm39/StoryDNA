@@ -248,11 +248,19 @@ function claimedNumberPatterns(claimedWords: number): string[] {
   return [...new Set(patterns)];
 }
 
+function lengthRangeInProseRe(): RegExp {
+  return /\b\d+(?:\.\d+)?\s*[kK]\s*[–—-]\s*\d+(?:\.\d+)?\s*[kK]\b|\b\d+(?:\.\d+)?\s*[–—-]\s*\d+(?:\.\d+)?\s*[kK]\b|\b\d{1,3}(?:,\d{3})+\s*[–—-]\s*\d{1,3}(?:,\d{3})+\s*words?\b/gi;
+}
+
+function containsLengthRange(text: string): boolean {
+  const re = lengthRangeInProseRe();
+  return re.test(text);
+}
+
 /**
- * After model repair: rewrite leftover wrong current-total numbers to the
- * canonical count inside their quoted spans (or drop unsupported qualitative
- * phrases). Does not invent editorial claims — only corrects numeric drift the
- * model left behind so a paid repair is not discarded for salvageable leftovers.
+ * After model repair: rewrite leftover wrong length claims the model left behind
+ * (wrong totals, contradictory ranges, broken cut math, unsupported qualitative
+ * phrases) so a paid repair is not discarded for salvageable leftovers.
  */
 function salvageRemainingCurrentTotalsAfterRepair(
   memo: string,
@@ -263,25 +271,42 @@ function salvageRemainingCurrentTotalsAfterRepair(
   const validation = validateWordCountClaims(next, canonicalWordCount);
 
   for (const contradiction of validation.contradictions) {
-    const type = contradiction.claimType ?? "current_total";
-    if (type !== "current_total") continue;
     if (contradiction.quotation.startsWith("Multiple conflicting current-length totals")) {
       continue;
     }
 
-    // Unsupported qualitative phrases (no usable number): drop the sentence.
+    const quoted = contradiction.quotation.trim();
+    if (!quoted || !next.includes(quoted)) continue;
+
+    const type = contradiction.claimType ?? "current_total";
+
+    // Unsupported qualitative phrases (no usable number): drop the excerpt.
     if (!contradiction.claimedWords || contradiction.claimedWords <= 0) {
-      const quoted = contradiction.quotation.trim();
-      if (quoted && next.includes(quoted)) {
-        next = next.replace(quoted, "").replace(/\n{3,}/g, "\n\n");
-      }
+      next = next.replace(quoted, "");
       continue;
     }
 
-    if (contradiction.claimedWords === canonicalWordCount) continue;
+    // Contradictory length ranges (e.g. "105–115k book inside this").
+    if (/^Length range\b/i.test(contradiction.reason) || containsLengthRange(quoted)) {
+      const cleaned = quoted.replace(lengthRangeInProseRe(), "a marketable length");
+      next = next.replace(quoted, cleaned);
+      continue;
+    }
 
-    const quoted = contradiction.quotation;
-    if (!quoted || !next.includes(quoted)) continue;
+    // Wrong cut / resulting totals left after arithmetic passes: drop the bad excerpt.
+    if (
+      type === "resulting_total" ||
+      type === "cut_amount" ||
+      /% cut from\b/i.test(contradiction.reason) ||
+      /^Cut \d/i.test(contradiction.reason) ||
+      /^Compound cut clause\b/i.test(contradiction.reason)
+    ) {
+      next = next.replace(quoted, "");
+      continue;
+    }
+
+    if (type !== "current_total") continue;
+    if (contradiction.claimedWords === canonicalWordCount) continue;
 
     let rewritten = quoted;
     for (const pattern of claimedNumberPatterns(contradiction.claimedWords)) {
@@ -292,6 +317,7 @@ function salvageRemainingCurrentTotalsAfterRepair(
         break;
       }
     }
+    rewritten = rewritten.replace(lengthRangeInProseRe(), "a marketable length");
     if (rewritten !== quoted) {
       next = next.replace(quoted, rewritten);
     }

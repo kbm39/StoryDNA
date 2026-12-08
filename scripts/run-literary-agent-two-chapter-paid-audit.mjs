@@ -7,6 +7,7 @@
  *     --ack I-ACKNOWLEDGE-LITERARY-AGENT-TWO-CHAPTER-PAID-AUDIT-SPEND \
  *     --hard-cap 5
  */
+import { readFileSync } from "node:fs";
 import { register } from "node:module";
 import { pathToFileURL } from "node:url";
 import { fileURLToPath } from "node:url";
@@ -51,6 +52,7 @@ function parseArgs(argv) {
     hardCap: 5,
     model: process.env.ANTHROPIC_MODEL || undefined,
     includeRubric: true,
+    manuscriptPath: null,
   };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -58,6 +60,7 @@ function parseArgs(argv) {
     else if (a === "--hard-cap") out.hardCap = Number(argv[++i]);
     else if (a === "--model") out.model = argv[++i];
     else if (a === "--memo-only") out.includeRubric = false;
+    else if (a === "--manuscript") out.manuscriptPath = argv[++i];
     else if (a === "--help" || a === "-h") out.help = true;
   }
   return out;
@@ -69,13 +72,27 @@ if (args.help) {
   ANTHROPIC_API_KEY=... node --import ./scripts/test-path-alias.mjs --experimental-strip-types \\
     scripts/run-literary-agent-two-chapter-paid-audit.mjs \\
     --ack I-ACKNOWLEDGE-LITERARY-AGENT-TWO-CHAPTER-PAID-AUDIT-SPEND \\
-    [--hard-cap 5] [--model claude-opus-4-8] [--memo-only]`);
+    [--hard-cap 5] [--model claude-opus-4-8] [--memo-only] \\
+    [--manuscript path/to/text-or-.docx]`);
   process.exit(0);
 }
 
 if (!process.env.ANTHROPIC_API_KEY && process.env.anthropic_Api_key) {
   process.env.ANTHROPIC_API_KEY = process.env.anthropic_Api_key;
 }
+
+async function loadManuscriptText(manuscriptPath) {
+  if (!manuscriptPath) return undefined;
+  const resolved = path.resolve(manuscriptPath);
+  if (resolved.toLowerCase().endsWith(".docx")) {
+    const mammoth = await import("mammoth");
+    const { value } = await mammoth.default.extractRawText({ path: resolved });
+    return value;
+  }
+  return readFileSync(resolved, "utf8");
+}
+
+const manuscriptText = await loadManuscriptText(args.manuscriptPath);
 
 console.log("[literary-agent-two-chapter] Starting paid audit…");
 console.log(
@@ -85,6 +102,8 @@ console.log(
       model: args.model ?? "(module default)",
       includeRubric: args.includeRubric,
       apiKeyPresent: Boolean(process.env.ANTHROPIC_API_KEY),
+      manuscriptPath: args.manuscriptPath ?? "(synthetic fixture)",
+      manuscriptChars: manuscriptText?.length ?? null,
     },
     null,
     2,
@@ -107,6 +126,7 @@ const result = await runLiteraryAgentTwoChapterPaidAudit({
   hardCapUsd: args.hardCap,
   model: args.model,
   includeRubric: args.includeRubric,
+  manuscriptText,
 });
 
 const elapsed = ((Date.now() - started) / 1000).toFixed(1);

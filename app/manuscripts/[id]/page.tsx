@@ -50,6 +50,7 @@ import { loadArchivistCandidateReviewForManuscript } from "@/lib/archivist-candi
 import { loadArchivistReviewRecommendedForManuscript } from "@/lib/archivist-review-recommended/load.ts";
 import RevisionCandidatesPreview from "./RevisionCandidatesPreview";
 import LiteraryAgentHandoffPreview from "./LiteraryAgentHandoffPreview";
+import DevelopmentalEditorComingSoonPanel from "./DevelopmentalEditorComingSoonPanel";
 import { ReviewGradingPanel } from "./ReviewGradingPanel";
 import { RevisionImpactPanel } from "./RevisionImpactPanel";
 import { ReviewProvenanceBanner } from "./ReviewProvenanceBanner";
@@ -58,6 +59,7 @@ import { memoContentForDisplay } from "@/lib/review-display";
 import { ManuscriptWordCountReport } from "./ManuscriptWordCountReport";
 import { getEditorialIssues, getRevisionCandidates } from "@/lib/agent-revisions";
 import { buildLiteraryAgentHandoffPlanFromRecords } from "@/lib/literary-agent-handoff";
+import { buildDevelopmentalBriefFromHandoffPlan } from "@/experts/developmental-editor/from-handoff";
 import { getRevisionGenerationStatus } from "@/app/actions/agent-revisions";
 import {
   getActivePublishingWorkflow,
@@ -463,6 +465,19 @@ export default async function ManuscriptPage({
     });
 
   const craft = reviews.find((r) => r.perspective === "craft");
+  const literaryAgentHandoffPlan =
+    editorialIssues.length > 0
+      ? buildLiteraryAgentHandoffPlanFromRecords({
+          issues: editorialIssues,
+          candidates: revisionCandidates,
+          memoContent: commercial?.content
+            ? memoContentForDisplay(commercial.content)
+            : null,
+        })
+      : null;
+  const developmentalBrief = literaryAgentHandoffPlan
+    ? buildDevelopmentalBriefFromHandoffPlan(literaryAgentHandoffPlan)
+    : null;
   const priorCommercialScore =
     (commercial?.grading_metadata as { prior_manuscript_score?: number } | null)
       ?.prior_manuscript_score ??
@@ -608,22 +623,17 @@ export default async function ManuscriptPage({
           </div>
         )}
 
-        {editorialIssues.length > 0 && (
+        {editorialIssues.length > 0 && literaryAgentHandoffPlan && (
           <>
             <RevisionCandidatesPreview
               issues={editorialIssues}
               candidates={revisionCandidates}
               manuscriptId={id}
             />
-            <LiteraryAgentHandoffPreview
-              plan={buildLiteraryAgentHandoffPlanFromRecords({
-                issues: editorialIssues,
-                candidates: revisionCandidates,
-                memoContent: commercial?.content
-                  ? memoContentForDisplay(commercial.content)
-                  : null,
-              })}
-            />
+            <LiteraryAgentHandoffPreview plan={literaryAgentHandoffPlan} />
+            {developmentalBrief && (
+              <DevelopmentalEditorComingSoonPanel brief={developmentalBrief} />
+            )}
           </>
         )}
       </section>

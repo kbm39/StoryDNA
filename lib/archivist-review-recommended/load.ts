@@ -6,7 +6,7 @@ import {
   presentReviewRecommendedModel,
   type PresentedReviewRecommendedModel,
 } from "@/experts/archivist/segmented/observation-v2/review-recommended/index.ts";
-import { loadSavedDa1cb4fbObservations } from "@/experts/archivist/segmented/observation-v2/review-recommended/replay-da1cb4fb.ts";
+import { loadSavedDa1cb4fbObservations } from "@/experts/archivist/segmented/observation-v2/review-recommended/saved-da1cb4fb.ts";
 import { isArchivistCandidateReviewUiAllowed } from "@/lib/archivist-candidate-review/allow.ts";
 import { createFileReviewDecisionStore } from "./store.ts";
 

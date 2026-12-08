@@ -254,12 +254,6 @@ The draft currently runs 98,112 words. Watch positioning at that length.`;
     const memo = `${opening}
 
 This 80,000-word thriller still needs a back half. The manuscript is incomplete at novella length.`;
-    const strict = normalizeCommercialMemoStatistics({
-      memoContent: memo,
-      canonicalWordCount: shortCanonical,
-    });
-    // May or may not fail in strict mode depending on hyphen descriptor rewrite;
-    // afterModelRepair must succeed either way.
     const salvaged = normalizeCommercialMemoStatistics({
       memoContent: memo,
       canonicalWordCount: shortCanonical,
@@ -268,6 +262,30 @@ This 80,000-word thriller still needs a back half. The manuscript is incomplete 
     assert.equal(salvaged.ok, true, salvaged.ok ? "" : salvaged.error);
     assert.match(salvaged.content, new RegExp(opening.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
     assert.doesNotMatch(salvaged.content, /80,000/);
-    void strict;
+  });
+
+  it("after model repair, removes contradictory k-ranges like 105–115k book inside", () => {
+    const memo = `${PROD_OPENING}
+
+There is a 105–115k book inside this draft if the digressions are cut.`;
+    const strict = normalizeCommercialMemoStatistics({
+      memoContent: memo,
+      canonicalWordCount: PROD_CANONICAL,
+    });
+    assert.equal(strict.ok, false);
+
+    const salvaged = normalizeCommercialMemoStatistics({
+      memoContent: memo,
+      canonicalWordCount: PROD_CANONICAL,
+      afterModelRepair: true,
+    });
+    assert.equal(salvaged.ok, true, salvaged.ok ? "" : salvaged.error);
+    assert.doesNotMatch(salvaged.content, /105\s*[–—-]\s*115\s*k/i);
+    const gate = validateMemoBeforeRubric({
+      memoContent: salvaged.content,
+      canonicalWordCount: PROD_CANONICAL,
+      repairAttempted: true,
+    });
+    assert.equal(gate.ok, true, gate.error ?? "");
   });
 });

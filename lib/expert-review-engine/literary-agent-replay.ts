@@ -868,6 +868,8 @@ async function executeReplayPipeline(
           const normalized = normalizeCommercialMemoStatistics({
             memoContent,
             canonicalWordCount: statistics!.canonical_word_count,
+            // Match production: this stage runs after model memo repair.
+            afterModelRepair: true,
           });
           if (!normalized.ok) {
             stageResults.push({

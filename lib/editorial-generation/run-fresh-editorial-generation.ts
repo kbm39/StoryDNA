@@ -419,6 +419,7 @@ export async function runFreshEditorialGeneration(
       const normalized = normalizeCommercialMemoStatistics({
         memoContent: repaired.content,
         canonicalWordCount: statistics.canonical_word_count,
+        afterModelRepair: true,
       });
       normalizedMemoContent = normalized.content;
       memoContent = normalized.content;

@@ -133,6 +133,18 @@ export class LiteraryAgentTwoChapterHardCapError extends Error {
   }
 }
 
+export class LiteraryAgentChapterExtractionError extends Error {
+  readonly code = "literary_agent_chapter_extraction" as const;
+  constructor(message: string) {
+    super(message);
+    this.name = "LiteraryAgentChapterExtractionError";
+  }
+}
+
+/**
+ * Slice through the first `n` CHAPTER headings.
+ * Requires at least one `CHAPTER …` heading so we never silently send a full book.
+ */
 export function extractFirstNChapters(text: string, n: number): string {
   if (n < 1) return "";
   const re = /(?:^|\n)(CHAPTER\s+[A-Z0-9][A-Z0-9 -]*)\s*(?:\n|$)/gi;
@@ -141,10 +153,19 @@ export function extractFirstNChapters(text: string, n: number): string {
   while ((m = re.exec(text)) != null) {
     matches.push({ index: m.index === 0 ? 0 : m.index + 1 });
   }
-  if (matches.length === 0) return text.trim();
+  if (matches.length === 0) {
+    throw new LiteraryAgentChapterExtractionError(
+      "No CHAPTER headings found. Refusing to send the full manuscript; use CHAPTER ONE / CHAPTER TWO style headings.",
+    );
+  }
   if (matches.length <= n) return text.trim();
   const end = matches[n].index;
   return text.slice(0, end).trim();
+}
+
+/** Conservative input-token estimate for pre-call hard-cap checks (chars/2.5 + prompt overhead). */
+export function estimateInputTokensForHardCap(textChars: number, promptOverhead = 8_000): number {
+  return Math.ceil(Math.max(0, textChars) / 2.5) + promptOverhead;
 }
 
 export function estimateWorstCaseCallUsd(args: {
@@ -237,19 +258,6 @@ export async function runLiteraryAgentTwoChapterPaidAudit(
     "claude-opus-4-8";
   const includeRubric = args.includeRubric !== false;
   const sourceText = args.manuscriptText ?? TWO_CHAPTER_AUDIT_FIXTURE.text;
-  const text = extractFirstNChapters(sourceText, 2);
-  const wordCount = countManuscriptWords(text);
-  const statistics = {
-    ...buildReviewStatistics({
-      manuscriptId: TWO_CHAPTER_AUDIT_FIXTURE.id,
-      manuscriptVersionId: "synthetic-two-chapter-v1",
-      extractedText: text,
-      sentChars: text.length,
-      storedWordCount: wordCount,
-    }),
-    scope: "chapter_segment" as const,
-    full_text_supplied: true,
-  };
 
   const ledger = createLiteraryAgentCostLedger();
   const startedAt = Date.now();
@@ -258,11 +266,26 @@ export async function runLiteraryAgentTwoChapterPaidAudit(
   let rubric: ReviewResult | null = null;
   let blockedByHardCap = false;
   let error: string | undefined;
-
-  const estimatedInputTokens = Math.ceil(text.length / 4) + 4_000;
+  let text = "";
+  let wordCount = 0;
   const prevModel = process.env.ANTHROPIC_MODEL;
 
   try {
+    text = extractFirstNChapters(sourceText, 2);
+    wordCount = countManuscriptWords(text);
+    const statistics = {
+      ...buildReviewStatistics({
+        manuscriptId: TWO_CHAPTER_AUDIT_FIXTURE.id,
+        manuscriptVersionId: "synthetic-two-chapter-v1",
+        extractedText: text,
+        sentChars: text.length,
+        storedWordCount: wordCount,
+      }),
+      scope: "chapter_segment" as const,
+      full_text_supplied: true,
+    };
+
+    const estimatedInputTokens = estimateInputTokensForHardCap(text.length);
     const memoHigh = estimateWorstCaseCallUsd({
       model,
       estimatedInputTokens,
@@ -295,7 +318,8 @@ export async function runLiteraryAgentTwoChapterPaidAudit(
     if (includeRubric) {
       const rubricHigh = estimateWorstCaseCallUsd({
         model: memo.model,
-        estimatedInputTokens: estimatedInputTokens + Math.ceil((memo.content?.length ?? 0) / 4),
+        estimatedInputTokens:
+          estimatedInputTokens + estimateInputTokensForHardCap(memo.content?.length ?? 0, 0),
         maxOutputTokens: COMMERCIAL_RUBRIC_MAX_TOKENS,
       });
       assertHardCap({

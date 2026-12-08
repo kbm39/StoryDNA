@@ -28,17 +28,23 @@ import {
   type DevelopmentalBrief,
   type DevelopmentalBriefEntry,
 } from "./contracts.ts";
+import {
+  DEVELOPMENTAL_EDITOR_DRY_DRAFT_ACK,
+  DEVELOPMENTAL_EDITOR_DRY_DRAFT_CHAPTERS,
+  DEVELOPMENTAL_EDITOR_DRY_DRAFT_HARD_CAP_USD,
+  DEVELOPMENTAL_EDITOR_DRY_DRAFT_ID,
+  DEVELOPMENTAL_EDITOR_DRY_DRAFT_MAX_TOKENS,
+  DEVELOPMENTAL_EDITOR_DRY_DRAFT_RESULTS_DIR,
+} from "./dry-draft-constants.ts";
 
-export const DEVELOPMENTAL_EDITOR_DRY_DRAFT_ACK =
-  "I-ACKNOWLEDGE-DEVELOPMENTAL-EDITOR-DRY-DRAFT-SPEND" as const;
-
-export const DEVELOPMENTAL_EDITOR_DRY_DRAFT_HARD_CAP_USD = 2 as const;
-export const DEVELOPMENTAL_EDITOR_DRY_DRAFT_ID =
-  "developmental-editor-dry-draft-v1" as const;
-export const DEVELOPMENTAL_EDITOR_DRY_DRAFT_RESULTS_DIR =
-  ".developmental-editor-draft-results" as const;
-export const DEVELOPMENTAL_EDITOR_DRY_DRAFT_MAX_TOKENS = 4_000 as const;
-export const DEVELOPMENTAL_EDITOR_DRY_DRAFT_CHAPTERS = 2 as const;
+export {
+  DEVELOPMENTAL_EDITOR_DRY_DRAFT_ACK,
+  DEVELOPMENTAL_EDITOR_DRY_DRAFT_CHAPTERS,
+  DEVELOPMENTAL_EDITOR_DRY_DRAFT_HARD_CAP_USD,
+  DEVELOPMENTAL_EDITOR_DRY_DRAFT_ID,
+  DEVELOPMENTAL_EDITOR_DRY_DRAFT_MAX_TOKENS,
+  DEVELOPMENTAL_EDITOR_DRY_DRAFT_RESULTS_DIR,
+} from "./dry-draft-constants.ts";
 
 export class DevelopmentalEditorDryDraftHardCapError extends Error {
   readonly code = "developmental_editor_dry_draft_hard_cap" as const;
@@ -183,6 +189,7 @@ export interface DevelopmentalDryDraftResult {
   blockedByHardCap: boolean;
   error?: string;
   artifactPath?: string;
+  draftContent?: string | null;
   draftPreview?: string;
   rates: ReturnType<typeof ratesForModel>;
 }
@@ -298,6 +305,7 @@ export async function runDevelopmentalEditorDryDraft(
     usage,
     blockedByHardCap,
     error,
+    draftContent,
     draftPreview: draftContent?.slice(0, 600),
     rates: ratesForModel(usedModel),
   };

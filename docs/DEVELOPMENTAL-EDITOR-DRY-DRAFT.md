@@ -27,9 +27,20 @@ JSON under `.developmental-editor-draft-results/` (gitignored):
 - `status: dry_draft_non_authoritative`
 - cost / usage / draft markdown
 
+## Manuscript page (local/dev)
+
+When the page is not Production (`NODE_ENV` / `VERCEL_ENV` / `STORYDNA_ENV`), the Developmental intake brief panel shows a **hard-capped dry draft** runner:
+
+- Explicit spend ack checkbox (same token as the CLI)
+- Builds the brief from Literary Agent Call C issues + memo
+- One Anthropic call · first 1–2 `CHAPTER` headings · ≤ $2
+- Renders structure notes in-page; still `authoritative: false` and not saved as a review
+
+Production UI stays fail-closed (CLI remains available offline).
+
 ## Not included
 
 - Expert Team selection / catalog flip
 - Production bootstrap registration
-- Manuscript-page Generate button
 - Persist into `reviews` / craft developmental column
+- Execute Expert / Coming Soon catalog enablement

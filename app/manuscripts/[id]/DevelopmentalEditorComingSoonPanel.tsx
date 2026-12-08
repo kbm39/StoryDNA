@@ -1,13 +1,18 @@
 import type { DevelopmentalBrief } from "@/experts/developmental-editor/contracts";
+import DevelopmentalEditorDryDraftRunner from "./DevelopmentalEditorDryDraftRunner";
 
 /**
  * Coming Soon Developmental Editor intake panel.
- * Shows prioritized Literary Agent handoff items; does not run the expert.
+ * Shows prioritized Literary Agent handoff items; optional local hard-capped dry draft.
  */
 export default function DevelopmentalEditorComingSoonPanel({
   brief,
+  manuscriptId,
+  dryDraftUiAllowed,
 }: {
   brief: DevelopmentalBrief;
+  manuscriptId: string;
+  dryDraftUiAllowed: boolean;
 }) {
   if (brief.entry_count === 0) return null;
 
@@ -21,8 +26,10 @@ export default function DevelopmentalEditorComingSoonPanel({
       </div>
       <p className="mb-3 text-sm text-black/55 dark:text-white/55">
         Prioritized structural items routed from the Literary Agent review. This is intake only —
-        the Developmental Editor runtime is drafted and not yet available to run. Offline hard-capped
-        dry drafts (`npm run draft:developmental-editor`) are non-authoritative CLI artifacts only.
+        the Developmental Editor runtime is drafted and not yet available as Execute Expert.
+        {dryDraftUiAllowed
+          ? " Local hard-capped dry drafts below are non-authoritative and are not saved as reviews."
+          : " Offline hard-capped dry drafts (`npm run draft:developmental-editor`) are non-authoritative CLI artifacts only."}
       </p>
       <p className="mb-4 text-xs text-black/45 dark:text-white/45">
         {brief.memo_recommendation && brief.memo_recommendation !== "UNKNOWN" ? (
@@ -85,6 +92,10 @@ export default function DevelopmentalEditorComingSoonPanel({
           </ul>
         </div>
       )}
+
+      {dryDraftUiAllowed ? (
+        <DevelopmentalEditorDryDraftRunner manuscriptId={manuscriptId} />
+      ) : null}
     </div>
   );
 }

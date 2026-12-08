@@ -46,6 +46,7 @@ import ArchivistDryRunPanel from "./ArchivistDryRunPanel";
 import ArchivistCandidateReviewPanel from "./ArchivistCandidateReviewPanel";
 import ArchivistReviewRecommendedSection from "./ArchivistReviewRecommendedSection";
 import { isArchivistDryRunUiAllowed } from "@/lib/archivist-dry-run/allow.ts";
+import { isDevelopmentalEditorDryDraftUiAllowed } from "@/lib/developmental-editor-dry-draft/allow.ts";
 import { loadArchivistCandidateReviewForManuscript } from "@/lib/archivist-candidate-review/load.ts";
 import { loadArchivistReviewRecommendedForManuscript } from "@/lib/archivist-review-recommended/load.ts";
 import RevisionCandidatesPreview from "./RevisionCandidatesPreview";
@@ -347,6 +348,7 @@ export default async function ManuscriptPage({
   const manuscript = await getManuscriptMeta(id);
   if (!manuscript) notFound();
   const showArchivistDryRun = isArchivistDryRunUiAllowed();
+  const showDevelopmentalDryDraft = isDevelopmentalEditorDryDraftUiAllowed();
   const candidateReview = await loadArchivistCandidateReviewForManuscript(id);
   const reviewRecommended = loadArchivistReviewRecommendedForManuscript(id);
 
@@ -632,7 +634,11 @@ export default async function ManuscriptPage({
             />
             <LiteraryAgentHandoffPreview plan={literaryAgentHandoffPlan} />
             {developmentalBrief && (
-              <DevelopmentalEditorComingSoonPanel brief={developmentalBrief} />
+              <DevelopmentalEditorComingSoonPanel
+                brief={developmentalBrief}
+                manuscriptId={id}
+                dryDraftUiAllowed={showDevelopmentalDryDraft}
+              />
             )}
           </>
         )}

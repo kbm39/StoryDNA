@@ -14,6 +14,9 @@ const BLOCKED_MSG = (count: number) =>
     count === 1 ? " has" : "s have"
   } already been recorded in Suggested Edits. Regenerating would invalidate those decisions. Complete or clear the author-review workflow first.`;
 
+const OTHER_EXPERTS_NOT_LAUNCHED =
+  "Archivist, Developmental Editor, and Line Editor can be selected, but this button starts Literary Agent Publishing Workflow only — it does not run those experts yet.";
+
 /** Starts a durable Publishing Workflow for Literary Agent review (non-blocking). */
 export default function RunAgentReviewButton({
   manuscriptId,
@@ -23,6 +26,7 @@ export default function RunAgentReviewButton({
   hasActiveWorkflow,
   literaryAgentSelected = true,
   hasLaunchableSelection = literaryAgentSelected,
+  otherExpertsSelected = false,
   onWorkflowStarted,
 }: {
   manuscriptId: string;
@@ -32,6 +36,8 @@ export default function RunAgentReviewButton({
   hasActiveWorkflow: boolean;
   literaryAgentSelected?: boolean;
   hasLaunchableSelection?: boolean;
+  /** True when Archivist / DE / LE are also selected (not launched by this button). */
+  otherExpertsSelected?: boolean;
   onWorkflowStarted?: (workflowId: string) => void;
 }) {
   const [pending, start] = useTransition();
@@ -83,6 +89,27 @@ export default function RunAgentReviewButton({
     );
   }
 
+  let helperText: string;
+  if (blockedByAuthorResponses) {
+    helperText = `Regeneration blocked — ${status.authorResponseCount} author response${
+      status.authorResponseCount === 1 ? " has" : "s have"
+    } been recorded in Suggested Edits.`;
+  } else if (!hasLaunchableSelection) {
+    helperText = "Select Literary Agent to start a Publishing Workflow review.";
+  } else if (!literaryAgentSelected) {
+    helperText = OTHER_EXPERTS_NOT_LAUNCHED;
+  } else if (hasActiveWorkflow) {
+    helperText = "A Literary Agent Publishing Workflow is already running for this manuscript version.";
+  } else if (otherExpertsSelected) {
+    helperText =
+      "Starts Literary Agent Publishing Workflow only. Other selected experts are not launched from this button yet.";
+  } else if (willReplacePrior) {
+    helperText =
+      "Starts a Publishing Workflow, checks for author responses, then prepares your Literary Agent review in the background.";
+  } else {
+    helperText = "Starts Literary Agent Publishing Workflow. You may leave this page while StoryDNA works.";
+  }
+
   return (
     <div className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-black/10 bg-paper p-3 dark:border-white/15 dark:bg-white/5">
       <button
@@ -96,28 +123,14 @@ export default function RunAgentReviewButton({
           : hasActiveWorkflow
             ? "Publishing Workflow in progress"
             : !hasLaunchableSelection
-              ? "Select an available expert"
+              ? "Select Literary Agent"
               : !literaryAgentSelected
                 ? "Select Literary Agent to launch"
                 : hasReview
-                  ? "Re-run Selected Expert"
-                  : "Run Selected Expert"}
+                  ? "Re-run Literary Agent"
+                  : "Run Literary Agent"}
       </button>
-      <span className="text-xs text-black/55 dark:text-white/55">
-        {blockedByAuthorResponses
-          ? `Regeneration blocked — ${status.authorResponseCount} author response${
-              status.authorResponseCount === 1 ? " has" : "s have"
-            } been recorded in Suggested Edits.`
-          : !hasLaunchableSelection
-            ? "Select at least one available expert to start a review."
-          : !literaryAgentSelected
-            ? "Archivist, Developmental Editor, and Line Editor are selectable. Publishing Workflow launch still runs Literary Agent when it is included."
-          : hasActiveWorkflow
-            ? "A Publishing Workflow is already running for this manuscript version."
-            : willReplacePrior
-              ? "Starts a Publishing Workflow, checks for author responses, then prepares your Literary Agent review in the background."
-              : "Starts a Publishing Workflow. You may leave this page while StoryDNA works."}
-      </span>
+      <span className="text-xs text-black/55 dark:text-white/55">{helperText}</span>
       {blockedByAuthorResponses && (
         <p className="w-full text-sm text-amber-800 dark:text-amber-200">
           Author responses are preserved. The Literary Agent review will not start until Suggested

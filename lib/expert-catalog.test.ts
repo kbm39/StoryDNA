@@ -22,6 +22,7 @@ import {
   canToggleExpertSelection,
   createDefaultExpertSelection,
   hasLaunchableSelection,
+  hasNonLiteraryAgentLaunchableSelection,
   isLiteraryAgentSelected,
   listComingSoonExpertKeys,
   listSelectableExpertKeys,
@@ -158,11 +159,28 @@ describe("expert catalog", () => {
     assert.equal(hasLaunchableSelection(new Set(["line_editor"])), true);
   });
 
+  it("19b. non-LA selection is detected without implying UI launch", () => {
+    assert.equal(hasNonLiteraryAgentLaunchableSelection(createDefaultExpertSelection()), false);
+    assert.equal(
+      hasNonLiteraryAgentLaunchableSelection(new Set(["literary_agent", "developmental_editor"])),
+      true,
+    );
+    assert.equal(hasNonLiteraryAgentLaunchableSelection(new Set(["developmental_editor"])), true);
+    assert.equal(shouldStartLiteraryAgentWorkflow(new Set(["developmental_editor"])), false);
+  });
+
   it("20. existing Literary Agent production action remains the launch path", () => {
     const source = read("app/manuscripts/[id]/RunAgentReviewButton.tsx");
     assert.match(source, /await startLiteraryAgentPublishingWorkflow\(manuscriptId\)/);
+    assert.match(source, /Run Literary Agent/);
+    assert.match(source, /otherExpertsSelected/);
+    assert.match(
+      source,
+      /Starts Literary Agent Publishing Workflow only\. Other selected experts are not launched/,
+    );
     assert.doesNotMatch(source, /runFreshEditorialGeneration/);
     assert.doesNotMatch(source, /runExpertReview/);
+    assert.doesNotMatch(source, /executeExpert/);
     assert.equal(
       (source.match(/await startLiteraryAgentPublishingWorkflow\(manuscriptId\)/g) ?? []).length,
       1,
@@ -241,9 +259,12 @@ describe("expert catalog", () => {
   it("28. Literary Agent launch gating preserves workflow-only path", () => {
     const section = read("app/manuscripts/[id]/LiteraryAgentPublishingSection.tsx");
     assert.match(section, /hasLaunchableSelection/);
+    assert.match(section, /hasNonLiteraryAgentLaunchableSelection/);
     assert.match(section, /shouldStartLiteraryAgentWorkflow/);
     assert.match(section, /literaryAgentSelected/);
+    assert.match(section, /otherExpertsSelected/);
     assert.doesNotMatch(section, /runFreshEditorialGeneration/);
+    assert.doesNotMatch(section, /executeExpert/);
   });
 
   it("29. executionAllowed remains false repository-wide", () => {

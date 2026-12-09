@@ -10,6 +10,7 @@ import ExpertTeamSelector, {
 import {
   createDefaultExpertSelection,
   hasLaunchableSelection,
+  hasNonLiteraryAgentLaunchableSelection,
   shouldStartLiteraryAgentWorkflow,
 } from "@/lib/expert-team-selection.ts";
 import RunAgentReviewButton from "./RunAgentReviewButton";
@@ -58,6 +59,7 @@ export default function LiteraryAgentPublishingSection({
         hasActiveWorkflow={hasActive}
         literaryAgentSelected={shouldStartLiteraryAgentWorkflow(selectedExperts)}
         hasLaunchableSelection={hasLaunchableSelection(selectedExperts)}
+        otherExpertsSelected={hasNonLiteraryAgentLaunchableSelection(selectedExperts)}
         onWorkflowStarted={() => {
           router.refresh();
         }}

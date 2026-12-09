@@ -26,7 +26,9 @@ export default function DevelopmentalEditorComingSoonPanel({
       </div>
       <p className="mb-3 text-sm text-black/55 dark:text-white/55">
         Prioritized structural items routed from the Literary Agent review. Developmental Editor is
-        certified and selectable on Expert Team; live Execute Expert is wired (hard-capped, non-authoritative).
+        certified and selectable on Expert Team, but Expert Team Run does not start it — only
+        Literary Agent Publishing Workflow launches from that button. Live Execute Expert exists in
+        the library (hard-capped, non-authoritative) and is not surfaced here as a review column yet.
         {dryDraftUiAllowed
           ? " Local hard-capped dry drafts below are non-authoritative and are not saved as reviews."
           : " Offline hard-capped dry drafts (`npm run draft:developmental-editor`) are non-authoritative CLI artifacts only."}

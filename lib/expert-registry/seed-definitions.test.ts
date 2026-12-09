@@ -4,6 +4,7 @@ import { validateExpertDefinition } from "./schema.ts";
 import { hashExpertDefinition } from "./definition-hash.ts";
 import { editorInChiefDefinitionV1 } from "./seed/editor-in-chief.v1.ts";
 import { developmentalEditorDefinitionV1 } from "./seed/developmental-editor.v1.ts";
+import { lineEditorDefinitionV1 } from "./seed/line-editor.v1.ts";
 import { militaryExpertRegistryDefinitionV1 } from "./seed/military-expert-registry.v1.ts";
 import { archivistRegistryDefinitionV1 } from "@/experts/archivist/registry-definition.ts";
 import { PLATFORM_EXPERT_SEED_DEFINITIONS } from "./seed/platform-seeds.ts";
@@ -17,6 +18,15 @@ describe("platform expert seed definitions", () => {
   it("Developmental Editor seed validates", () => {
     const result = validateExpertDefinition(developmentalEditorDefinitionV1());
     assert.equal(result.ok, true);
+  });
+
+  it("Line Editor seed validates", () => {
+    const result = validateExpertDefinition(lineEditorDefinitionV1());
+    assert.equal(result.ok, true);
+    const def = lineEditorDefinitionV1();
+    assert.equal(def.identity.expert_key, "line_editor");
+    assert.equal(def.versioning.lifecycle_status, "draft");
+    assert.equal(def.registry_metadata?.execution_wired, false);
   });
 
   it("Military Expert seed validates", () => {
@@ -54,13 +64,14 @@ describe("platform expert seed definitions", () => {
 });
 
 describe("seed idempotency logic (unit)", () => {
-  it("PLATFORM_EXPERT_SEED_DEFINITIONS includes editor, developmental, military, and archivist experts", () => {
-    assert.equal(PLATFORM_EXPERT_SEED_DEFINITIONS.length, 4);
+  it("PLATFORM_EXPERT_SEED_DEFINITIONS includes editor, developmental, line, military, and archivist experts", () => {
+    assert.equal(PLATFORM_EXPERT_SEED_DEFINITIONS.length, 5);
     const keys = PLATFORM_EXPERT_SEED_DEFINITIONS.map((s) => s.expertKey).sort();
     assert.deepEqual(keys, [
       "archivist",
       "developmental_editor",
       "editor_in_chief",
+      "line_editor",
       "military_expert",
     ]);
   });

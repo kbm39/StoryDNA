@@ -157,8 +157,9 @@ export default function ExpertTeamSelector({
         Expert Team
       </h2>
       <p className="mt-2 max-w-3xl text-sm leading-relaxed text-black/70 dark:text-white/70">
-        Choose the experts you want to review your manuscript. Available experts may be selected now.
-        Additional experts will be added as they complete testing and certification.
+        Choose experts for this manuscript. Available experts may be selected now. Run starts
+        Literary Agent Publishing Workflow only — selecting Archivist, Developmental Editor, or
+        Line Editor does not launch those experts from this page yet.
       </p>
 
       <div className="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
@@ -173,7 +174,8 @@ export default function ExpertTeamSelector({
       </div>
 
       <p className="mt-5 rounded-lg border border-black/10 bg-black/[0.02] px-4 py-3 text-sm text-black/65 dark:border-white/10 dark:bg-white/[0.03] dark:text-white/65">
-        Editor-in-Chief synthesis will become available when multi-expert reviews are enabled.
+        Multi-expert Run and Editor-in-Chief synthesis are not enabled yet. After a Literary Agent
+        review completes, Developmental Editor intake appears below from the handoff plan.
       </p>
     </section>
   );

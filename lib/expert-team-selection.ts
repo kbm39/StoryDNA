@@ -69,6 +69,17 @@ export function shouldStartLiteraryAgentWorkflow(selected: SelectedExpertKeys): 
   return isLiteraryAgentSelected(selected);
 }
 
+/**
+ * True when Archivist / Developmental Editor / Line Editor are selected.
+ * Expert Team Run still launches Literary Agent Publishing Workflow only —
+ * these selections do not start Execute Expert from the manuscript UI yet.
+ */
+export function hasNonLiteraryAgentLaunchableSelection(
+  selected: SelectedExpertKeys,
+): boolean {
+  return listSelectedLaunchableExpertKeys(selected).some((key) => key !== "literary_agent");
+}
+
 export function listSelectedLaunchableExpertKeys(
   selected: SelectedExpertKeys,
 ): ExpertCatalogKey[] {

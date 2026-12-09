@@ -80,10 +80,9 @@ describe("generic Execute Expert", () => {
     assert.equal(result.published, false);
   });
 
-  it("does not wire Military Expert, Developmental Editor, or other specialists", async () => {
+  it("does not wire Military Expert or other unwired specialists", async () => {
     for (const expert_key of [
       "military_expert",
-      "developmental_editor",
       "proofreader",
       "police_expert",
       "organized_crime_expert",

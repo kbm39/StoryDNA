@@ -40,6 +40,10 @@ describe("dry-run provider fence", () => {
       "lib/execute-expert/types.ts",
       "experts/archivist/execute-adapter.ts",
       "experts/archivist/dry-run-scenarios.ts",
+      "experts/developmental-editor/execute-adapter.ts",
+      "experts/developmental-editor/dry-run-scenarios.ts",
+      "experts/developmental-editor/publish-draft.ts",
+      "experts/developmental-editor/review-from-brief.ts",
     ];
     const joined = files.map((file) => readFileSync(join(ROOT, file), "utf8")).join("\n");
     assert.doesNotMatch(joined, /@\/lib\/ai\/anthropic/);

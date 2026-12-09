@@ -99,9 +99,33 @@ function buildDevelopmentalEditorRuntimeDefinitionBase(): Omit<
 
     scoring_weights: null,
 
-    validation_plugins: [],
-    repair_plugins: [],
-    normalization_plugins: [],
+    validation_plugins: [
+      {
+        id: "developmental_editor_review",
+        moduleId: "@/experts/developmental-editor/validation",
+        exportName: "validateDevelopmentalEditorReview",
+        stage: "pre_publish",
+        failClosed: true,
+      },
+    ],
+
+    repair_plugins: [
+      {
+        id: "developmental_editor_review",
+        moduleId: "@/experts/developmental-editor/repair",
+        exportName: "repairDevelopmentalEditorReview",
+        stage: "memo",
+      },
+    ],
+
+    normalization_plugins: [
+      {
+        id: "developmental_editor_review",
+        moduleId: "@/experts/developmental-editor/normalization",
+        exportName: "normalizeDevelopmentalEditorReview",
+        stage: "memo_stats",
+      },
+    ],
 
     contrary_evidence_policy: {
       enabled: false,

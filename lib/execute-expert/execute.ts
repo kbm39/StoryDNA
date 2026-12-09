@@ -17,6 +17,7 @@ import {
   runWithProviderExecutionKeepAlive,
 } from "@/lib/ai/provider-execution.ts";
 import { createArchivistExecuteAdapter } from "@/experts/archivist/execute-adapter.ts";
+import { createDevelopmentalEditorExecuteAdapter } from "@/experts/developmental-editor/execute-adapter.ts";
 import { createExpertCostLedger } from "./cost.ts";
 import { DuplicateActiveWorkflowError, assertNoDuplicateActiveWorkflow } from "./duplicate.ts";
 import {
@@ -36,6 +37,7 @@ import type {
 
 const ADAPTERS: Record<string, () => ExpertExecuteAdapter> = {
   archivist: createArchivistExecuteAdapter,
+  developmental_editor: createDevelopmentalEditorExecuteAdapter,
 };
 
 function fail(
@@ -61,7 +63,12 @@ function fail(
     expert_version: options.expertVersion ?? "",
     expert_version_id: request.expert_version_id,
     workflow_id: args.workflowId,
-    workflow_type: request.expert_key === "archivist" ? "archivist_continuity_review" : "",
+    workflow_type:
+      request.expert_key === "archivist"
+        ? "archivist_continuity_review"
+        : request.expert_key === "developmental_editor"
+          ? "developmental_editor_review"
+          : "",
     workflow_definition_version: "",
     phases: phasesForExpert(request.expert_key),
     manuscript_id: request.manuscript_id,

@@ -1,6 +1,6 @@
 /**
- * Line Editor Execute Expert adapter — dry-run harness.
- * Slice F: certified + selectable + bootstrapped. Live provider path remains residual.
+ * Line Editor Execute Expert adapter — dry-run harness + live gate checks.
+ * Slice F: certified + selectable + bootstrapped. Live routes via live-execute (≤$2).
  * Publishes in-memory reviews with authoritative: false from the LA→Line handoff brief.
  */
 
@@ -22,6 +22,7 @@ import {
 import { briefForLineEditorDryRun } from "./dry-run-scenarios.ts";
 import { publishLineEditorReviewDraft } from "./publish-draft.ts";
 import { buildLineEditorReviewFromBrief } from "./review-from-brief.ts";
+import { isLineEditorLiveExecutionAllowed } from "./live-flags.ts";
 import { lineEditorRuntimeDefinition } from "./runtime-definition.ts";
 
 /** Slice F: certified + selectable LE must keep catalog/runtime/registry aligned. */
@@ -46,6 +47,9 @@ export function assertLineEditorCertifiedSelectable(): void {
     catalog.certificationStatus !== "certified"
   ) {
     throw new Error("Line Editor catalog must be available / certified / selectable");
+  }
+  if (!isLineEditorLiveExecutionAllowed()) {
+    throw new Error("Line Editor live execution gates must allow certified execution");
   }
 }
 
@@ -90,7 +94,7 @@ export function createLineEditorExecuteAdapter(): ExpertExecuteAdapter {
   return {
     expert_key: LINE_EDITOR_KEY,
     supports_dry_run: true,
-    supports_live: false,
+    supports_live: true,
     phases: LINE_EDITOR_WORKFLOW_PHASES,
     async runDryRun({ request }) {
       const brief = briefForLineEditorDryRun(request.dry_run_scenario);

@@ -3,7 +3,7 @@
  *
  * Reuses Literary Agent guards (provider-call-guard, keep-alive, AbortSignal)
  * without copying the Literary Agent generation pipeline.
- * Archivist live mode is allowed when live-flags pass. DE/LE live remain unwired.
+ * Archivist / Developmental Editor / Line Editor live modes route when live-flags pass.
  * Dry-run never reaches a provider.
  */
 
@@ -20,7 +20,9 @@ import {
 import { createArchivistExecuteAdapter } from "@/experts/archivist/execute-adapter.ts";
 import { isArchivistLiveExecutionAllowed } from "@/experts/archivist/live-flags.ts";
 import { createDevelopmentalEditorExecuteAdapter } from "@/experts/developmental-editor/execute-adapter.ts";
+import { isDevelopmentalEditorLiveExecutionAllowed } from "@/experts/developmental-editor/live-flags.ts";
 import { createLineEditorExecuteAdapter } from "@/experts/line-editor/execute-adapter.ts";
+import { isLineEditorLiveExecutionAllowed } from "@/experts/line-editor/live-flags.ts";
 import { createExpertCostLedger } from "./cost.ts";
 import { DuplicateActiveWorkflowError, assertNoDuplicateActiveWorkflow } from "./duplicate.ts";
 import {
@@ -203,6 +205,87 @@ export async function executeExpert(
         },
       });
     }
+
+    if (
+      request.expert_key === "developmental_editor" &&
+      isDevelopmentalEditorLiveExecutionAllowed()
+    ) {
+      const manuscriptText = request.manuscript_text?.trim() ?? "";
+      if (!manuscriptText) {
+        return fail(request, merged, {
+          code: "invalid_request",
+          status: "failed",
+          diagnostics: ["manuscript_text is required for Developmental Editor live execution"],
+          runtimeMs: Date.now() - started,
+          workflowId,
+        });
+      }
+      const { runDevelopmentalEditorLiveExecution } = await import(
+        "@/experts/developmental-editor/live-execute.ts"
+      );
+      return runDevelopmentalEditorLiveExecution({
+        request: {
+          expert_key: "developmental_editor",
+          expert_version_id: request.expert_version_id,
+          manuscript_id: request.manuscript_id,
+          manuscript_version_id: request.manuscript_version_id,
+          content_hash: request.content_hash,
+          mode: "live",
+          manuscript_text: manuscriptText,
+          series_id: request.series_id,
+          series_order: request.series_order,
+          prior_authoritative_manuscript_versions:
+            request.prior_authoritative_manuscript_versions,
+          dry_run_scenario: request.dry_run_scenario,
+        },
+        options: {
+          ...merged,
+          expertKey: "developmental_editor",
+          executionMode: "live",
+          workflowId,
+        },
+      });
+    }
+
+    if (request.expert_key === "line_editor" && isLineEditorLiveExecutionAllowed()) {
+      const manuscriptText = request.manuscript_text?.trim() ?? "";
+      if (!manuscriptText) {
+        return fail(request, merged, {
+          code: "invalid_request",
+          status: "failed",
+          diagnostics: ["manuscript_text is required for Line Editor live execution"],
+          runtimeMs: Date.now() - started,
+          workflowId,
+        });
+      }
+      const { runLineEditorLiveExecution } = await import(
+        "@/experts/line-editor/live-execute.ts"
+      );
+      return runLineEditorLiveExecution({
+        request: {
+          expert_key: "line_editor",
+          expert_version_id: request.expert_version_id,
+          manuscript_id: request.manuscript_id,
+          manuscript_version_id: request.manuscript_version_id,
+          content_hash: request.content_hash,
+          mode: "live",
+          manuscript_text: manuscriptText,
+          series_id: request.series_id,
+          series_order: request.series_order,
+          prior_authoritative_manuscript_versions:
+            request.prior_authoritative_manuscript_versions,
+          dry_run_scenario: request.dry_run_scenario,
+          review_scope: request.review_scope,
+        },
+        options: {
+          ...merged,
+          expertKey: "line_editor",
+          executionMode: "live",
+          workflowId,
+        },
+      });
+    }
+
     const code =
       request.expert_key === "archivist" ? "archivist_live_disabled" : "live_execution_not_wired";
     return fail(request, merged, {

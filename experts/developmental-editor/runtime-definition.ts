@@ -170,7 +170,7 @@ function buildDevelopmentalEditorRuntimeDefinitionBase(): Omit<
     },
 
     next_best_action:
-      "Include Developmental Editor in Expert Team selection; live Execute Expert provider path is residual.",
+      "Include Developmental Editor in Expert Team selection; live Execute Expert is hard-capped and non-authoritative.",
 
     action_item_mapping: {
       issueToActionItem: true,

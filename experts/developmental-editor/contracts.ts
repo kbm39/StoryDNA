@@ -1,6 +1,6 @@
 /**
  * Developmental Editor contracts (Slice F — certified / Expert Team selectable).
- * Live Execute Expert provider path remains residual until a dedicated live adapter lands.
+ * Live Execute Expert is hard-capped (≤$2) and non-authoritative.
  */
 
 export const DEVELOPMENTAL_EDITOR_KEY = "developmental_editor" as const;

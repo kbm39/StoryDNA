@@ -157,7 +157,7 @@ function buildLineEditorRuntimeDefinitionBase(): Omit<ExpertRuntimeDefinition, "
     },
 
     next_best_action:
-      "Include Line Editor in Expert Team selection; live Execute Expert provider path is residual.",
+      "Include Line Editor in Expert Team selection; live Execute Expert is hard-capped and non-authoritative.",
 
     action_item_mapping: {
       issueToActionItem: true,

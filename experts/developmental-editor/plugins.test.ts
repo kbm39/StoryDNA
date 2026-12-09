@@ -60,6 +60,25 @@ describe("Developmental Editor plugins", () => {
     assert.ok(result.errors.some((error) => /letter grade|acquisition|manuscript_evidence|success_criterion/i.test(error)));
   });
 
+  it("allows ordinary revision-pass language without treating it as acquisition", () => {
+    const definitionHash = developmentalEditorRuntimeDefinition().runtime_versions.definition_hash;
+    const review = buildValidDevelopmentalEditorReview({
+      definition_hash: definitionHash,
+      summary: "On the next revision pass, tighten causal pressure after the ferry.",
+      findings: [
+        {
+          ...buildValidDevelopmentalEditorReview().findings[0]!,
+          observation: "The middle needs another revision pass for causality.",
+          recommendation: "Use the next revision pass to force worse choices.",
+        },
+      ],
+    });
+    const result = validateDevelopmentalEditorReview(normalizeDevelopmentalEditorReview(review), {
+      expectedDefinitionHash: definitionHash,
+    });
+    assert.equal(result.ok, true, result.errors.join("; "));
+  });
+
   it("repairs trim/id issues deterministically and rejects unsafe output", () => {
     const definitionHash = developmentalEditorRuntimeDefinition().runtime_versions.definition_hash;
     const dirty = buildValidDevelopmentalEditorReview({
@@ -99,5 +118,25 @@ describe("Developmental Editor plugins", () => {
     assert.equal(published.review.findings.length, 2);
     assert.equal(published.review.intake_brief_entry_count, 2);
     assert.equal(published.review.provenance.source, "literary_agent_handoff");
+  });
+
+  it("rejects draft publish when definition_hash does not match the runtime pin", () => {
+    const expected = developmentalEditorRuntimeDefinition().runtime_versions.definition_hash;
+    const mismatched = buildValidDevelopmentalEditorReview({
+      definition_hash: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      provenance: {
+        ...buildValidDevelopmentalEditorReview().provenance,
+        definition_hash: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      },
+    });
+    const published = publishDevelopmentalEditorReviewDraft(mismatched, {
+      expectedDefinitionHash: expected,
+    });
+    assert.equal(published.ok, false);
+    if (published.ok) return;
+    assert.ok(
+      published.validation.errors.some((error) => /definition_hash/i.test(error)),
+      published.validation.errors.join("; "),
+    );
   });
 });

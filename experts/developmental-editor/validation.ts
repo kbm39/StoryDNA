@@ -21,8 +21,9 @@ import {
 const LETTER_GRADE_PATTERN =
   /\b(?:grade\s*[A-F][+-]?|[A-F][+-]?\s*grade|letter\s*grade|[A-F][+-]?\s*(?:average|score))\b/i;
 
+/** Commercial acquisition language — avoid bare "pass" (collides with "revision pass"). */
 const ACQUISITION_PATTERN =
-  /\b(?:pass\b|revise\s*&\s*resubmit|r&r|acquisition|offer\s+representation|not\s+for\s+us)\b/i;
+  /\b(?:editorial\s+pass|pass\s+on\s+(?:this|the|acquisition)|revise\s*&\s*resubmit|\br&r\b|acquisition|offer\s+representation|not\s+for\s+us)\b/i;
 
 const MATERIAL_SEVERITIES = new Set(["critical", "high", "medium"]);
 

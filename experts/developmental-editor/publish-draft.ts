@@ -35,14 +35,18 @@ export function publishDevelopmentalEditorReviewDraft(
     developmentalEditorRuntimeDefinition().runtime_versions.definition_hash;
 
   const repaired = repairDevelopmentalEditorReview(review, { expectedDefinitionHash });
+  if (repaired.decision === "reject_output") {
+    return {
+      ok: false,
+      authoritative: false,
+      rpc_name: "publish_developmental_editor_review_draft",
+      validation: repaired.validation,
+    };
+  }
+
   const normalized = normalizeDevelopmentalEditorReview({
     ...repaired.review,
     authoritative: false,
-    definition_hash: expectedDefinitionHash,
-    provenance: {
-      ...repaired.review.provenance,
-      definition_hash: expectedDefinitionHash,
-    },
   });
   const validation = validateDevelopmentalEditorReview(normalized, { expectedDefinitionHash });
 

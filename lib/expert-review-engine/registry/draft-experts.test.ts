@@ -8,6 +8,7 @@ import {
 import {
   loadArchivistDraftRuntimeDefinition,
   loadDevelopmentalEditorDraftRuntimeDefinition,
+  loadLineEditorDraftRuntimeDefinition,
   loadMilitaryExpertDraftRuntimeDefinition,
 } from "./draft-experts.ts";
 
@@ -36,6 +37,14 @@ describe("draft expert runtime loaders", () => {
     assert.equal(definition.manuscript_scope, "full_manuscript");
   });
 
+  it("loads and validates Line Editor draft runtime definition", () => {
+    const definition = loadLineEditorDraftRuntimeDefinition();
+    assert.equal(definition.expert_key, "line_editor");
+    assert.equal(definition.enabled, false);
+    assert.equal(definition.expert_version, "v1.0.0-draft");
+    assert.equal(definition.manuscript_scope, "full_manuscript");
+  });
+
   it("does not register draft specialists in production bootstrap", () => {
     clearExpertRuntimeRegistryForTests();
     bootstrapExpertRuntimeRegistry();
@@ -48,6 +57,8 @@ describe("draft expert runtime loaders", () => {
       getExpertRuntimeDefinition("developmental_editor", { includeDisabled: true }),
       null,
     );
+    assert.equal(getExpertRuntimeDefinition("line_editor"), null);
+    assert.equal(getExpertRuntimeDefinition("line_editor", { includeDisabled: true }), null);
     assert.ok(getExpertRuntimeDefinition("literary_agent"));
   });
 });

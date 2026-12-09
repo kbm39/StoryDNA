@@ -35,7 +35,6 @@ import {
   type CategoryScoreAudit,
 } from "./positive-evidence-ceiling.ts";
 import type { ComparisonMode, ConcernAssessment, UnifiedAssessmentStatus } from "./types.ts";
-import { isBroadCriticism } from "./scoring-gate.ts";
 import {
   buildDeterministicNarrowedDeduction,
   shouldDeterministicallyNarrowDeduction,
@@ -47,6 +46,7 @@ const INVALID_DEDUCTION_DISPOSITIONS: Set<DeductionDisposition> = new Set([
   "REMOVED_RESOLVED",
   "REMOVED_STALE",
   "REMOVED_NOT_ASSESSABLE",
+  "REMOVED_OVERBROAD",
 ]);
 
 export type DeductionDisposition =
@@ -57,6 +57,7 @@ export type DeductionDisposition =
   | "REMOVED_RESOLVED"
   | "REMOVED_STALE"
   | "REMOVED_NOT_ASSESSABLE"
+  | "REMOVED_OVERBROAD"
   | "NARROWED_AND_REDUCED"
   | "RETAINED_AS_NEW_CONCERN"
   | "UNMATCHED_BLOCKED";
@@ -92,6 +93,7 @@ export interface NormalizationAdjustmentsSummary {
   resolved_removed: number;
   stale_removed: number;
   narrowed_and_reduced: number;
+  overbroad_removed: number;
   root_issue_caps_applied: number;
   repeated_evidence_removed: number;
   raw_score: number;
@@ -188,7 +190,7 @@ export function normalizeRubricAgainstGate(input: NormalizeRubricInput): Normali
   const { capAdjustments, capErrors } = applyRootIssueCaps(mutable, input.duplicatePolicy);
   errors.push(...capErrors);
   applyRepeatedEvidenceCap(mutable);
-  applyDeterministicBroadDeductionNarrowing(mutable, input.rawPayload, input.gateAssessments, errors);
+  applyDeterministicBroadDeductionNarrowing(mutable, input.rawPayload, input.gateAssessments);
 
   const normalizedPayload = rebuildPayloadFromMutable(input.rawPayload, mutable);
 
@@ -756,6 +758,7 @@ function buildAdjustmentsSummary(
     `Stale critiques removed: ${count("REMOVED_STALE")} (${points("REMOVED_STALE").toFixed(2)} pts)`,
     `Deductions reduced to gate maximum: ${count("REDUCED_TO_GATE_MAX")} (${points("REDUCED_TO_GATE_MAX").toFixed(2)} pts)`,
     `Overbroad deductions narrowed: ${count("NARROWED_AND_REDUCED")} (${points("NARROWED_AND_REDUCED").toFixed(2)} pts)`,
+    `Overbroad deductions removed: ${count("REMOVED_OVERBROAD")} (${points("REMOVED_OVERBROAD").toFixed(2)} pts)`,
     `Root-issue caps applied: ${capAdjustments.length} (${rootCapPts.toFixed(2)} pts)`,
     `Mechanically recoverable points (invalid deductions): ${recoverable.toFixed(2)} pts`,
     `Evidence-ceiling reductions: ${ceilingReductions.toFixed(2)} pts`,
@@ -773,6 +776,7 @@ function buildAdjustmentsSummary(
     resolved_removed: count("REMOVED_RESOLVED"),
     stale_removed: count("REMOVED_STALE"),
     narrowed_and_reduced: count("NARROWED_AND_REDUCED"),
+    overbroad_removed: count("REMOVED_OVERBROAD"),
     root_issue_caps_applied: capAdjustments.length,
     repeated_evidence_removed: dispositions.filter((d) =>
       d.reason.includes("Repeated evidence"),
@@ -786,11 +790,19 @@ function buildAdjustmentsSummary(
   };
 }
 
+/** Soft-remove an overbroad deduction that cannot be narrowed to a passage-specific finding. */
+function removeUnnarrowableBroadDeduction(item: MutableDeduction, detail: string): void {
+  const pts = item.record.normalized_points;
+  item.record.normalized_points = 0;
+  item.record.points_removed = round2(item.record.original_points);
+  item.record.disposition = "REMOVED_OVERBROAD";
+  item.record.reason = `Broad deduction could not be narrowed safely (${detail}); removed ${pts.toFixed(2)} pts rather than hard-failing publication.`;
+}
+
 function applyDeterministicBroadDeductionNarrowing(
   mutable: MutableDeduction[],
   rawPayload: CommercialRubricPayload,
   gateAssessments: ConcernAssessment[],
-  errors: string[],
 ): void {
   const assessmentById = indexAssessments(gateAssessments);
 
@@ -807,9 +819,7 @@ function applyDeterministicBroadDeductionNarrowing(
 
     const category = findCategory(rawPayload, item.entry.category_key);
     if (!category) {
-      errors.push(
-        `${item.entry.category_key}: broad deduction cannot be narrowed safely — category missing.`,
-      );
+      removeUnnarrowableBroadDeduction(item, "category missing");
       continue;
     }
 
@@ -820,8 +830,15 @@ function applyDeterministicBroadDeductionNarrowing(
       assessment: match.assessment,
     });
 
-    if (!narrowed || isBroadCriticism(narrowed)) {
-      errors.push(`${item.entry.category_key}: broad deduction cannot be narrowed safely.`);
+    // Trust buildDeterministicNarrowedDeduction: it already validates the
+    // evidence-anchored clause. Do not re-run isBroadCriticism on the full
+    // string — revision_to_recover often echoes model broad wording ("throughout",
+    // "never") and must not poison an otherwise passage-specific finding.
+    if (!narrowed) {
+      removeUnnarrowableBroadDeduction(
+        item,
+        "insufficient passage evidence or revision path to ground a narrow finding",
+      );
       continue;
     }
 

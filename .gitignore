@@ -62,3 +62,6 @@ next-env.d.ts
 
 # Developmental Editor hard-capped dry draft artifacts
 .developmental-editor-draft-results/
+
+# Line Editor hard-capped dry draft artifacts
+.line-editor-draft-results/

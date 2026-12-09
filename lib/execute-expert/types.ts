@@ -94,6 +94,8 @@ export interface ExecuteExpertRequest {
   series_id?: string | null;
   series_order?: number | null;
   prior_authoritative_manuscript_versions?: readonly PriorAuthoritativeManuscriptVersion[];
+  /** Required for Archivist live mode; ignored by dry-run adapters. */
+  manuscript_text?: string;
   /** Dry-run fixture selector (Archivist / Developmental Editor / Line Editor). Ignored otherwise. */
   dry_run_scenario?: string;
 }
@@ -319,7 +321,7 @@ export interface ExpertAdapterDryRunOutput {
 export interface ExpertExecuteAdapter {
   expert_key: string;
   supports_dry_run: true;
-  supports_live: false;
+  supports_live: boolean;
   phases: readonly string[];
   runDryRun(args: {
     request: ExecuteExpertRequest;

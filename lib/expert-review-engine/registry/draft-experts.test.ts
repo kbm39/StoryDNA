@@ -20,45 +20,39 @@ describe("draft expert runtime loaders", () => {
     assert.equal(definition.expert_version, "v1.0.0-draft");
   });
 
-  it("loads and validates Archivist draft runtime definition", () => {
+  it("loads and validates Archivist certified runtime definition", () => {
     const definition = loadArchivistDraftRuntimeDefinition();
     assert.equal(definition.expert_key, "archivist");
-    assert.equal(definition.enabled, false);
-    assert.equal(definition.expert_version, "v1.0.0-draft");
+    assert.equal(definition.enabled, true);
+    assert.equal(definition.expert_version, "v1.0.0-certified");
     assert.equal(definition.manuscript_scope, "full_manuscript");
     assert.equal(definition.series_scope, "optional");
   });
 
-  it("loads and validates Developmental Editor draft runtime definition", () => {
+  it("loads and validates Developmental Editor certified runtime definition", () => {
     const definition = loadDevelopmentalEditorDraftRuntimeDefinition();
     assert.equal(definition.expert_key, "developmental_editor");
-    assert.equal(definition.enabled, false);
-    assert.equal(definition.expert_version, "v1.0.0-draft");
+    assert.equal(definition.enabled, true);
+    assert.equal(definition.expert_version, "v1.0.0-certified");
     assert.equal(definition.manuscript_scope, "full_manuscript");
   });
 
-  it("loads and validates Line Editor draft runtime definition", () => {
+  it("loads and validates Line Editor certified runtime definition", () => {
     const definition = loadLineEditorDraftRuntimeDefinition();
     assert.equal(definition.expert_key, "line_editor");
-    assert.equal(definition.enabled, false);
-    assert.equal(definition.expert_version, "v1.0.0-draft");
+    assert.equal(definition.enabled, true);
+    assert.equal(definition.expert_version, "v1.0.0-certified");
     assert.equal(definition.manuscript_scope, "full_manuscript");
   });
 
-  it("does not register draft specialists in production bootstrap", () => {
+  it("registers certified specialists in production bootstrap and keeps Military out", () => {
     clearExpertRuntimeRegistryForTests();
     bootstrapExpertRuntimeRegistry();
     assert.equal(getExpertRuntimeDefinition("military_expert"), null);
     assert.equal(getExpertRuntimeDefinition("military_expert", { includeDisabled: true }), null);
-    assert.equal(getExpertRuntimeDefinition("archivist"), null);
-    assert.equal(getExpertRuntimeDefinition("archivist", { includeDisabled: true }), null);
-    assert.equal(getExpertRuntimeDefinition("developmental_editor"), null);
-    assert.equal(
-      getExpertRuntimeDefinition("developmental_editor", { includeDisabled: true }),
-      null,
-    );
-    assert.equal(getExpertRuntimeDefinition("line_editor"), null);
-    assert.equal(getExpertRuntimeDefinition("line_editor", { includeDisabled: true }), null);
+    assert.ok(getExpertRuntimeDefinition("archivist"));
+    assert.ok(getExpertRuntimeDefinition("developmental_editor"));
+    assert.ok(getExpertRuntimeDefinition("line_editor"));
     assert.ok(getExpertRuntimeDefinition("literary_agent"));
   });
 });

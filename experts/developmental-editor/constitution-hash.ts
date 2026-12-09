@@ -1,9 +1,9 @@
 import { createHash } from "node:crypto";
 
-/** Draft constitution pin — not a certified constitution document. */
+/** Certified constitution pin for Slice F commercial enablement. */
 export const DEVELOPMENTAL_EDITOR_CONSTITUTION_DRAFT = {
   expert_key: "developmental_editor",
-  version: "developmental_editor_constitution@v1-draft",
+  version: "developmental_editor_constitution@v1-certified",
   principles: [
     "Evidence-first structural reasoning",
     "Respect author intent",

@@ -48,13 +48,34 @@ export function isLiteraryAgentSelected(selected: SelectedExpertKeys): boolean {
   return selected.has("literary_agent");
 }
 
+const LAUNCHABLE_EXPERT_KEYS = [
+  "literary_agent",
+  "archivist",
+  "developmental_editor",
+  "line_editor",
+] as const satisfies readonly ExpertCatalogKey[];
+
 export function hasLaunchableSelection(selected: SelectedExpertKeys): boolean {
+  for (const key of LAUNCHABLE_EXPERT_KEYS) {
+    if (!selected.has(key)) continue;
+    const entry = getCatalogEntry(key);
+    if (canToggleExpertSelection(entry)) return true;
+  }
+  return false;
+}
+
+/** Literary Agent Publishing Workflow launches only when Literary Agent is selected. */
+export function shouldStartLiteraryAgentWorkflow(selected: SelectedExpertKeys): boolean {
   return isLiteraryAgentSelected(selected);
 }
 
-/** Only the certified Literary Agent workflow may launch in Sprint 1. */
-export function shouldStartLiteraryAgentWorkflow(selected: SelectedExpertKeys): boolean {
-  return isLiteraryAgentSelected(selected);
+export function listSelectedLaunchableExpertKeys(
+  selected: SelectedExpertKeys,
+): ExpertCatalogKey[] {
+  return LAUNCHABLE_EXPERT_KEYS.filter((key) => {
+    if (!selected.has(key)) return false;
+    return canToggleExpertSelection(getCatalogEntry(key));
+  });
 }
 
 export function listComingSoonExpertKeys(): ExpertCatalogKey[] {

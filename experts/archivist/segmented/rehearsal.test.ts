@@ -170,13 +170,13 @@ describe("segmented rehearsal persistence and $0 fence", () => {
     );
   });
 
-  it("keeps public live execution and rehearsal gates closed", async () => {
+  it("keeps rehearsal source-pin gates closed while commercial live may be open", async () => {
     assertRehearsalGatesClosed();
     assert.equal(ARCHIVIST_LIVE_MODEL_CERTIFIED, true);
-    assert.equal(isArchivistLiveExecutionAllowed(), false);
-    assert.equal(ARCHIVIST_CONSTITUTION.execution_wired, false);
-    assert.equal(archivistRuntimeDefinition().enabled, false);
-    assert.equal(ARCHIVIST_CONSTITUTION.studio_selectable, false);
+    assert.equal(isArchivistLiveExecutionAllowed(), true);
+    assert.equal(ARCHIVIST_CONSTITUTION.execution_wired, true);
+    assert.equal(archivistRuntimeDefinition().enabled, true);
+    assert.equal(ARCHIVIST_CONSTITUTION.studio_selectable, true);
     assert.equal(RECKONING_REVISED_11_SOURCE_PIN.authorized_to_run, false);
     assert.equal(RECKONING_REVISED_11_2_SOURCE_PIN.authorized_to_run, false);
     const live = await executeExpert({
@@ -186,6 +186,7 @@ describe("segmented rehearsal persistence and $0 fence", () => {
       manuscript_version_id: "mv",
       content_hash: "a".repeat(64),
       mode: "live",
+      manuscript_text: "",
     });
     assert.equal(live.ok, false);
   });

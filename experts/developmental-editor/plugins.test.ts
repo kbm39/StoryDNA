@@ -29,7 +29,7 @@ describe("Developmental Editor plugins", () => {
     assert.equal(runtime.repair_plugins[0]?.exportName, "repairDevelopmentalEditorReview");
     assert.equal(runtime.normalization_plugins[0]?.exportName, "normalizeDevelopmentalEditorReview");
     assert.equal(runtime.publishing_policy.authoritative, false);
-    assert.equal(runtime.enabled, false);
+    assert.equal(runtime.enabled, true);
   });
 
   it("resolves advertised plugin module exports", async () => {

@@ -343,11 +343,11 @@ describe("segmented Archivist architecture", () => {
 
   it("keeps live gates closed and public executeExpert fail-closed", async () => {
     assert.equal(ARCHIVIST_LIVE_MODEL_CERTIFIED, true);
-    assert.equal(isArchivistLiveExecutionAllowed(), false);
-    assert.equal(ARCHIVIST_CONSTITUTION.execution_wired, false);
-    assert.equal(archivistRuntimeDefinition().enabled, false);
-    assert.equal(ARCHIVIST_CONSTITUTION.studio_selectable, false);
-    assert.equal(archivistRegistryDefinitionV1().registry_metadata?.execution_wired, false);
+    assert.equal(isArchivistLiveExecutionAllowed(), true);
+    assert.equal(ARCHIVIST_CONSTITUTION.execution_wired, true);
+    assert.equal(archivistRuntimeDefinition().enabled, true);
+    assert.equal(ARCHIVIST_CONSTITUTION.studio_selectable, true);
+    assert.equal(archivistRegistryDefinitionV1().registry_metadata?.execution_wired, true);
     assert.equal(RECKONING_REVISED_11_SOURCE_PIN.authorized_to_run, false);
     assert.equal(RECKONING_REVISED_11_2_SOURCE_PIN.authorized_to_run, false);
     await assert.rejects(() => assertSegmentedLiveMayNotStart());

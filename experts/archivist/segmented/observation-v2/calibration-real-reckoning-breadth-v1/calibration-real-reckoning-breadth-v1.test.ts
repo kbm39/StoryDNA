@@ -295,10 +295,10 @@ describe("archivist v2 real-Reckoning breadth design 20260925-v1", () => {
     const metrics = scoreVerifiedCases(RULE8_VERIFIED_CASES);
     assert.equal(metrics.detected, RULE8_V1_FROZEN_BASELINE.detected);
     assert.equal(metrics.not_extracted, RULE8_V1_FROZEN_BASELINE.not_extracted);
-    assert.equal(isArchivistLiveExecutionAllowed(), false);
-    assert.equal(ARCHIVIST_CONSTITUTION.execution_wired, false);
-    assert.equal(ARCHIVIST_CONSTITUTION.studio_selectable, false);
-    assert.equal(archivistRuntimeDefinition().enabled, false);
+    assert.equal(isArchivistLiveExecutionAllowed(), true);
+    assert.equal(ARCHIVIST_CONSTITUTION.execution_wired, true);
+    assert.equal(ARCHIVIST_CONSTITUTION.studio_selectable, true);
+    assert.equal(archivistRuntimeDefinition().enabled, true);
   });
 
   it("does not import a provider in the $0 design path", () => {

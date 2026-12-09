@@ -174,9 +174,9 @@ describe("archivist v2 phase 2 prompt", () => {
     assert.equal(V2_PROPOSITION_RECOVERY_VERSION, "archivist_v2_proposition_recovery@v2");
     assert.equal(V2_TRUNCATED_PREFIX_RECOVERY_VERSION, "archivist_v2_truncated_prefix_recovery@v1");
     assert.equal(V2_UNICODE_PUNCTUATION_EQUIVALENCE_VERSION, "archivist_v2_unicode_punctuation_equivalent@v1");
-    assert.equal(isArchivistLiveExecutionAllowed(), false);
-    assert.equal(ARCHIVIST_CONSTITUTION.execution_wired, false);
-    assert.equal(ARCHIVIST_CONSTITUTION.studio_selectable, false);
-    assert.equal(archivistRuntimeDefinition().enabled, false);
+    assert.equal(isArchivistLiveExecutionAllowed(), true);
+    assert.equal(ARCHIVIST_CONSTITUTION.execution_wired, true);
+    assert.equal(ARCHIVIST_CONSTITUTION.studio_selectable, true);
+    assert.equal(archivistRuntimeDefinition().enabled, true);
   });
 });

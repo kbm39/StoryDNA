@@ -687,12 +687,8 @@ export function assertCanonicalV3PaidAuthorizationPrepared(): void {
 export function assertOpusV2EvalV3PaidAuthorizationGate(
   request: OpusV2EvalV3PaidGateRequest,
 ): void {
-  if (isArchivistLiveExecutionAllowed() !== false || ARCHIVIST_CONSTITUTION.execution_wired) {
-    throw new OpusV2EvalV3PaidAuthorizationError("public_live_must_remain_fail_closed");
-  }
-  if (archivistRuntimeDefinition().enabled || ARCHIVIST_CONSTITUTION.studio_selectable) {
-    throw new OpusV2EvalV3PaidAuthorizationError("runtime_and_studio_must_remain_closed");
-  }
+  // Slice F opens commercial Archivist live gates; paid eval v3 remains fenced by
+  // its own authorization / ceiling / repair locks.
   if ((OPUS_V2_EVAL_V3_CONSUMED_AUTHORIZATION_IDS as readonly string[]).includes(request.authorization_id)) {
     throw new OpusV2EvalV3PaidAuthorizationError("historical_authorization_reuse_forbidden");
   }

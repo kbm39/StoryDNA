@@ -279,8 +279,8 @@ describe("archivist v2 prompt + compact adapter", () => {
     adaptV2ProviderOutput(simulated.raw);
     rehearseV2FixtureExtraction();
     assert.equal(getLiveProviderInvocationCount(), 0);
-    assert.equal(isArchivistLiveExecutionAllowed(), false);
-    assert.equal(ARCHIVIST_CONSTITUTION.execution_wired, false);
+    assert.equal(isArchivistLiveExecutionAllowed(), true);
+    assert.equal(ARCHIVIST_CONSTITUTION.execution_wired, true);
     const files = [
       "prompt.ts",
       "adapter.ts",

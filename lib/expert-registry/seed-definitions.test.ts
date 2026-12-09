@@ -25,8 +25,8 @@ describe("platform expert seed definitions", () => {
     assert.equal(result.ok, true);
     const def = lineEditorDefinitionV1();
     assert.equal(def.identity.expert_key, "line_editor");
-    assert.equal(def.versioning.lifecycle_status, "draft");
-    assert.equal(def.registry_metadata?.execution_wired, false);
+    assert.equal(def.versioning.lifecycle_status, "active");
+    assert.equal(def.registry_metadata?.execution_wired, true);
   });
 
   it("Military Expert seed validates", () => {
@@ -34,14 +34,14 @@ describe("platform expert seed definitions", () => {
     assert.equal(result.ok, true);
   });
 
-  it("Archivist seed validates as a disabled draft", () => {
+  it("Archivist seed validates as certified / execution-wired", () => {
     const result = validateExpertDefinition(archivistRegistryDefinitionV1());
     assert.equal(result.ok, true);
     const def = archivistRegistryDefinitionV1();
     assert.equal(def.identity.expert_key, "archivist");
-    assert.equal(def.versioning.version, "v1.0.0-draft");
-    assert.equal(def.versioning.lifecycle_status, "draft");
-    assert.equal(def.registry_metadata?.execution_wired, false);
+    assert.equal(def.versioning.version, "v1.0.0-certified");
+    assert.equal(def.versioning.lifecycle_status, "active");
+    assert.equal(def.registry_metadata?.execution_wired, true);
   });
 
   it("all PLATFORM_EXPERT_SEED_DEFINITIONS have unique expert keys", () => {
@@ -55,8 +55,12 @@ describe("platform expert seed definitions", () => {
     assert.equal(h1, h2);
   });
 
-  it("seed definitions do not set execution_wired true", () => {
+  it("uncertified seed definitions do not set execution_wired true", () => {
     for (const spec of PLATFORM_EXPERT_SEED_DEFINITIONS) {
+      if (["archivist", "developmental_editor", "line_editor"].includes(spec.expertKey)) {
+        assert.equal(spec.definition().registry_metadata?.execution_wired, true);
+        continue;
+      }
       const def = spec.definition();
       assert.notEqual(def.registry_metadata?.execution_wired, true);
     }

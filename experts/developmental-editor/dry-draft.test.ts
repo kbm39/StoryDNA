@@ -69,16 +69,16 @@ describe("developmental editor dry draft", () => {
     assert.match(prompt, /Do NOT assign commercial grades/);
   });
 
-  it("keeps Dev Coming Soon / disabled / out of production bootstrap", () => {
+  it("keeps Dev certified / enabled / production-bootstrapped", () => {
     const catalog = getExpertCatalogEntry("developmental_editor");
-    assert.equal(catalog?.availability, "coming_soon");
-    assert.equal(catalog?.selectionEnabled, false);
-    assert.equal(developmentalEditorRuntimeDefinition().enabled, false);
+    assert.equal(catalog?.availability, "available");
+    assert.equal(catalog?.selectionEnabled, true);
+    assert.equal(developmentalEditorRuntimeDefinition().enabled, true);
     assert.equal(developmentalEditorRuntimeDefinition().expert_version, DEVELOPMENTAL_EDITOR_VERSION);
 
     clearExpertRuntimeRegistryForTests();
     bootstrapExpertRuntimeRegistry();
-    assert.equal(getExpertRuntimeDefinition("developmental_editor"), null);
+    assert.ok(getExpertRuntimeDefinition("developmental_editor"));
   });
 
   it("pins ack and hard-cap constants", () => {

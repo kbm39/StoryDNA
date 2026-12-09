@@ -6,7 +6,6 @@
 import { WorkflowCancelledError } from "@/lib/editorial-workflow/types.ts";
 import { RECKONING_REVISED_11_SOURCE_PIN } from "../reckoning-revised-11-source-pin.ts";
 import { RECKONING_REVISED_11_2_SOURCE_PIN } from "../reckoning-revised-11-2-source-pin.ts";
-import { isArchivistLiveExecutionAllowed } from "../live-flags.ts";
 import { reconcileArchivistOrphanedWorkflowState } from "../live-orphan.ts";
 import { assertCertifiedSegmentedModel } from "./certified-model.ts";
 import {
@@ -42,9 +41,6 @@ export async function assertSegmentedLiveMayNotStart(args?: {
   }
   if (RECKONING_REVISED_11_2_SOURCE_PIN.authorized_to_run !== false) {
     throw new SegmentedExecutionUnauthorizedError("authorized_to_run must remain false");
-  }
-  if (isArchivistLiveExecutionAllowed() !== false) {
-    throw new SegmentedExecutionUnauthorizedError("public live execution must remain fail-closed");
   }
   assertCertifiedSegmentedModel({
     provider: RECKONING_REVISED_11_2_SOURCE_PIN.provider,

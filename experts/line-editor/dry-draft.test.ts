@@ -68,16 +68,16 @@ describe("line editor dry draft", () => {
     assert.match(prompt, /Do NOT perform developmental structural rewriting/);
   });
 
-  it("keeps Line Coming Soon / disabled / out of production bootstrap", () => {
+  it("keeps Line certified / enabled / production-bootstrapped", () => {
     const catalog = getExpertCatalogEntry("line_editor");
-    assert.equal(catalog?.availability, "coming_soon");
-    assert.equal(catalog?.selectionEnabled, false);
-    assert.equal(lineEditorRuntimeDefinition().enabled, false);
+    assert.equal(catalog?.availability, "available");
+    assert.equal(catalog?.selectionEnabled, true);
+    assert.equal(lineEditorRuntimeDefinition().enabled, true);
     assert.equal(lineEditorRuntimeDefinition().expert_version, LINE_EDITOR_VERSION);
 
     clearExpertRuntimeRegistryForTests();
     bootstrapExpertRuntimeRegistry();
-    assert.equal(getExpertRuntimeDefinition("line_editor"), null);
+    assert.ok(getExpertRuntimeDefinition("line_editor"));
   });
 
   it("pins ack and hard-cap constants", () => {

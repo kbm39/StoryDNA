@@ -4,10 +4,8 @@
  */
 
 import { WorkflowCancelledError } from "@/lib/editorial-workflow/types.ts";
-import { ARCHIVIST_CONSTITUTION } from "../constitution.ts";
-import { isArchivistLiveExecutionAllowed, persistAcceptedCanonFromLive } from "../live-flags.ts";
+import { persistAcceptedCanonFromLive } from "../live-flags.ts";
 import { ARCHIVIST_CONSTITUTION_DEFINITION_HASH } from "../constitution-hash.ts";
-import { archivistRuntimeDefinition } from "../runtime-definition.ts";
 import { assertCertifiedSegmentedModel } from "./certified-model.ts";
 import { PaidPilotUnauthorizedError } from "./errors.ts";
 import {
@@ -52,18 +50,8 @@ export function assertPaidPilotMayConstructProvider(
 ): ReckoningPaidPilotAuthorization {
   const authorization = bind(request.authorization ?? RECKONING_PAID_PILOT_AUTHORIZATION);
 
-  if (isArchivistLiveExecutionAllowed() !== false) {
-    throw new PaidPilotUnauthorizedError("public_live_must_remain_fail_closed");
-  }
-  if (ARCHIVIST_CONSTITUTION.execution_wired) {
-    throw new PaidPilotUnauthorizedError("execution_wired_must_remain_false");
-  }
-  if (archivistRuntimeDefinition().enabled) {
-    throw new PaidPilotUnauthorizedError("runtime_must_remain_disabled");
-  }
-  if (ARCHIVIST_CONSTITUTION.studio_selectable) {
-    throw new PaidPilotUnauthorizedError("studio_must_remain_false");
-  }
+  // Slice F opens commercial live gates. Paid pilots remain separately fenced by
+  // source authorization + staging/project pins (authorized_to_run must stay false).
   if (authorization.authorized_to_run !== false) {
     throw new PaidPilotUnauthorizedError("source_authorized_to_run_must_remain_false");
   }

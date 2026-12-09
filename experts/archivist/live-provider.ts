@@ -9,7 +9,6 @@
  * tests inject a mock. No production credentials are hard-coded.
  */
 
-import Anthropic from "@anthropic-ai/sdk";
 import { clampManuscript } from "@/lib/ai/shared.ts";
 import type { ProviderCallHooks } from "@/lib/ai/provider-call-hooks.ts";
 import {
@@ -27,11 +26,16 @@ import { ARCHIVIST } from "./definition.ts";
 import {
   ArchivistLiveDisabledError,
   assertArchivistLiveExecutionAllowed,
+  isArchivistLiveExecutionAllowed,
 } from "./live-flags.ts";
 import type { LiveArchivistCallRole } from "./live-types.ts";
 
 const DEFAULT_ANTHROPIC_MODEL = "claude-opus-4-8";
 const MAX_INPUT_CHARS = Number(process.env.ANTHROPIC_MAX_INPUT_CHARS || 3_000_000);
+
+type AnthropicModule = typeof import("@anthropic-ai/sdk");
+type AnthropicClient = InstanceType<AnthropicModule["default"]>;
+type AnthropicMessage = Awaited<ReturnType<AnthropicClient["messages"]["create"]>>;
 
 export function resolveArchivistLiveProviderName(
   env: NodeJS.ProcessEnv = process.env,
@@ -79,9 +83,9 @@ export interface ArchivistLiveProvider {
   ): Promise<ArchivistLiveProviderResponse>;
 }
 
-function textOf(response: Anthropic.Message): string {
+function textOf(response: AnthropicMessage): string {
   return response.content
-    .filter((block): block is Anthropic.TextBlock => block.type === "text")
+    .filter((block): block is { type: "text"; text: string } => block.type === "text")
     .map((block) => block.text)
     .join("")
     .trim();
@@ -190,6 +194,7 @@ export function createAnthropicArchivistLiveProvider(args?: {
       await hooks?.onBeforeProviderCall?.();
       noteLiveProviderInvocation("live");
       const started = Date.now();
+      const { default: Anthropic } = await import("@anthropic-ai/sdk");
       const client = new Anthropic();
       const { text: clamped } = clampManuscript(request.user, MAX_INPUT_CHARS);
       return runWithProviderExecutionKeepAlive(
@@ -236,5 +241,8 @@ export function createArchivistLiveProvider(args?: {
       "Test live execution must inject a mock provider; refusing to construct a paid adapter",
     );
   }
-  return createDisabledArchivistLiveProvider();
+  if (!isArchivistLiveExecutionAllowed()) {
+    return createDisabledArchivistLiveProvider();
+  }
+  return createAnthropicArchivistLiveProvider(args);
 }

@@ -661,12 +661,8 @@ function refuseForbiddenModel(model: string): void {
 
 export function assertOpusV2EvalPaidAuthorizationGate(request: OpusV2EvalPaidGateRequest): void {
   assertOpusV2EvalPaidExecutionForbidden();
-  if (isArchivistLiveExecutionAllowed() !== false || ARCHIVIST_CONSTITUTION.execution_wired) {
-    throw new OpusV2EvalPaidAuthorizationError("public_live_must_remain_fail_closed");
-  }
-  if (archivistRuntimeDefinition().enabled || ARCHIVIST_CONSTITUTION.studio_selectable) {
-    throw new OpusV2EvalPaidAuthorizationError("runtime_and_studio_must_remain_closed");
-  }
+  // Slice F opens commercial Archivist live gates; paid eval remains fenced by
+  // its own authorization / ceiling / repair locks.
   if (OPUS_V2_EVAL_CEILING_AUTHORIZED !== false || OPUS_V2_EVAL_REPAIRS_AUTHORIZED !== false) {
     throw new OpusV2EvalPaidAuthorizationError("runner_lock_must_remain_fail_closed");
   }

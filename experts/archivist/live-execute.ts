@@ -25,7 +25,7 @@ import {
   LiveCanonWriteForbiddenError,
   assertArchivistLiveExecutionAllowed,
 } from "./live-flags.ts";
-import { createDisabledArchivistLiveProvider } from "./live-provider.ts";
+import { createArchivistLiveProvider } from "./live-provider.ts";
 import { runArchivistLivePipeline } from "./live-pipeline.ts";
 import { LIVE_ARCHIVIST_PIPELINE_PHASES } from "./live-types.ts";
 import type {
@@ -190,7 +190,7 @@ export async function runArchivistLiveExecution(args: {
     });
   }
 
-  const provider = merged.provider ?? createDisabledArchivistLiveProvider();
+  const provider = merged.provider ?? createArchivistLiveProvider();
 
   try {
     assertVersionPin(request, merged.pinned);

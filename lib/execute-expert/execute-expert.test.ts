@@ -73,10 +73,11 @@ describe("generic Execute Expert", () => {
     }
   });
 
-  it("blocks live Archivist execution", async () => {
-    const result = await executeExpert(request({ mode: "live" }));
+  it("allows Archivist live gate (fails closed without manuscript text / provider setup)", async () => {
+    const result = await executeExpert(request({ mode: "live", manuscript_text: "" }));
     assert.equal(result.ok, false);
-    assert.equal(result.error_code, "archivist_live_disabled");
+    // Live path is no longer short-circuited as unwired; empty manuscript fails validation.
+    assert.notEqual(result.error_code, "live_execution_not_wired");
     assert.equal(result.published, false);
   });
 

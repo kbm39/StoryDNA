@@ -22,6 +22,7 @@ export default function RunAgentReviewButton({
   workflowEnabled,
   hasActiveWorkflow,
   literaryAgentSelected = true,
+  hasLaunchableSelection = literaryAgentSelected,
   onWorkflowStarted,
 }: {
   manuscriptId: string;
@@ -30,6 +31,7 @@ export default function RunAgentReviewButton({
   workflowEnabled: boolean;
   hasActiveWorkflow: boolean;
   literaryAgentSelected?: boolean;
+  hasLaunchableSelection?: boolean;
   onWorkflowStarted?: (workflowId: string) => void;
 }) {
   const [pending, start] = useTransition();
@@ -40,9 +42,11 @@ export default function RunAgentReviewButton({
   const willReplacePrior =
     !blockedByAuthorResponses &&
     (hasReview || status.existingIssueCount > 0 || status.existingCandidateCount > 0);
+  const canStartLiteraryAgent =
+    literaryAgentSelected && hasLaunchableSelection;
 
   function run() {
-    if (blockedByAuthorResponses || !workflowEnabled || hasActiveWorkflow || !literaryAgentSelected) {
+    if (blockedByAuthorResponses || !workflowEnabled || hasActiveWorkflow || !canStartLiteraryAgent) {
       return;
     }
 
@@ -84,26 +88,30 @@ export default function RunAgentReviewButton({
       <button
         type="button"
         onClick={run}
-        disabled={pending || blockedByAuthorResponses || hasActiveWorkflow || !literaryAgentSelected}
+        disabled={pending || blockedByAuthorResponses || hasActiveWorkflow || !canStartLiteraryAgent}
         className="rounded-md bg-accent px-4 py-2 text-sm font-semibold text-white hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-60"
       >
         {pending
           ? "Starting…"
           : hasActiveWorkflow
             ? "Publishing Workflow in progress"
-            : !literaryAgentSelected
+            : !hasLaunchableSelection
               ? "Select an available expert"
-              : hasReview
-                ? "Re-run Selected Expert"
-                : "Run Selected Expert"}
+              : !literaryAgentSelected
+                ? "Select Literary Agent to launch"
+                : hasReview
+                  ? "Re-run Selected Expert"
+                  : "Run Selected Expert"}
       </button>
       <span className="text-xs text-black/55 dark:text-white/55">
         {blockedByAuthorResponses
           ? `Regeneration blocked — ${status.authorResponseCount} author response${
               status.authorResponseCount === 1 ? " has" : "s have"
             } been recorded in Suggested Edits.`
-          : !literaryAgentSelected
+          : !hasLaunchableSelection
             ? "Select at least one available expert to start a review."
+          : !literaryAgentSelected
+            ? "Archivist, Developmental Editor, and Line Editor are selectable. Publishing Workflow launch still runs Literary Agent when it is included."
           : hasActiveWorkflow
             ? "A Publishing Workflow is already running for this manuscript version."
             : willReplacePrior

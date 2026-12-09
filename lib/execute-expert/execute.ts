@@ -3,7 +3,8 @@
  *
  * Reuses Literary Agent guards (provider-call-guard, keep-alive, AbortSignal)
  * without copying the Literary Agent generation pipeline.
- * Live mode is not wired. Dry-run never reaches a provider.
+ * Archivist live mode is allowed when live-flags pass. DE/LE live remain unwired.
+ * Dry-run never reaches a provider.
  */
 
 import { randomUUID } from "node:crypto";
@@ -17,6 +18,7 @@ import {
   runWithProviderExecutionKeepAlive,
 } from "@/lib/ai/provider-execution.ts";
 import { createArchivistExecuteAdapter } from "@/experts/archivist/execute-adapter.ts";
+import { isArchivistLiveExecutionAllowed } from "@/experts/archivist/live-flags.ts";
 import { createDevelopmentalEditorExecuteAdapter } from "@/experts/developmental-editor/execute-adapter.ts";
 import { createLineEditorExecuteAdapter } from "@/experts/line-editor/execute-adapter.ts";
 import { createExpertCostLedger } from "./cost.ts";
@@ -164,6 +166,32 @@ export async function executeExpert(
   }
 
   if (request.mode === "live") {
+    if (request.expert_key === "archivist" && isArchivistLiveExecutionAllowed()) {
+      // Dynamic import keeps dry-run paths free of the Anthropic SDK.
+      const { runArchivistLiveExecution } = await import(
+        "@/experts/archivist/live-execute.ts"
+      );
+      return runArchivistLiveExecution({
+        request: {
+          expert_key: "archivist",
+          expert_version_id: request.expert_version_id,
+          manuscript_id: request.manuscript_id,
+          manuscript_version_id: request.manuscript_version_id,
+          content_hash: request.content_hash,
+          mode: "live",
+          manuscript_text: request.manuscript_text ?? "",
+          series_id: request.series_id,
+          series_order: request.series_order,
+          prior_authoritative_manuscript_versions:
+            request.prior_authoritative_manuscript_versions,
+          dry_run_scenario: request.dry_run_scenario,
+        },
+        options: {
+          ...merged,
+          workflowId,
+        },
+      });
+    }
     const code =
       request.expert_key === "archivist" ? "archivist_live_disabled" : "live_execution_not_wired";
     return fail(request, merged, {

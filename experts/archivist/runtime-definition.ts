@@ -25,14 +25,14 @@ import {
 } from "./contracts.ts";
 import { ARCHIVIST_PURPOSE } from "./constitution.ts";
 
-export const ARCHIVIST_GENERATION_PROFILE_ID = "archivist_review_v1_draft" as const;
-export const ARCHIVIST_PROMPT_VERSION = "archivist_prompt@v1-draft" as const;
-export const ARCHIVIST_VALIDATOR_VERSION = "archivist_validators@v1-draft" as const;
-export const ARCHIVIST_REPAIR_VERSION = "archivist_repair@v1-draft" as const;
-export const ARCHIVIST_NORMALIZATION_VERSION = "archivist_normalization@v1-draft" as const;
-export const ARCHIVIST_PASSAGE_VERIFICATION_VERSION = "archivist_passage@v1-draft" as const;
-export const ARCHIVIST_PUBLISHING_VERSION = "publish_archivist_review_draft@v1" as const;
-export const ARCHIVIST_EXPORT_VERSION = "archivist_export@v1-draft" as const;
+export const ARCHIVIST_GENERATION_PROFILE_ID = "archivist_review_v1_certified" as const;
+export const ARCHIVIST_PROMPT_VERSION = "archivist_prompt@v1-certified" as const;
+export const ARCHIVIST_VALIDATOR_VERSION = "archivist_validators@v1-certified" as const;
+export const ARCHIVIST_REPAIR_VERSION = "archivist_repair@v1-certified" as const;
+export const ARCHIVIST_NORMALIZATION_VERSION = "archivist_normalization@v1-certified" as const;
+export const ARCHIVIST_PASSAGE_VERIFICATION_VERSION = "archivist_passage@v1-certified" as const;
+export const ARCHIVIST_PUBLISHING_VERSION = "publish_archivist_review@v1-certified" as const;
+export const ARCHIVIST_EXPORT_VERSION = "archivist_export@v1-certified" as const;
 export const ARCHIVIST_RUBRIC_VERSION = "none" as const;
 export const ARCHIVIST_CONTRARY_EVIDENCE_VERSION = "disabled" as const;
 
@@ -47,7 +47,7 @@ function buildArchivistRuntimeDefinitionBase(): Omit<ExpertRuntimeDefinition, "r
     department: "Editorial",
     role: identity.role,
     purpose: ARCHIVIST_PURPOSE,
-    enabled: false,
+    enabled: true,
 
     capabilities: [
       "continuity",
@@ -135,7 +135,7 @@ function buildArchivistRuntimeDefinitionBase(): Omit<ExpertRuntimeDefinition, "r
       resultType: "archivist_review",
       perspective: "continuity_canon",
       rpcModuleId: "@/experts/archivist/runtime-definition",
-      rpcName: "publish_archivist_review_draft",
+      rpcName: "publish_archivist_review",
       authoritative: false,
       workflowDefinitionVersion: ARCHIVIST_DEFINITION_VERSION,
     },
@@ -152,7 +152,7 @@ function buildArchivistRuntimeDefinitionBase(): Omit<ExpertRuntimeDefinition, "r
       candidateSchemaRef: "storydna/archivist_canon_delta@v1",
     },
 
-    next_best_action: "Archivist reviews are not yet available in production.",
+    next_best_action: "Run Archivist continuity review for the selected manuscript version.",
 
     action_item_mapping: {
       issueToActionItem: true,

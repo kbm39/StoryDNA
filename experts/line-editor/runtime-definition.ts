@@ -25,14 +25,14 @@ import {
   LINE_EDITOR_VERSION,
 } from "./contracts.ts";
 
-export const LINE_EDITOR_GENERATION_PROFILE_ID = "line_review_v1_draft" as const;
-export const LINE_EDITOR_PROMPT_VERSION = "line_editor_prompt@v1-draft" as const;
-export const LINE_EDITOR_VALIDATOR_VERSION = "line_editor_validators@v1-draft" as const;
-export const LINE_EDITOR_REPAIR_VERSION = "line_editor_repair@v1-draft" as const;
-export const LINE_EDITOR_NORMALIZATION_VERSION = "line_editor_normalization@v1-draft" as const;
-export const LINE_EDITOR_PASSAGE_VERIFICATION_VERSION = "line_editor_passage@v1-draft" as const;
-export const LINE_EDITOR_PUBLISHING_VERSION = "publish_line_editor_review_draft@v1" as const;
-export const LINE_EDITOR_EXPORT_VERSION = "line_editor_export@v1-draft" as const;
+export const LINE_EDITOR_GENERATION_PROFILE_ID = "line_review_v1_certified" as const;
+export const LINE_EDITOR_PROMPT_VERSION = "line_editor_prompt@v1-certified" as const;
+export const LINE_EDITOR_VALIDATOR_VERSION = "line_editor_validators@v1-certified" as const;
+export const LINE_EDITOR_REPAIR_VERSION = "line_editor_repair@v1-certified" as const;
+export const LINE_EDITOR_NORMALIZATION_VERSION = "line_editor_normalization@v1-certified" as const;
+export const LINE_EDITOR_PASSAGE_VERIFICATION_VERSION = "line_editor_passage@v1-certified" as const;
+export const LINE_EDITOR_PUBLISHING_VERSION = "publish_line_editor_review_draft@v1-certified" as const;
+export const LINE_EDITOR_EXPORT_VERSION = "line_editor_export@v1-certified" as const;
 export const LINE_EDITOR_RUBRIC_VERSION = "none" as const;
 export const LINE_EDITOR_CONTRARY_EVIDENCE_VERSION = "disabled" as const;
 
@@ -47,7 +47,7 @@ function buildLineEditorRuntimeDefinitionBase(): Omit<ExpertRuntimeDefinition, "
     department: "Editorial",
     role: identity.role,
     purpose: identity.purpose,
-    enabled: false,
+    enabled: true,
 
     capabilities: [
       "line_editing",
@@ -156,7 +156,8 @@ function buildLineEditorRuntimeDefinitionBase(): Omit<ExpertRuntimeDefinition, "
       candidateSchemaRef: "storydna/line_revision_candidate@v1",
     },
 
-    next_best_action: "Line Editor reviews are not yet available in production.",
+    next_best_action:
+      "Include Line Editor in Expert Team selection; live Execute Expert provider path is residual.",
 
     action_item_mapping: {
       issueToActionItem: true,

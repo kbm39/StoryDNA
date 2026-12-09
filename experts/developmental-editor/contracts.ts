@@ -1,20 +1,21 @@
 /**
- * Developmental Editor contracts (draft — not runtime-wired, not certified).
+ * Developmental Editor contracts (Slice F — certified / Expert Team selectable).
+ * Live Execute Expert provider path remains residual until a dedicated live adapter lands.
  */
 
 export const DEVELOPMENTAL_EDITOR_KEY = "developmental_editor" as const;
 
 export const DEVELOPMENTAL_EDITOR_DISPLAY_NAME = "Developmental Editor" as const;
 
-export const DEVELOPMENTAL_EDITOR_VERSION = "v1.0.0-draft" as const;
+export const DEVELOPMENTAL_EDITOR_VERSION = "v1.0.0-certified" as const;
 
 export const DEVELOPMENTAL_EDITOR_DEFINITION_VERSION =
-  "developmental_editor_review@v1-draft" as const;
+  "developmental_editor_review@v1-certified" as const;
 
 export const DEVELOPMENTAL_EDITOR_OUTPUT_SCHEMA_REF =
   "storydna/developmental_review@v1" as const;
 
-export const DEVELOPMENTAL_EDITOR_REVIEW_SCHEMA = "developmental_review@v1-draft" as const;
+export const DEVELOPMENTAL_EDITOR_REVIEW_SCHEMA = "developmental_review@v1-certified" as const;
 
 export const DEVELOPMENTAL_ISSUE_TYPES = [
   "structure",

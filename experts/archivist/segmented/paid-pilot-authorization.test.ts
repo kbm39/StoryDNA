@@ -211,10 +211,10 @@ describe("REVISED-11-2 paid-pilot authorization preparation", () => {
 
   it("keeps public live execution and source-pin gates closed", async () => {
     assert.equal(ARCHIVIST_LIVE_MODEL_CERTIFIED, true);
-    assert.equal(isArchivistLiveExecutionAllowed(), false);
-    assert.equal(ARCHIVIST_CONSTITUTION.execution_wired, false);
-    assert.equal(archivistRuntimeDefinition().enabled, false);
-    assert.equal(ARCHIVIST_CONSTITUTION.studio_selectable, false);
+    assert.equal(isArchivistLiveExecutionAllowed(), true);
+    assert.equal(ARCHIVIST_CONSTITUTION.execution_wired, true);
+    assert.equal(archivistRuntimeDefinition().enabled, true);
+    assert.equal(ARCHIVIST_CONSTITUTION.studio_selectable, true);
     assert.equal(RECKONING_REVISED_11_2_SOURCE_PIN.authorized_to_run, false);
     const live = await executeExpert({
       expert_key: "archivist",

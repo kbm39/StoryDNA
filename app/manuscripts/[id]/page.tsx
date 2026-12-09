@@ -47,11 +47,13 @@ import ArchivistCandidateReviewPanel from "./ArchivistCandidateReviewPanel";
 import ArchivistReviewRecommendedSection from "./ArchivistReviewRecommendedSection";
 import { isArchivistDryRunUiAllowed } from "@/lib/archivist-dry-run/allow.ts";
 import { isDevelopmentalEditorDryDraftUiAllowed } from "@/lib/developmental-editor-dry-draft/allow.ts";
+import { isLineEditorDryDraftUiAllowed } from "@/lib/line-editor-dry-draft/allow.ts";
 import { loadArchivistCandidateReviewForManuscript } from "@/lib/archivist-candidate-review/load.ts";
 import { loadArchivistReviewRecommendedForManuscript } from "@/lib/archivist-review-recommended/load.ts";
 import RevisionCandidatesPreview from "./RevisionCandidatesPreview";
 import LiteraryAgentHandoffPreview from "./LiteraryAgentHandoffPreview";
 import DevelopmentalEditorComingSoonPanel from "./DevelopmentalEditorComingSoonPanel";
+import LineEditorComingSoonPanel from "./LineEditorComingSoonPanel";
 import { ReviewGradingPanel } from "./ReviewGradingPanel";
 import { RevisionImpactPanel } from "./RevisionImpactPanel";
 import { ReviewProvenanceBanner } from "./ReviewProvenanceBanner";
@@ -61,6 +63,7 @@ import { ManuscriptWordCountReport } from "./ManuscriptWordCountReport";
 import { getEditorialIssues, getRevisionCandidates } from "@/lib/agent-revisions";
 import { buildLiteraryAgentHandoffPlanFromRecords } from "@/lib/literary-agent-handoff";
 import { buildDevelopmentalBriefFromHandoffPlan } from "@/experts/developmental-editor/from-handoff";
+import { buildLineBriefFromHandoffPlan } from "@/experts/line-editor/from-handoff";
 import { getRevisionGenerationStatus } from "@/app/actions/agent-revisions";
 import {
   getActivePublishingWorkflow,
@@ -349,6 +352,7 @@ export default async function ManuscriptPage({
   if (!manuscript) notFound();
   const showArchivistDryRun = isArchivistDryRunUiAllowed();
   const showDevelopmentalDryDraft = isDevelopmentalEditorDryDraftUiAllowed();
+  const showLineEditorDryDraft = isLineEditorDryDraftUiAllowed();
   const candidateReview = await loadArchivistCandidateReviewForManuscript(id);
   const reviewRecommended = loadArchivistReviewRecommendedForManuscript(id);
 
@@ -479,6 +483,9 @@ export default async function ManuscriptPage({
       : null;
   const developmentalBrief = literaryAgentHandoffPlan
     ? buildDevelopmentalBriefFromHandoffPlan(literaryAgentHandoffPlan)
+    : null;
+  const lineBrief = literaryAgentHandoffPlan
+    ? buildLineBriefFromHandoffPlan(literaryAgentHandoffPlan)
     : null;
   const priorCommercialScore =
     (commercial?.grading_metadata as { prior_manuscript_score?: number } | null)
@@ -638,6 +645,13 @@ export default async function ManuscriptPage({
                 brief={developmentalBrief}
                 manuscriptId={id}
                 dryDraftUiAllowed={showDevelopmentalDryDraft}
+              />
+            )}
+            {lineBrief && (
+              <LineEditorComingSoonPanel
+                brief={lineBrief}
+                manuscriptId={id}
+                dryDraftUiAllowed={showLineEditorDryDraft}
               />
             )}
           </>

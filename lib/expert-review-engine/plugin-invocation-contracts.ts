@@ -106,6 +106,24 @@ export const ALLOWED_PLUGIN_EXPORTS: readonly AllowedPluginExportEntry[] = [
     classification: "validation_function",
   },
   {
+    moduleId: "@/experts/line-editor/validation",
+    exportName: "validateLineEditorReview",
+    invocationKind: "validator",
+    classification: "validation_function",
+  },
+  {
+    moduleId: "@/experts/line-editor/normalization",
+    exportName: "normalizeLineEditorReview",
+    invocationKind: "normalizer",
+    classification: "normalizer",
+  },
+  {
+    moduleId: "@/experts/line-editor/repair",
+    exportName: "classifyLineEditorRepairNeed",
+    invocationKind: "validator",
+    classification: "validation_function",
+  },
+  {
     moduleId: "@/experts/military-expert/prompts",
     exportName: "buildMilitaryExpertSystemPrompt",
     invocationKind: "prompt_builder",

@@ -90,9 +90,33 @@ function buildLineEditorRuntimeDefinitionBase(): Omit<ExpertRuntimeDefinition, "
 
     scoring_weights: null,
 
-    validation_plugins: [],
-    repair_plugins: [],
-    normalization_plugins: [],
+    validation_plugins: [
+      {
+        id: "line_editor_review",
+        moduleId: "@/experts/line-editor/validation",
+        exportName: "validateLineEditorReview",
+        stage: "pre_publish",
+        failClosed: true,
+      },
+    ],
+
+    repair_plugins: [
+      {
+        id: "line_editor_review",
+        moduleId: "@/experts/line-editor/repair",
+        exportName: "repairLineEditorReview",
+        stage: "memo",
+      },
+    ],
+
+    normalization_plugins: [
+      {
+        id: "line_editor_review",
+        moduleId: "@/experts/line-editor/normalization",
+        exportName: "normalizeLineEditorReview",
+        stage: "memo_stats",
+      },
+    ],
 
     contrary_evidence_policy: {
       enabled: false,

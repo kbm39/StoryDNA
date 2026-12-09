@@ -52,9 +52,24 @@ export const DEVELOPMENTAL_EDITOR_WORKFLOW_PHASES = [
 export type DevelopmentalEditorWorkflowPhase =
   (typeof DEVELOPMENTAL_EDITOR_WORKFLOW_PHASES)[number];
 
+export const LINE_EDITOR_WORKFLOW_TYPE = "line_editor_review" as const;
+
+export const LINE_EDITOR_WORKFLOW_PHASES = [
+  "queued",
+  "validating",
+  "preparing",
+  "intake_from_handoff",
+  "normalize",
+  "validate",
+  "publishing",
+  "completed",
+] as const;
+export type LineEditorWorkflowPhase = (typeof LINE_EDITOR_WORKFLOW_PHASES)[number];
+
 export type ExpertWorkflowPhase =
   | ArchivistWorkflowPhase
   | DevelopmentalEditorWorkflowPhase
+  | LineEditorWorkflowPhase
   | (string & {});
 
 export interface PriorAuthoritativeManuscriptVersion {
@@ -79,7 +94,7 @@ export interface ExecuteExpertRequest {
   series_id?: string | null;
   series_order?: number | null;
   prior_authoritative_manuscript_versions?: readonly PriorAuthoritativeManuscriptVersion[];
-  /** Dry-run fixture selector (Archivist / Developmental Editor). Ignored otherwise. */
+  /** Dry-run fixture selector (Archivist / Developmental Editor / Line Editor). Ignored otherwise. */
   dry_run_scenario?: string;
 }
 
@@ -225,9 +240,39 @@ export interface DevelopmentalEditorDryRunReadModel {
   summary: string;
 }
 
+export interface LineEditorFindingReadModel {
+  id: string;
+  issue_type: string;
+  severity: string;
+  confidence: string;
+  observation: string;
+  recommendation: string;
+  success_criterion: string | null;
+  priority_rank: number;
+  source_issue_id: string | null;
+}
+
+export interface LineEditorDryRunReadModel {
+  expert_display_name: "Line Editor";
+  expert_key: "line_editor";
+  execution_mode: "dry_run";
+  status: ExecuteExpertStatus;
+  cost_usd: 0;
+  cost_status: "exact";
+  authoritative: false;
+  /** True when the in-memory draft publish helper accepted the review. */
+  published_draft: boolean;
+  findings: LineEditorFindingReadModel[];
+  validation_ok: boolean;
+  intake_brief_entry_count: number;
+  priority: string;
+  summary: string;
+}
+
 export type ExecuteExpertReadModel =
   | ArchivistDryRunReadModel
-  | DevelopmentalEditorDryRunReadModel;
+  | DevelopmentalEditorDryRunReadModel
+  | LineEditorDryRunReadModel;
 
 export interface ExecuteExpertResult {
   ok: boolean;

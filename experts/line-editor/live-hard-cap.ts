@@ -31,8 +31,8 @@ export function estimateWorstCaseCallUsd(args: {
 
 export function extractFirstNChaptersOrTruncate(
   text: string,
-  chapters = LINE_EDITOR_LIVE_CHAPTERS,
-  maxChars = LINE_EDITOR_LIVE_MAX_EXCERPT_CHARS,
+  chapters: number = LINE_EDITOR_LIVE_CHAPTERS,
+  maxChars: number = LINE_EDITOR_LIVE_MAX_EXCERPT_CHARS,
 ): string {
   if (chapters < 1) return "";
   const re = /(?:^|\n)(CHAPTER\s+[A-Z0-9][A-Z0-9 -]*)\s*(?:\n|$)/gi;

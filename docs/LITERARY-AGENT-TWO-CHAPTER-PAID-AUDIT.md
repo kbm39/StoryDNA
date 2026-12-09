@@ -23,7 +23,26 @@ npm run audit:literary-agent-two-chapter -- \
 - Stops before any Anthropic call whose worst-case cost would breach the hard cap.
 - Writes JSON under `.literary-agent-audit-results/` (gitignored).
 
-## Cost report (2026-12-08 confirmation)
+## Cost report (2026-12-08 America/Phoenix evening confirmation)
+
+| Field | Value |
+| --- | --- |
+| Status | ok |
+| Hard cap | $5.00 |
+| Blocked by hard cap | no |
+| **Total estimated cost** | **$0.290485** |
+| Model | claude-opus-4-8 |
+| Decision | REVISE & RESUBMIT |
+| Rubric grade | C- (70/100) |
+| Chapters | 2 |
+| Word count | 590 |
+| Memo call | $0.148905 (6,786 in / 4,599 out) |
+| Rubric call | $0.14158 (6,486 in / 4,366 out) |
+| Elapsed | ~126.5s |
+
+Stages 4–7 offline rebuild + five-questions compare: `docs/literary-agent-two-chapter-stages-4-7-rebuild.json`, `docs/LITERARY-AGENT-TWO-CHAPTER-FIVE-QUESTIONS-COMPARE.md`.
+
+## Prior cost report (2026-12-08 morning confirmation)
 
 | Field | Value |
 | --- | --- |

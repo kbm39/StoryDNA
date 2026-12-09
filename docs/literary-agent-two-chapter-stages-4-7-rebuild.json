@@ -1,0 +1,239 @@
+{
+  "rebuiltAt": "2026-12-09T00:42:39.272Z",
+  "pipelineNote": "Old experts/literary-agent/audit-memo/*.mts Stage 4–7 runners are absent on this checkout. Stages 4–7 were rebuilt offline from the Stage 3 paid artifact with no additional Anthropic spend.",
+  "stage3": {
+    "ok": true,
+    "artifactPath": ".literary-agent-audit-results/literary-agent-two-chapter-audit-memo-v1-2026-12-09T00-41-54-064Z.json",
+    "model": "claude-opus-4-8",
+    "wordCount": 590,
+    "chapters": 2,
+    "memoChars": 13461,
+    "rubricChars": 11583,
+    "totalRunCostUsd": 0.290485
+  },
+  "stages": {
+    "4": {
+      "stage": 4,
+      "name": "rubric_score_and_grade",
+      "sourceArtifact": ".literary-agent-audit-results/literary-agent-two-chapter-audit-memo-v1-2026-12-09T00-41-54-064Z.json",
+      "craftPoints": 48,
+      "craftMax": 70,
+      "acquisitionPoints": 22,
+      "acquisitionMax": 30,
+      "totalPoints": 70,
+      "overallMax": 100,
+      "letterGrade": "C-",
+      "categories": [
+        {
+          "key": "premise_hook",
+          "name": "Premise and hook",
+          "earned": 6,
+          "max": 7,
+          "insufficient_evidence": false
+        },
+        {
+          "key": "plot_architecture_causality",
+          "name": "Plot architecture and causality",
+          "earned": 5,
+          "max": 11,
+          "insufficient_evidence": false
+        },
+        {
+          "key": "pacing_narrative_tension",
+          "name": "Pacing and narrative tension",
+          "earned": 8,
+          "max": 11,
+          "insufficient_evidence": false
+        },
+        {
+          "key": "character_development_relationships",
+          "name": "Character development and relationships",
+          "earned": 7,
+          "max": 11,
+          "insufficient_evidence": false
+        },
+        {
+          "key": "voice_prose_execution",
+          "name": "Voice and prose execution",
+          "earned": 8,
+          "max": 9,
+          "insufficient_evidence": false
+        },
+        {
+          "key": "stakes_emotional_impact",
+          "name": "Stakes and emotional impact",
+          "earned": 5,
+          "max": 7,
+          "insufficient_evidence": false
+        },
+        {
+          "key": "dialogue_scene_execution",
+          "name": "Dialogue and scene execution",
+          "earned": 6,
+          "max": 6,
+          "insufficient_evidence": false
+        },
+        {
+          "key": "ending_resolution",
+          "name": "Ending and resolution",
+          "earned": 3,
+          "max": 8,
+          "insufficient_evidence": false
+        },
+        {
+          "key": "genre_fulfillment_reader_expectations",
+          "name": "Genre fulfillment and reader expectations",
+          "earned": 5,
+          "max": 7,
+          "insufficient_evidence": false
+        },
+        {
+          "key": "commercial_differentiation",
+          "name": "Commercial differentiation",
+          "earned": 5,
+          "max": 6,
+          "insufficient_evidence": false
+        },
+        {
+          "key": "market_positioning_audience_clarity",
+          "name": "Market positioning and audience clarity",
+          "earned": 4,
+          "max": 5,
+          "insufficient_evidence": false
+        },
+        {
+          "key": "length_format_suitability",
+          "name": "Length and format suitability",
+          "earned": 1,
+          "max": 4,
+          "insufficient_evidence": false
+        },
+        {
+          "key": "professional_polish_continuity",
+          "name": "Professional polish and continuity",
+          "earned": 5,
+          "max": 5,
+          "insufficient_evidence": false
+        },
+        {
+          "key": "series_adaptation_potential",
+          "name": "Series or adaptation potential",
+          "earned": 2,
+          "max": 3,
+          "insufficient_evidence": false
+        }
+      ],
+      "length": {
+        "authoritative_current_word_count": 590,
+        "recommended_cut_percentage": 0,
+        "recommended_cut_words": 0,
+        "resulting_word_count": 590,
+        "genre_target_range": "80000-95000",
+        "configuration_source": "literary suspense / noir thriller",
+        "basis": "memo",
+        "rationale": "The text is already lean; the imperative is expansion to a full manuscript, not reduction."
+      }
+    },
+    "5": {
+      "stage": 5,
+      "name": "decision_extract",
+      "decision": "REVISE & RESUBMIT",
+      "decisionRisk": "Moderate — the single thing most likely to flip this to REQUEST is a completed manuscript that sustains this voice and resolves the metafictional premise into a real plot rather than a clever conceit.",
+      "conviction": "Moderate — I'd champion the prose and atmosphere with real enthusiasm, but my conviction is capped until I see whether the author can carry a full narrative, because talent at 590 words does not guarantee a structured novel.",
+      "executiveRecommendation": "This is an atmospheric, confident noir opening with a genuinely distinctive voice and a clever metafictional turn — but what's here is an opening fragment, not a complete manuscript, and no acquisition decision can rest on two chapters. The writing shows real talent; the question an agent cannot yet answer is whether the premise sustains a book, whether the metafiction is a gimmick or a structure, and who the protagonist becomes. I'd want to see the full manuscript before committing, but the prose quality earns that request.",
+      "decisionSectionPreview": "**REVISE & RESUBMIT**\nThe voice and hook are strong enough to warrant continued development, but there is no complete book to evaluate — only 590 words — so I cannot request representation on the strength of an opening alone.\n\n**Decision Risk:** Moderate — the single thing most likely to flip this to REQUEST is a completed manuscript that sustains this voice and resolves the metafictional premise into a real plot rather than a clever conceit."
+    },
+    "6": {
+      "stage": 6,
+      "name": "five_questions_compare",
+      "fixture": {
+        "id": "synthetic-harbor-signal-ch1-2",
+        "title": "Harbor Signal (synthetic audit sample)",
+        "chapters": 2
+      },
+      "thisRun": {
+        "runAt": "2026-12-09T00:41:54Z",
+        "decision": "REVISE & RESUBMIT",
+        "letterGrade": "C-",
+        "totalPoints": 70,
+        "totalRunCostUsd": 0.290485,
+        "model": "claude-opus-4-8"
+      },
+      "priorSynthetic": {
+        "runAt": "2026-12-08T02:54:20Z",
+        "totalRunCostUsd": 0.306605,
+        "note": "Prior synthetic confirmation on this branch (cost summary)."
+      },
+      "compareNotes": [
+        "Decision this run: REVISE & RESUBMIT.",
+        "Rubric grade this run: C- (70/100).",
+        "Cost this run $0.290485 vs prior synthetic $0.306605 (both under $5 hard cap).",
+        "Certified Literary Agent v1.0.0 was not modified."
+      ],
+      "fiveQuestions": [
+        {
+          "id": "Q1",
+          "question": "Would you REQUEST, PASS, or REVISE & RESUBMIT?",
+          "answer": "REVISE & RESUBMIT",
+          "evidence": "**REVISE & RESUBMIT**\nThe voice and hook are strong enough to warrant continued development, but there is no complete book to evaluate — only 590 words — so I cannot request representation on the strength of an opening alone.\n\n**Decision Risk:** Moderate — the single thing most likely to flip this to REQUEST is a completed manuscript that sustains this voice and resolves the metafictional premise "
+        },
+        {
+          "id": "Q2",
+          "question": "Do the opening pages earn a request / further read?",
+          "answer": "Opening earns further read (per Opening Assessment)",
+          "evidence": "The opening earns attention immediately. \"Rain stitched the harbor into gray thread\" establishes voice in the first line, and \"thin enough to forget and heavy enough to ruin a career\" lands the stakes in a single image. The exchange with the man in the green slicker is taut, and \"The figure stopped when she stopped. That was worse than being followed\" is a real suspense beat. These pages would ear"
+        },
+        {
+          "id": "Q3",
+          "question": "Is the concept commercially viable in its category right now?",
+          "answer": "See Commercial Assessment",
+          "evidence": "This is a commercial judgment: literary-leaning suspense/noir is a viable, if crowded, category, and the hook here — a woman handed a drive of career-ending photos who finds herself literally \"written into someone else's plot\" — is fresh and pitchable. The metafictional device (a thriller that borrows the vocabulary of a literary agency: \"voice, stakes, and commercial heat\") is a genuine different"
+        },
+        {
+          "id": "Q4",
+          "question": "Does the premise sustain a full book (structure/momentum)?",
+          "answer": "Cannot yet judge — excerpt only / incomplete manuscript signals in Story Assessment",
+          "evidence": "The premise — a clandestine harbor handoff that curdles into surveillance, then morphs into an uncanny \"literary agency\" that may be the mechanism of a larger trap — is intriguing and economical. Chapter One is a clean noir setup: a drop, a tail, a one-word warning (\"RUN\"). Chapter Two pivots unexpectedly into the agency conceit, which is where the book's identity lives or dies.\n\nI want to be cand"
+        },
+        {
+          "id": "Q5",
+          "question": "What market positioning and comps support the pitch?",
+          "answer": "See Market Positioning",
+          "evidence": "Category: literary suspense / noir thriller with a metafictional hook. Recent comps that position it: *The Plot* by Jean Hanff Korelitz (publishing-world metafiction as thriller engine); *The Silent Patient* by Alex Michaelides (literary-suspense voice, commercial reach) — use carefully, as it's large and slightly dated as a comp; and *Bunny* by Mona Awad or *The Guest* by Emma Cline for the uncanny, slippery-reality register. For a cleaner noir anchor, *Disappearing Earth* by Julia Phillips dem"
+        }
+      ]
+    },
+    "7": {
+      "stage": 7,
+      "name": "cost_cap_and_certification_gate",
+      "hardCapUsd": 5,
+      "totalRunCostUsd": 0.290485,
+      "blockedByHardCap": false,
+      "underCap": true,
+      "costUsdKind": "estimated",
+      "calls": [
+        {
+          "role": "memo_generation",
+          "model": "claude-opus-4-8",
+          "inputTokens": 6786,
+          "outputTokens": 4599,
+          "costUsd": 0.148905
+        },
+        {
+          "role": "rubric_generation",
+          "model": "claude-opus-4-8",
+          "inputTokens": 6486,
+          "outputTokens": 4366,
+          "costUsd": 0.14158
+        }
+      ],
+      "certifiedLiteraryAgentV1Untouched": true,
+      "grantLogicOnBranch": {
+        "ackConstant": "I-ACKNOWLEDGE-LITERARY-AGENT-TWO-CHAPTER-PAID-AUDIT-SPEND",
+        "hardCapConstantUsd": 5,
+        "separateExplicitGrantFile": false,
+        "note": "On this checkout, paid grant = spend ACK + hard-cap ≤ $5 (no Archivist-style explicit-grant.ts)."
+      }
+    }
+  }
+}

@@ -33,9 +33,10 @@ import type { LiveArchivistCallRole } from "./live-types.ts";
 const DEFAULT_ANTHROPIC_MODEL = "claude-opus-4-8";
 const MAX_INPUT_CHARS = Number(process.env.ANTHROPIC_MAX_INPUT_CHARS || 3_000_000);
 
-type AnthropicModule = typeof import("@anthropic-ai/sdk");
-type AnthropicClient = InstanceType<AnthropicModule["default"]>;
-type AnthropicMessage = Awaited<ReturnType<AnthropicClient["messages"]["create"]>>;
+/** Narrow message shape used by textOf — avoids streaming union from SDK create(). */
+interface ArchivistAnthropicTextMessage {
+  content: Array<{ type: string; text?: string }>;
+}
 
 export function resolveArchivistLiveProviderName(
   env: NodeJS.ProcessEnv = process.env,
@@ -83,9 +84,11 @@ export interface ArchivistLiveProvider {
   ): Promise<ArchivistLiveProviderResponse>;
 }
 
-function textOf(response: AnthropicMessage): string {
+function textOf(response: ArchivistAnthropicTextMessage): string {
   return response.content
-    .filter((block): block is { type: "text"; text: string } => block.type === "text")
+    .filter((block): block is { type: "text"; text: string } =>
+      block.type === "text" && typeof block.text === "string",
+    )
     .map((block) => block.text)
     .join("")
     .trim();

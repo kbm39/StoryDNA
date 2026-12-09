@@ -106,7 +106,9 @@ function validateLiveRequest(request: LiveArchivistRequest): string | null {
   if (!isValidContentHash(request.content_hash ?? "")) {
     return "content_hash must be a 64-character lowercase hex sha256";
   }
-  if (typeof request.manuscript_text !== "string") return "manuscript_text is required";
+  if (typeof request.manuscript_text !== "string" || !request.manuscript_text.trim()) {
+    return "manuscript_text is required";
+  }
   return null;
 }
 

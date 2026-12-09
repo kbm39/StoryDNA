@@ -140,7 +140,7 @@ describe("Archivist live execution path — disabled, mock-certified", () => {
       manuscript_text: "",
     });
     assert.equal(publicLive.ok, false);
-    assert.notEqual(publicLive.error_code, "live_execution_not_wired");
+    assert.equal(publicLive.error_code, "invalid_request");
     assert.equal(publicLive.published, false);
   });
 

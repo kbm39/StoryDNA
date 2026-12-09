@@ -167,6 +167,16 @@ export async function executeExpert(
 
   if (request.mode === "live") {
     if (request.expert_key === "archivist" && isArchivistLiveExecutionAllowed()) {
+      const manuscriptText = request.manuscript_text?.trim() ?? "";
+      if (!manuscriptText) {
+        return fail(request, merged, {
+          code: "invalid_request",
+          status: "failed",
+          diagnostics: ["manuscript_text is required for Archivist live execution"],
+          runtimeMs: Date.now() - started,
+          workflowId,
+        });
+      }
       // Dynamic import keeps dry-run paths free of the Anthropic SDK.
       const { runArchivistLiveExecution } = await import(
         "@/experts/archivist/live-execute.ts"
@@ -179,7 +189,7 @@ export async function executeExpert(
           manuscript_version_id: request.manuscript_version_id,
           content_hash: request.content_hash,
           mode: "live",
-          manuscript_text: request.manuscript_text ?? "",
+          manuscript_text: manuscriptText,
           series_id: request.series_id,
           series_order: request.series_order,
           prior_authoritative_manuscript_versions:
@@ -188,6 +198,7 @@ export async function executeExpert(
         },
         options: {
           ...merged,
+          executionMode: "live",
           workflowId,
         },
       });

@@ -9,8 +9,12 @@ import {
   assertPublishAllowed,
 } from "@/lib/editorial-workflow/provider-call-guard.ts";
 import type { ExpertCostLedger } from "@/lib/execute-expert/cost.ts";
-import type { DevelopmentalBrief, DevelopmentalEditorReview } from "./contracts.ts";
-import { briefForDevelopmentalEditorDryRun } from "./dry-run-scenarios.ts";
+import {
+  DEVELOPMENTAL_EDITOR_KEY,
+  DEVELOPMENTAL_EDITOR_VERSION,
+  type DevelopmentalBrief,
+  type DevelopmentalEditorReview,
+} from "./contracts.ts";
 import {
   DEVELOPMENTAL_EDITOR_LIVE_CHAPTERS,
   DEVELOPMENTAL_EDITOR_LIVE_HARD_CAP_USD,
@@ -64,9 +68,24 @@ export function excerptManuscriptForDevelopmentalEditorLive(
   return extractFirstNChaptersOrTruncate(manuscriptText, chapters);
 }
 
+/** Empty live intake — never inject dry-run synthetic handoff fixtures into real manuscripts. */
+export function emptyDevelopmentalEditorLiveBrief(): DevelopmentalBrief {
+  return {
+    expert_key: DEVELOPMENTAL_EDITOR_KEY,
+    expert_version: DEVELOPMENTAL_EDITOR_VERSION,
+    brief_version: "developmental_brief@v1",
+    status: "intake_only",
+    memo_recommendation: null,
+    entry_count: 0,
+    entries: [],
+    memo_section_excerpts: [],
+    next_best_action: "No Literary Agent handoff brief supplied; assess from manuscript excerpt only.",
+  };
+}
+
 function resolveBrief(request: LiveDevelopmentalEditorRequest): DevelopmentalBrief {
   if (request.intake_brief) return request.intake_brief;
-  return briefForDevelopmentalEditorDryRun(request.dry_run_scenario);
+  return emptyDevelopmentalEditorLiveBrief();
 }
 
 async function walkPhase(
@@ -173,7 +192,25 @@ export async function runDevelopmentalEditorLivePipeline(args: {
   await walkPhase("normalize", options);
   await walkPhase("validate", options);
 
-  const published = publishDevelopmentalEditorReviewDraft(bound);
+  let published;
+  try {
+    published = publishDevelopmentalEditorReviewDraft(bound);
+  } catch (error) {
+    const message =
+      error instanceof Error
+        ? error.message
+        : "malformed review findings threw during draft publish";
+    return {
+      ok: false,
+      code: "validation_failed",
+      message,
+      phases,
+      review: bound,
+      validation_errors: [message],
+      blocked_by_hard_cap: false,
+    };
+  }
+
   await walkPhase("publishing", options);
   await walkPhase("completed", options);
 

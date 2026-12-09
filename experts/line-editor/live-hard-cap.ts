@@ -41,9 +41,14 @@ export function extractFirstNChaptersOrTruncate(
   while ((m = re.exec(text)) != null) {
     matches.push({ index: m.index === 0 ? 0 : m.index + 1 });
   }
+  let excerpt: string;
   if (matches.length === 0) {
-    return text.slice(0, maxChars).trim();
+    excerpt = text;
+  } else if (matches.length <= chapters) {
+    excerpt = text;
+  } else {
+    excerpt = text.slice(0, matches[chapters].index);
   }
-  if (matches.length <= chapters) return text.trim();
-  return text.slice(0, matches[chapters].index).trim();
+  // Always enforce maxChars so scene/dialogue scope caps apply even with CHAPTER headings.
+  return excerpt.slice(0, maxChars).trim();
 }

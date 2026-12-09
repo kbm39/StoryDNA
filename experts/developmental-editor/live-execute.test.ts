@@ -31,6 +31,8 @@ import {
   developmentalEditorLiveGateSnapshot,
   isDevelopmentalEditorLiveExecutionAllowed,
 } from "./live-flags.ts";
+import { extractFirstNChaptersOrTruncate } from "./live-hard-cap.ts";
+import { emptyDevelopmentalEditorLiveBrief } from "./live-pipeline.ts";
 import {
   createMockDevelopmentalEditorLiveProvider,
   createDisabledDevelopmentalEditorLiveProvider,
@@ -160,5 +162,56 @@ describe("Developmental Editor live Execute Expert", () => {
     const execute = readFileSync(join(ROOT, "lib/execute-expert/execute.ts"), "utf8");
     assert.match(execute, /runDevelopmentalEditorLiveExecution/);
     assert.match(execute, /isDevelopmentalEditorLiveExecutionAllowed/);
+  });
+
+  it("always enforces maxChars even when CHAPTER headings are present", () => {
+    const longChapter = ["CHAPTER ONE", "", "x".repeat(20_000)].join("\n");
+    const excerpt = extractFirstNChaptersOrTruncate(longChapter, 2, 8_000);
+    assert.ok(excerpt.length <= 8_000);
+  });
+
+  it("uses an empty live brief instead of dry-run synthetic handoff fixtures", () => {
+    const brief = emptyDevelopmentalEditorLiveBrief();
+    assert.equal(brief.status, "intake_only");
+    assert.equal(brief.entry_count, 0);
+    assert.deepEqual(brief.entries, []);
+    assert.equal(brief.memo_recommendation, null);
+  });
+
+  it("returns validation_failed when draft publish throws on malformed findings", async () => {
+    resetLiveProviderInvocationCountForTests();
+    const result = await runDevelopmentalEditorLiveExecution({
+      request: {
+        expert_key: "developmental_editor",
+        expert_version_id: EXPERT_VERSION_ID,
+        manuscript_id: FIXTURE_MANUSCRIPT_ID,
+        manuscript_version_id: FIXTURE_MANUSCRIPT_VERSION_ID,
+        content_hash: FIXTURE_CONTENT_HASH,
+        mode: "live",
+        manuscript_text: LIVE_MANUSCRIPT,
+      },
+      options: {
+        expertKey: "developmental_editor",
+        manuscriptId: FIXTURE_MANUSCRIPT_ID,
+        manuscriptVersionId: FIXTURE_MANUSCRIPT_VERSION_ID,
+        contentHash: FIXTURE_CONTENT_HASH,
+        executionMode: "live",
+        allowUnwiredForTests: true,
+        hardCapUsd: DEVELOPMENTAL_EDITOR_LIVE_HARD_CAP_USD,
+        provider: createMockDevelopmentalEditorLiveProvider({
+          complete: async () => ({
+            content: JSON.stringify({
+              ...modelPayloadFromReview(),
+              findings: [{ title: null, severity: "high" }],
+            }),
+            usage: { inputTokens: 40, outputTokens: 20, cachedTokens: 0, cacheCreationTokens: 0 },
+          }),
+        }),
+      },
+    });
+
+    assert.equal(result.ok, false);
+    assert.equal(result.error_code, "validation_failed");
+    assert.equal(result.cost.call_count, 1);
   });
 });

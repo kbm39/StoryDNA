@@ -69,8 +69,25 @@ function hasSufficientEvidence(category: RubricCategoryScore, snippets: Array<{ 
 }
 
 /**
+ * Prefer a non-broad label so constructed findings are not poisoned by the
+ * original overbroad deduction wording (e.g. "…lacks…throughout…").
+ */
+function nonBroadIssueLabel(entry: RubricDeductionEntry, category: RubricCategoryScore): string {
+  const candidates = [
+    entry.deduction_label,
+    category.category_name,
+    entry.category_key.replace(/_/g, " "),
+  ];
+  for (const candidate of candidates) {
+    const cleaned = cleanSnippet(candidate ?? "", 72);
+    if (cleaned && !isBroadCriticism(cleaned)) return cleaned;
+  }
+  return cleanSnippet(category.category_name || entry.category_key.replace(/_/g, " "), 72);
+}
+
+/**
  * Build a passage-specific deduction reason from structured rubric evidence.
- * Returns null when narrowing cannot be done safely (fail closed upstream).
+ * Returns null when narrowing cannot be done safely (soft-remove upstream).
  */
 export function buildDeterministicNarrowedDeduction(input: NarrowBroadDeductionInput): string | null {
   const { entry, category, assessment } = input;
@@ -88,24 +105,29 @@ export function buildDeterministicNarrowedDeduction(input: NarrowBroadDeductionI
 
   const primary = snippets[0];
   const secondary = snippets[1] ?? snippets[0];
-  const issueLabel = cleanSnippet(entry.deduction_label || category.category_name, 72);
+  const issueLabel = nonBroadIssueLabel(entry, category);
   const revisionLead = cleanSnippet(revision, 100);
 
-  const narrowed = [
+  const evidenceClause = [
     `Specific ${issueLabel} issue at ${primary.location}`,
     `(evidence: "${cleanSnippet(primary.text, 90)}")`,
     secondary !== primary
       ? `and ${secondary.location} ("${cleanSnippet(secondary.text, 70)}")`
       : "",
-    `— revision path: ${revisionLead}.`,
   ]
     .filter(Boolean)
     .join(" ")
     .replace(/\s+/g, " ")
     .trim();
 
-  if (!narrowed || isBroadCriticism(narrowed)) return null;
-  return narrowed;
+  // Evidence must itself be narrow. Append revision only when it does not
+  // reintroduce broad-criticism tokens ("throughout", "never", "lacks", …);
+  // the category already carries revision_to_recover for author guidance.
+  if (!evidenceClause || isBroadCriticism(evidenceClause)) return null;
+
+  const withRevision = `${evidenceClause} — revision path: ${revisionLead}.`;
+  if (!isBroadCriticism(withRevision)) return withRevision;
+  return evidenceClause;
 }
 
 export function shouldDeterministicallyNarrowDeduction(

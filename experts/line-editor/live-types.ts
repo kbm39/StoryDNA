@@ -14,6 +14,7 @@ import type {
 } from "@/lib/execute-expert/types.ts";
 import type { LineBrief, LineEditorReview } from "./contracts.ts";
 import type { LineEditorLiveProvider } from "./live-provider.ts";
+import type { PersistLineEditorDraftFn } from "./publish-db.ts";
 
 export const LIVE_LINE_EDITOR_PIPELINE_PHASES = [
   "queued",
@@ -65,6 +66,8 @@ export interface LiveLineEditorExecutionOptions
   findActiveWorkflow?: ExpertExecutionOptions["findActiveWorkflow"];
   hardCapUsd?: number;
   ledger?: ExpertCostLedger;
+  /** Override DB publish (tests). Default uses publish_line_editor_review_draft. */
+  persistDraft?: PersistLineEditorDraftFn;
 }
 
 export interface LiveLineEditorExecutionResult extends ExecuteExpertResult {
@@ -75,6 +78,7 @@ export interface LiveLineEditorExecutionResult extends ExecuteExpertResult {
   review: LineEditorReview | null;
   hard_cap_usd: number;
   blocked_by_hard_cap: boolean;
+  draft_review_id?: string | null;
 }
 
 export type { ActiveExpertWorkflow };

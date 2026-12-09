@@ -89,6 +89,7 @@ function emptyLiveResult(
     review: args.review ?? null,
     hard_cap_usd: args.hardCapUsd,
     blocked_by_hard_cap: args.blockedByHardCap ?? false,
+    draft_review_id: null,
   };
 }
 
@@ -223,6 +224,7 @@ export async function runLineEditorLiveExecution(args: {
           options: merged,
           provider,
           ledger,
+          workflowId,
         }),
       {
         onExecutionHeartbeat:
@@ -243,7 +245,9 @@ export async function runLineEditorLiveExecution(args: {
             ? "structured_output_invalid"
             : output.code === "hard_cap_exceeded"
               ? "hard_cap_exceeded"
-              : "validation_failed";
+              : output.code === "publish_failed"
+                ? "publish_failed"
+                : "validation_failed";
       return emptyLiveResult(request, {
         workflowId,
         status: "failed",
@@ -278,7 +282,7 @@ export async function runLineEditorLiveExecution(args: {
       prior_authoritative_manuscript_versions:
         request.prior_authoritative_manuscript_versions ?? [],
       status: "completed",
-      published: false,
+      published: true,
       findings: output.review.findings,
       candidate_canon_delta: [],
       entity_ambiguities: [],
@@ -292,6 +296,7 @@ export async function runLineEditorLiveExecution(args: {
       review: output.review,
       hard_cap_usd: hardCapUsd,
       blocked_by_hard_cap: false,
+      draft_review_id: output.draft_review_id,
     };
   } catch (error) {
     const runtimeMs = Date.now() - started;

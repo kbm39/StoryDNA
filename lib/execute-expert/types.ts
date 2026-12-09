@@ -165,6 +165,7 @@ export type ExecuteExpertErrorCode =
   | "validation_failed"
   | "parse_failed"
   | "structured_output_invalid"
+  | "publish_failed"
   | "canon_write_forbidden"
   | "hard_cap_exceeded";
 
@@ -300,7 +301,8 @@ export interface ExecuteExpertResult {
   series_order: number | null;
   prior_authoritative_manuscript_versions: readonly PriorAuthoritativeManuscriptVersion[];
   status: ExecuteExpertStatus;
-  published: false;
+  /** True only when a live expert persisted via its draft/publish RPC. Dry-run stays false. */
+  published: boolean;
   findings: unknown[];
   candidate_canon_delta: unknown[];
   entity_ambiguities: unknown[];

@@ -13,6 +13,7 @@ import { literaryAgentRuntimeDefinition } from "@/experts/literary-agent/runtime
 import { LITERARY_AGENT_CONSTITUTION_DEFINITION_HASH } from "@/lib/expert-review-engine/literary-agent-constitution-hash.ts";
 import { literaryAgentRegistryDefinitionV1 } from "@/lib/expert-registry/seed/literary-agent-registry.v1.ts";
 import { PLATFORM_EXPERT_SEED_DEFINITIONS } from "@/lib/expert-registry/seed/platform-seeds.ts";
+import { getExpertCatalogEntry } from "@/lib/expert-catalog.ts";
 import { ARCHIVIST } from "./definition.ts";
 import {
   ARCHIVIST_CONSTITUTION_DEFINITION_HASH,
@@ -77,6 +78,8 @@ export interface ArchivistDraftCertificationReport {
   fixture_failures: string[];
   gates: ArchivistGateResult[];
   mandatory_gates_passed: boolean;
+  catalog_coming_soon: boolean;
+  selection_disabled: boolean;
   literary_agent_runtime_hash_unchanged: boolean;
   literary_agent_constitution_hash_unchanged: boolean;
   literary_agent_registry_seed_hash_unchanged: boolean;
@@ -238,6 +241,16 @@ export async function runArchivistDraftCertification(): Promise<ArchivistDraftCe
     errors.push("Archivist must be present in PLATFORM_EXPERT_SEED_DEFINITIONS as a disabled draft");
   }
 
+  const catalog = getExpertCatalogEntry("archivist");
+  const catalogComingSoon = catalog?.availability === "coming_soon";
+  const selectionDisabled = catalog?.selectionEnabled === false;
+  if (!catalog) errors.push("Archivist must appear in Expert Team catalog");
+  if (!catalogComingSoon) errors.push("Archivist catalog availability must remain coming_soon");
+  if (!selectionDisabled) errors.push("Archivist catalog selectionEnabled must remain false");
+  if (catalog?.certificationStatus === "certified") {
+    errors.push("Archivist Expert Team catalog must not be marked certified yet");
+  }
+
   return {
     certification_status: ARCHIVIST_CERTIFICATION_STATUS,
     live_model_certified: ARCHIVIST_LIVE_MODEL_CERTIFIED,
@@ -256,6 +269,8 @@ export async function runArchivistDraftCertification(): Promise<ArchivistDraftCe
     fixture_failures: fixtureFailures,
     gates,
     mandatory_gates_passed,
+    catalog_coming_soon: Boolean(catalogComingSoon),
+    selection_disabled: Boolean(selectionDisabled),
     literary_agent_runtime_hash_unchanged: laRuntimeHash === EXPECTED_LA_RUNTIME_HASH,
     literary_agent_constitution_hash_unchanged:
       LITERARY_AGENT_CONSTITUTION_DEFINITION_HASH === EXPECTED_LA_CONSTITUTION_HASH,

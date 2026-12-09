@@ -97,7 +97,11 @@ describe("Archivist Phase 2", () => {
     assert.equal(seed.definition().versioning.lifecycle_status, "draft");
     assert.equal(seed.definition().registry_metadata?.execution_wired, false);
     assert.equal(PLATFORM_EXPERT_SEED_DEFINITIONS.length, 5);
-    assert.equal(getExpertCatalogEntry("archivist" as never), undefined);
+    const catalog = getExpertCatalogEntry("archivist");
+    assert.ok(catalog);
+    assert.equal(catalog.availability, "coming_soon");
+    assert.equal(catalog.selectionEnabled, false);
+    assert.equal(catalog.certificationStatus, "planned");
     assert.equal(ARCHIVIST_CONSTITUTION.studio_selectable, false);
   });
 

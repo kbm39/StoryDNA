@@ -140,3 +140,117 @@ export function buildInvalidDevelopmentalEditorReview(): DevelopmentalEditorRevi
     ],
   });
 }
+
+export const DEVELOPMENTAL_EDITOR_CERTIFICATION_GATES = [
+  "valid_structure_review_passes",
+  "valid_pacing_review_passes",
+  "authoritative_must_remain_false",
+  "no_letter_grades",
+  "no_acquisition_language",
+  "evidence_required_on_findings",
+  "invalid_commercial_review_fails_closed",
+] as const;
+
+export type DevelopmentalEditorCertificationGate =
+  (typeof DEVELOPMENTAL_EDITOR_CERTIFICATION_GATES)[number];
+
+export interface DevelopmentalEditorCertificationFixture {
+  id: string;
+  gate: DevelopmentalEditorCertificationGate;
+  review: DevelopmentalEditorReview;
+  expect_validation_ok: boolean;
+}
+
+/** Frozen unpaid fixture pack for draft certification gates. */
+export const DEVELOPMENTAL_EDITOR_CERTIFICATION_FIXTURES: readonly DevelopmentalEditorCertificationFixture[] =
+  Object.freeze([
+    {
+      id: "de-structure-valid",
+      gate: "valid_structure_review_passes",
+      review: buildValidDevelopmentalEditorReview(),
+      expect_validation_ok: true,
+    },
+    {
+      id: "de-pacing-valid",
+      gate: "valid_pacing_review_passes",
+      review: buildValidDevelopmentalEditorReview({
+        summary: "Pacing stalls in the ferry aftermath.",
+        findings: [
+          {
+            finding_id: "fixture-pacing-stall",
+            issue_type: "pacing",
+            title: "Ferry aftermath stalls",
+            observation: "Scenes after the ferry repeat observation without new stakes.",
+            severity: "medium",
+            confidence: "high",
+            manuscript_evidence: [
+              {
+                excerpt: "Another night passed with the same harbor lights.",
+                locator: "Chapter 3",
+              },
+            ],
+            recommendation: "Advance the clock with a forced choice.",
+            recommendation_type: "expand_causality",
+            success_criterion: "Each post-ferry scene introduces a costlier choice.",
+            priority_rank: 1,
+            source_issue_id: "fix-middle-pressure",
+            author_challenge_allowed: true,
+          },
+        ],
+        intake_brief_entry_count: 1,
+      }),
+      expect_validation_ok: true,
+    },
+    {
+      id: "de-authoritative-false",
+      gate: "authoritative_must_remain_false",
+      review: buildValidDevelopmentalEditorReview({ authoritative: true as false }),
+      expect_validation_ok: false,
+    },
+    {
+      id: "de-no-letter-grades",
+      gate: "no_letter_grades",
+      review: buildValidDevelopmentalEditorReview({
+        summary: "This draft earns a B+ grade for structure.",
+      }),
+      expect_validation_ok: false,
+    },
+    {
+      id: "de-no-acquisition",
+      gate: "no_acquisition_language",
+      review: buildValidDevelopmentalEditorReview({
+        summary: "Strong enough to pass on acquisition after light revision.",
+      }),
+      expect_validation_ok: false,
+    },
+    {
+      id: "de-evidence-required",
+      gate: "evidence_required_on_findings",
+      review: buildValidDevelopmentalEditorReview({
+        findings: [
+          {
+            finding_id: "fixture-no-evidence",
+            issue_type: "structure",
+            title: "Missing evidence",
+            observation: "Middle softens without cited manuscript support.",
+            severity: "high",
+            confidence: "medium",
+            manuscript_evidence: [],
+            recommendation: "Cite a concrete beat that loses pressure.",
+            recommendation_type: "restructure",
+            success_criterion: "Finding includes a located manuscript excerpt.",
+            priority_rank: 1,
+            source_issue_id: "fix-middle-pressure",
+            author_challenge_allowed: true,
+          },
+        ],
+      }),
+      expect_validation_ok: false,
+    },
+    {
+      id: "de-invalid-commercial",
+      gate: "invalid_commercial_review_fails_closed",
+      review: buildInvalidDevelopmentalEditorReview(),
+      expect_validation_ok: false,
+    },
+  ]);

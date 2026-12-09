@@ -122,7 +122,11 @@ describe("Archivist zero-cost dry-run", () => {
     assert.equal(ARCHIVIST_CONSTITUTION.studio_selectable, false);
     assert.equal(archivistRuntimeDefinition().enabled, false);
     assert.equal(archivistRegistryDefinitionV1().registry_metadata?.execution_wired, false);
-    assert.equal(getExpertCatalogEntry("archivist" as never), undefined);
+    const catalog = getExpertCatalogEntry("archivist");
+    assert.ok(catalog);
+    assert.equal(catalog.availability, "coming_soon");
+    assert.equal(catalog.selectionEnabled, false);
+    assert.equal(catalog.certificationStatus, "planned");
     clearExpertRuntimeRegistryForTests();
     bootstrapExpertRuntimeRegistry();
     assert.equal(getExpertRuntimeDefinition("archivist"), null);

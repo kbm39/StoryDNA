@@ -24,10 +24,57 @@ import {
   LINE_EDITOR_CONSTITUTION_DEFINITION_HASH,
   computeLineEditorConstitutionDefinitionHash,
 } from "./constitution-hash.ts";
-import { buildInvalidLineEditorReview, buildValidLineEditorReview } from "./fixtures.ts";
+import {
+  LINE_EDITOR_CERTIFICATION_FIXTURES,
+  LINE_EDITOR_CERTIFICATION_GATES,
+  buildInvalidLineEditorReview,
+  buildValidLineEditorReview,
+  type LineEditorCertificationFixture,
+  type LineEditorCertificationGate,
+} from "./fixtures.ts";
 import { normalizeLineEditorReview } from "./normalization.ts";
 import { validateLineEditorReview } from "./validation.ts";
 import { lineEditorRuntimeDefinition } from "./runtime-definition.ts";
+
+export { LINE_EDITOR_CERTIFICATION_GATES };
+
+export interface LineEditorGateResult {
+  gate: LineEditorCertificationGate;
+  passed: boolean;
+  detail: string;
+}
+
+function evaluateCertificationFixture(fixture: LineEditorCertificationFixture): string | null {
+  // Validate the raw fixture so fail-closed authoritative=true cases are visible
+  // before normalization clamps authoritative to false.
+  const result = validateLineEditorReview(fixture.review);
+  if (result.ok !== fixture.expect_validation_ok) {
+    return `${fixture.id}: expected validation_ok=${fixture.expect_validation_ok}, got ${result.ok}${
+      result.errors.length ? ` (${result.errors[0]})` : ""
+    }`;
+  }
+  return null;
+}
+
+function gateResults(fixtureFailures: string[]): LineEditorGateResult[] {
+  return LINE_EDITOR_CERTIFICATION_GATES.map((gate) => {
+    const related = LINE_EDITOR_CERTIFICATION_FIXTURES.filter((fixture) => fixture.gate === gate);
+    const failures = related
+      .map(evaluateCertificationFixture)
+      .filter((failure): failure is string => failure != null);
+    const alsoInReport = fixtureFailures.filter((failure) =>
+      related.some((fixture) => failure.startsWith(`${fixture.id}:`)),
+    );
+    const passed = failures.length === 0 && alsoInReport.length === 0;
+    return {
+      gate,
+      passed,
+      detail: passed
+        ? `${related.length} fixture(s) matched expectations`
+        : failures.concat(alsoInReport).join("; "),
+    };
+  });
+}
 
 const EXPECTED_LA_RUNTIME_HASH =
   "bb022e5dce030d053c13b7720c92f253fbc70d3e09eb9c474d3616e33eab813b";
@@ -55,6 +102,10 @@ export interface LineEditorDraftCertificationReport {
   catalog_coming_soon: boolean;
   selection_disabled: boolean;
   excluded_from_production_bootstrap: boolean;
+  fixtures_evaluated: number;
+  fixture_failures: string[];
+  gates: LineEditorGateResult[];
+  mandatory_gates_passed: boolean;
   literary_agent_runtime_hash_unchanged: boolean;
   literary_agent_constitution_hash_unchanged: boolean;
   literary_agent_registry_seed_hash_unchanged: boolean;
@@ -143,6 +194,13 @@ export async function runLineEditorDraftCertification(): Promise<LineEditorDraft
     errors.push("Line Editor must remain excluded from production bootstrap");
   }
 
+  const fixtureFailures = LINE_EDITOR_CERTIFICATION_FIXTURES.map(evaluateCertificationFixture).filter(
+    (failure): failure is string => failure != null,
+  );
+  errors.push(...fixtureFailures);
+  const gates = gateResults(fixtureFailures);
+  const mandatory_gates_passed = gates.every((gate) => gate.passed);
+
   return {
     certification_status: "draft_not_certified",
     expert_key: runtime.expert_key,
@@ -160,6 +218,10 @@ export async function runLineEditorDraftCertification(): Promise<LineEditorDraft
     catalog_coming_soon: Boolean(catalogComingSoon),
     selection_disabled: Boolean(selectionDisabled),
     excluded_from_production_bootstrap: excludedFromBootstrap,
+    fixtures_evaluated: LINE_EDITOR_CERTIFICATION_FIXTURES.length,
+    fixture_failures: fixtureFailures,
+    gates,
+    mandatory_gates_passed,
     literary_agent_runtime_hash_unchanged: laRuntimeHash === EXPECTED_LA_RUNTIME_HASH,
     literary_agent_constitution_hash_unchanged: laConstitutionHash === EXPECTED_LA_CONSTITUTION_HASH,
     literary_agent_registry_seed_hash_unchanged: laRegistrySeedHash === EXPECTED_LA_REGISTRY_SEED_HASH,

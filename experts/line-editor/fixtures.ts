@@ -140,3 +140,116 @@ export function buildInvalidLineEditorReview(): LineEditorReview {
     ],
   });
 }
+
+export const LINE_EDITOR_CERTIFICATION_GATES = [
+  "valid_dialogue_review_passes",
+  "valid_prose_review_passes",
+  "authoritative_must_remain_false",
+  "no_letter_grades",
+  "no_acquisition_language",
+  "evidence_required_on_findings",
+  "invalid_commercial_review_fails_closed",
+] as const;
+
+export type LineEditorCertificationGate = (typeof LINE_EDITOR_CERTIFICATION_GATES)[number];
+
+export interface LineEditorCertificationFixture {
+  id: string;
+  gate: LineEditorCertificationGate;
+  review: LineEditorReview;
+  expect_validation_ok: boolean;
+}
+
+/** Frozen unpaid fixture pack for draft certification gates. */
+export const LINE_EDITOR_CERTIFICATION_FIXTURES: readonly LineEditorCertificationFixture[] =
+  Object.freeze([
+    {
+      id: "le-dialogue-valid",
+      gate: "valid_dialogue_review_passes",
+      review: buildValidLineEditorReview(),
+      expect_validation_ok: true,
+    },
+    {
+      id: "le-prose-valid",
+      gate: "valid_prose_review_passes",
+      review: buildValidLineEditorReview({
+        summary: "Filter words dull quiet-scene momentum.",
+        findings: [
+          {
+            finding_id: "fixture-filter-words",
+            issue_type: "prose",
+            title: "Filter words dull quiet beats",
+            observation: "Quiet scenes pad perception instead of staying vivid.",
+            severity: "low",
+            confidence: "high",
+            manuscript_evidence: [
+              {
+                excerpt: "She realized she could see the harbor lights again.",
+                locator: "Chapter 4",
+              },
+            ],
+            recommendation: "Cut the filter and keep the image.",
+            recommendation_type: "tighten",
+            success_criterion: "Quiet beats stay vivid without filter padding.",
+            priority_rank: 1,
+            source_issue_id: "fix-filter-words",
+            author_challenge_allowed: true,
+          },
+        ],
+        intake_brief_entry_count: 1,
+      }),
+      expect_validation_ok: true,
+    },
+    {
+      id: "le-authoritative-false",
+      gate: "authoritative_must_remain_false",
+      review: buildValidLineEditorReview({ authoritative: true as false }),
+      expect_validation_ok: false,
+    },
+    {
+      id: "le-no-letter-grades",
+      gate: "no_letter_grades",
+      review: buildValidLineEditorReview({
+        summary: "This draft earns a B+ grade for dialogue.",
+      }),
+      expect_validation_ok: false,
+    },
+    {
+      id: "le-no-acquisition",
+      gate: "no_acquisition_language",
+      review: buildValidLineEditorReview({
+        summary: "Strong enough to pass on acquisition after light polish.",
+      }),
+      expect_validation_ok: false,
+    },
+    {
+      id: "le-evidence-required",
+      gate: "evidence_required_on_findings",
+      review: buildValidLineEditorReview({
+        findings: [
+          {
+            finding_id: "fixture-no-evidence",
+            issue_type: "dialogue",
+            title: "Missing evidence",
+            observation: "Dialogue flattens without a cited exchange.",
+            severity: "high",
+            confidence: "medium",
+            manuscript_evidence: [],
+            recommendation: "Cite a concrete exchange that loses distinction.",
+            recommendation_type: "clarify",
+            success_criterion: "Finding includes a located manuscript excerpt.",
+            priority_rank: 1,
+            source_issue_id: "fix-dialogue-pressure",
+            author_challenge_allowed: true,
+          },
+        ],
+      }),
+      expect_validation_ok: false,
+    },
+    {
+      id: "le-invalid-commercial",
+      gate: "invalid_commercial_review_fails_closed",
+      review: buildInvalidLineEditorReview(),
+      expect_validation_ok: false,
+    },
+  ]);

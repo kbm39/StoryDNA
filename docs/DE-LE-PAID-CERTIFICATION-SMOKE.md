@@ -23,7 +23,7 @@ Preflight checks:
 
 - Catalog remains Coming Soon / not selectable / not certified
 - Runtime disabled; registry `execution_wired: false`; excluded from production bootstrap
-- Estimated one-call worst-case cost ≤ hard cap (default **$2**, max $5)
+- Estimated one-call worst-case cost ≤ hard cap (default / max **$2**, aligned with dry-draft engine)
 - Free certification gate IDs are listed
 - Reports whether `ANTHROPIC_API_KEY` and allow-env are present (**does not call Anthropic**)
 
@@ -53,7 +53,7 @@ Gates before any provider call:
 4. `ANTHROPIC_API_KEY` present (aliases `anthropic_Api_key` → standard name in the CLI wrapper)
 5. Catalog fencing still Coming Soon
 
-Uses the existing hard-capped one-call dry-draft engine under the smoke session identity. Still `authoritative: false` / Coming Soon after a successful smoke.
+Uses the existing hard-capped one-call dry-draft engine under the smoke session identity, writing evidence into `.developmental-editor-cert-smoke-results/` / `.line-editor-cert-smoke-results/` with the session id. Still `authoritative: false` / Coming Soon after a successful smoke.
 
 ## Not included
 

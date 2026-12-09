@@ -118,8 +118,12 @@ export function preflightLineEditorPaidCertificationSmoke(args?: {
     "Does not flip selectionEnabled / bootstrap / Execute Expert live.",
   ];
 
-  if (!(hardCapUsd > 0) || hardCapUsd > 5) {
-    blockers.push("hardCapUsd must be > 0 and ≤ 5 for certification smoke");
+  // Must match dry-draft engine ceiling ($2) so preflight cannot pass a cap
+  // that execute_paid would reject before any provider call.
+  if (!(hardCapUsd > 0) || hardCapUsd > LINE_EDITOR_PAID_CERT_SMOKE_HARD_CAP_USD) {
+    blockers.push(
+      `hardCapUsd must be > 0 and ≤ ${LINE_EDITOR_PAID_CERT_SMOKE_HARD_CAP_USD} for certification smoke`,
+    );
   }
 
   const runtime = lineEditorRuntimeDefinition();
@@ -202,6 +206,8 @@ export interface LineEditorPaidCertSmokeResult {
   catalog_coming_soon: true;
   selection_disabled: true;
   artifact_dir: typeof LINE_EDITOR_PAID_CERT_SMOKE_RESULTS_DIR;
+  artifact_path?: string;
+  dry_draft_artifact_path?: string;
   dry_draft_status?: string;
   error?: string;
 }
@@ -306,6 +312,24 @@ export async function executeLineEditorPaidCertificationSmoke(args: {
     };
   }
 
+  const hardCapUsd = args.hardCapUsd ?? LINE_EDITOR_PAID_CERT_SMOKE_HARD_CAP_USD;
+  if (!(hardCapUsd > 0) || hardCapUsd > LINE_EDITOR_PAID_CERT_SMOKE_HARD_CAP_USD) {
+    return {
+      ok: false,
+      mode: "execute_paid",
+      smoke_id: LINE_EDITOR_PAID_CERT_SMOKE_ID,
+      session_id: args.sessionId,
+      hard_cap_usd: hardCapUsd,
+      accrued_usd: null,
+      blocked_by_hard_cap: false,
+      paid_certification_executed: false,
+      catalog_coming_soon: true,
+      selection_disabled: true,
+      artifact_dir: LINE_EDITOR_PAID_CERT_SMOKE_RESULTS_DIR,
+      error: `hardCapUsd must be > 0 and ≤ ${LINE_EDITOR_PAID_CERT_SMOKE_HARD_CAP_USD}`,
+    };
+  }
+
   const [{ runLineEditorDryDraft, LINE_EDITOR_DRY_DRAFT_ACK }, { TWO_CHAPTER_AUDIT_FIXTURE }] =
     await Promise.all([
       import("./dry-draft.ts"),
@@ -314,11 +338,43 @@ export async function executeLineEditorPaidCertificationSmoke(args: {
 
   const result = await runLineEditorDryDraft({
     ack: LINE_EDITOR_DRY_DRAFT_ACK,
-    hardCapUsd: args.hardCapUsd ?? LINE_EDITOR_PAID_CERT_SMOKE_HARD_CAP_USD,
+    hardCapUsd,
     model: args.model,
     manuscriptText: TWO_CHAPTER_AUDIT_FIXTURE.text,
     title: TWO_CHAPTER_AUDIT_FIXTURE.title,
+    resultsDir: LINE_EDITOR_PAID_CERT_SMOKE_RESULTS_DIR,
   });
+
+  const { mkdir, writeFile } = await import("node:fs/promises");
+  const { join } = await import("node:path");
+  await mkdir(LINE_EDITOR_PAID_CERT_SMOKE_RESULTS_DIR, { recursive: true });
+  const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+  const safeSession = args.sessionId.replace(/[^a-zA-Z0-9._-]+/g, "_");
+  const artifactPath = join(
+    LINE_EDITOR_PAID_CERT_SMOKE_RESULTS_DIR,
+    `${LINE_EDITOR_PAID_CERT_SMOKE_ID}-${safeSession}-${stamp}.json`,
+  );
+  const evidence = {
+    smoke_id: LINE_EDITOR_PAID_CERT_SMOKE_ID,
+    session_id: args.sessionId,
+    catalog_coming_soon: true as const,
+    selection_disabled: true as const,
+    paid_certification_executed: result.ok && !result.blockedByHardCap,
+    hard_cap_usd: result.hardCapUsd,
+    accrued_usd: result.accruedUsd,
+    blocked_by_hard_cap: result.blockedByHardCap,
+    dry_draft_status: result.status,
+    dry_draft_artifact_path: result.artifactPath ?? null,
+    dry_draft: {
+      ok: result.ok,
+      model: result.model,
+      wordCount: result.wordCount,
+      draftChars: result.draftChars,
+      usage: result.usage,
+      error: result.error ?? null,
+    },
+  };
+  await writeFile(artifactPath, JSON.stringify(evidence, null, 2), "utf8");
 
   return {
     ok: result.ok && !result.blockedByHardCap,
@@ -332,6 +388,8 @@ export async function executeLineEditorPaidCertificationSmoke(args: {
     catalog_coming_soon: true,
     selection_disabled: true,
     artifact_dir: LINE_EDITOR_PAID_CERT_SMOKE_RESULTS_DIR,
+    artifact_path: artifactPath,
+    dry_draft_artifact_path: result.artifactPath,
     dry_draft_status: result.status,
     error: result.ok ? undefined : "dry draft smoke did not complete under hard cap",
   };

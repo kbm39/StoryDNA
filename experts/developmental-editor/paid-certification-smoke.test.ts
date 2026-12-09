@@ -51,4 +51,10 @@ describe("Developmental Editor paid certification smoke (unpaid preflight)", () 
     assert.equal(result.paid_certification_executed, false);
     assert.match(result.error ?? "", /Missing spend acknowledgement/);
   });
+
+  it("preflight rejects hard caps above the $2 dry-draft ceiling", () => {
+    const report = preflightDevelopmentalEditorPaidCertificationSmoke({ hardCapUsd: 5 });
+    assert.equal(report.ok, false);
+    assert.ok(report.blockers.some((b) => /hardCapUsd must be > 0 and ≤ 2/.test(b)));
+  });
 });

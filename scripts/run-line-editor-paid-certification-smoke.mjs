@@ -85,7 +85,7 @@ if (args.help) {
   node --import ./scripts/test-path-alias.mjs --experimental-strip-types \\
     scripts/run-line-editor-paid-certification-smoke.mjs [--preflight-only]
 
-Paid (report to Kevin before running; ≤$2 default):
+Paid (report to Kevin before running; hard cap ≤$2):
   ANTHROPIC_API_KEY=... ${LINE_EDITOR_PAID_CERT_SMOKE_ALLOW_ENV}=1 \\
     node --import ./scripts/test-path-alias.mjs --experimental-strip-types \\
     scripts/run-line-editor-paid-certification-smoke.mjs \\

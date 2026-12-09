@@ -2,34 +2,37 @@
   "ok": true,
   "blockedByHardCap": false,
   "hardCapUsd": 5,
-  "accruedUsd": 0.306605,
-  "totalRunCostUsd": 0.306605,
+  "accruedUsd": 0.290485,
+  "totalRunCostUsd": 0.290485,
   "costUsdKind": "estimated",
   "model": "claude-opus-4-8",
   "wordCount": 590,
   "chapters": 2,
-  "memoChars": 12533,
-  "rubricChars": 14387,
+  "memoChars": 13461,
+  "rubricChars": 11583,
+  "decision": "REVISE & RESUBMIT",
+  "letterGrade": "C-",
+  "totalPoints": 70,
   "calls": [
     {
       "role": "memo_generation",
       "model": "claude-opus-4-8",
       "inputTokens": 6786,
-      "outputTokens": 4291,
+      "outputTokens": 4599,
       "cachedTokens": 0,
       "cacheCreationTokens": 0,
-      "costUsd": 0.141205,
-      "durationMs": 75285
+      "costUsd": 0.148905,
+      "durationMs": 78707
     },
     {
       "role": "rubric_generation",
       "model": "claude-opus-4-8",
-      "inputTokens": 6505,
-      "outputTokens": 5315,
+      "inputTokens": 6486,
+      "outputTokens": 4366,
       "cachedTokens": 0,
       "cacheCreationTokens": 0,
-      "costUsd": 0.1654,
-      "durationMs": 54865
+      "costUsd": 0.14158,
+      "durationMs": 47813
     }
   ],
   "pricingNote": {
@@ -47,12 +50,12 @@
     "title": "Harbor Signal (synthetic audit sample)",
     "chapters": 2
   },
-  "sourceArtifact": "literary-agent-two-chapter-audit-memo-v1-2026-12-08T02-54-20-646Z.json",
-  "runAt": "2026-12-08T02:54:20Z",
-  "elapsedSec": 130.2,
+  "sourceArtifact": "literary-agent-two-chapter-audit-memo-v1-2026-12-09T00-41-54-064Z.json",
+  "runAt": "2026-12-09T00:41:54Z",
+  "elapsedSec": 126.5,
   "priorRun": {
-    "runAt": "2026-12-07T14:36:00Z",
-    "totalRunCostUsd": 0.31271,
-    "sourceArtifact": "literary-agent-two-chapter-audit-memo-v1-2026-12-07T14-36-00-671Z.json"
+    "runAt": "2026-12-08T02:54:20Z",
+    "totalRunCostUsd": 0.306605,
+    "sourceArtifact": "literary-agent-two-chapter-audit-memo-v1-2026-12-08T02-54-20-646Z.json"
   }
 }

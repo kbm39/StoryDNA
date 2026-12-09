@@ -172,6 +172,53 @@ describe("Developmental Editor live Execute Expert", () => {
     assert.equal(result.review?.authoritative, false);
   });
 
+  it("keeps published=true when cancel arrives after a successful draft RPC", async () => {
+    resetLiveProviderInvocationCountForTests();
+    let cancelAfterPublish = false;
+    const result = await runDevelopmentalEditorLiveExecution({
+      request: {
+        expert_key: "developmental_editor",
+        expert_version_id: EXPERT_VERSION_ID,
+        manuscript_id: FIXTURE_MANUSCRIPT_ID,
+        manuscript_version_id: FIXTURE_MANUSCRIPT_VERSION_ID,
+        content_hash: FIXTURE_CONTENT_HASH,
+        mode: "live",
+        manuscript_text: LIVE_MANUSCRIPT,
+      },
+      options: {
+        expertKey: "developmental_editor",
+        manuscriptId: FIXTURE_MANUSCRIPT_ID,
+        manuscriptVersionId: FIXTURE_MANUSCRIPT_VERSION_ID,
+        contentHash: FIXTURE_CONTENT_HASH,
+        executionMode: "live",
+        allowUnwiredForTests: true,
+        hardCapUsd: DEVELOPMENTAL_EDITOR_LIVE_HARD_CAP_USD,
+        shouldCancel: async () => cancelAfterPublish,
+        provider: createMockDevelopmentalEditorLiveProvider({
+          complete: async () => ({
+            content: JSON.stringify(modelPayloadFromReview()),
+            usage: { inputTokens: 40, outputTokens: 20, cachedTokens: 0, cacheCreationTokens: 0 },
+          }),
+        }),
+        persistDraft: async (args) => {
+          cancelAfterPublish = true;
+          return {
+            ok: true,
+            authoritative: false,
+            rpc_name: "publish_developmental_editor_review_draft",
+            review: args.review,
+            review_id: "cccccccc-dddd-eeee-ffff-111111111111",
+            persisted: true,
+          };
+        },
+      },
+    });
+    assert.equal(result.ok, true, result.diagnostics?.join("; "));
+    assert.equal(result.published, true);
+    assert.equal(result.draft_review_id, "cccccccc-dddd-eeee-ffff-111111111111");
+    assert.notEqual(result.error_code, "cancelled");
+  });
+
   it("returns publish_failed when the draft DB RPC fails", async () => {
     resetLiveProviderInvocationCountForTests();
     const result = await runDevelopmentalEditorLiveExecution({

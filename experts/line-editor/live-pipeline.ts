@@ -307,7 +307,11 @@ export async function runLineEditorLivePipeline(args: {
     };
   }
 
-  await walkPhase("completed", options);
+  // Draft is already committed — do not re-check cancel on completed (would misreport
+  // a persisted review as cancelled/unpublished).
+  await options.onPhase?.("completed");
+  await options.onExecutionHeartbeat?.();
+  await options.providerCallHooks?.onExecutionHeartbeat?.();
 
   return {
     ok: true,

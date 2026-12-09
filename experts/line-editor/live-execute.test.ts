@@ -116,6 +116,7 @@ describe("Line Editor live Execute Expert", () => {
   it("runs the live pipeline with ReviewScope and a mock provider under the $2 hard cap", async () => {
     resetLiveProviderInvocationCountForTests();
     const phases: string[] = [];
+    const persistCalls: unknown[] = [];
     const result = await runLineEditorLiveExecution({
       request: {
         expert_key: "line_editor",
@@ -141,6 +142,17 @@ describe("Line Editor live Execute Expert", () => {
             usage: { inputTokens: 80, outputTokens: 40, cachedTokens: 0, cacheCreationTokens: 0 },
           }),
         }),
+        persistDraft: async (args) => {
+          persistCalls.push(args);
+          return {
+            ok: true,
+            authoritative: false,
+            rpc_name: "publish_line_editor_review_draft",
+            review: args.review,
+            review_id: "dddddddd-eeee-ffff-aaaa-bbbbbbbbbbbb",
+            persisted: true,
+          };
+        },
         onPhase: (phase) => {
           phases.push(phase);
         },
@@ -148,7 +160,9 @@ describe("Line Editor live Execute Expert", () => {
     });
 
     assert.equal(result.ok, true, result.diagnostics?.join("; "));
-    assert.equal(result.published, false);
+    assert.equal(result.published, true);
+    assert.equal(result.draft_review_id, "dddddddd-eeee-ffff-aaaa-bbbbbbbbbbbb");
+    assert.equal(persistCalls.length, 1);
     assert.equal(result.expert_version, LINE_EDITOR_VERSION);
     assert.equal(result.hard_cap_usd, LINE_EDITOR_LIVE_HARD_CAP_USD);
     assert.equal(result.blocked_by_hard_cap, false);

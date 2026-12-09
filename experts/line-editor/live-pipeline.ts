@@ -1,7 +1,7 @@
 /**
  * Live Line Editor pipeline for Execute Expert.
- * One hard-capped provider call → parse → normalize/validate → draft publish.
- * Never persists to DB; authoritative remains false.
+ * One hard-capped provider call → parse → normalize/validate → DB draft publish.
+ * Authoritative remains false; Publishing Workflow Run is unchanged (LA-only).
  */
 
 import {
@@ -37,6 +37,10 @@ import {
   type LiveLineEditorPipelinePhase,
   type LiveLineEditorRequest,
 } from "./live-types.ts";
+import {
+  defaultPersistLineEditorDraft,
+  type PersistLineEditorDraftFn,
+} from "./publish-db.ts";
 import { publishLineEditorReviewDraft } from "./publish-draft.ts";
 
 export function resolveLineEditorLiveReviewScope(
@@ -68,6 +72,8 @@ export interface LiveLineEditorPipelineSuccess {
   review: LineEditorReview;
   phases: readonly LiveLineEditorPipelinePhase[];
   published_draft: true;
+  published: true;
+  draft_review_id: string;
 }
 
 export interface LiveLineEditorPipelineFailure {
@@ -76,6 +82,7 @@ export interface LiveLineEditorPipelineFailure {
     | "parse_failed"
     | "structured_output_invalid"
     | "validation_failed"
+    | "publish_failed"
     | "hard_cap_exceeded";
   message: string;
   phases: readonly LiveLineEditorPipelinePhase[];
@@ -135,10 +142,13 @@ export async function runLineEditorLivePipeline(args: {
   options: LiveLineEditorExecutionOptions;
   provider: LineEditorLiveProvider;
   ledger: ExpertCostLedger;
+  workflowId: string;
 }): Promise<LiveLineEditorPipelineResult> {
-  const { request, options, provider, ledger } = args;
+  const { request, options, provider, ledger, workflowId } = args;
   const hardCapUsd = options.hardCapUsd ?? LINE_EDITOR_LIVE_HARD_CAP_USD;
   const phases = LIVE_LINE_EDITOR_PIPELINE_PHASES;
+  const persistDraft: PersistLineEditorDraftFn =
+    options.persistDraft ?? defaultPersistLineEditorDraft;
 
   for (const phase of ["queued", "validating", "preparing"] as const) {
     await walkPhase(phase, options);
@@ -240,9 +250,9 @@ export async function runLineEditorLivePipeline(args: {
   await walkPhase("normalize", options);
   await walkPhase("validate", options);
 
-  let published;
+  let prepared;
   try {
-    published = publishLineEditorReviewDraft(bound);
+    prepared = publishLineEditorReviewDraft(bound);
   } catch (error) {
     const message =
       error instanceof Error
@@ -259,25 +269,52 @@ export async function runLineEditorLivePipeline(args: {
     };
   }
 
-  await walkPhase("publishing", options);
-  await walkPhase("completed", options);
-
-  if (!published.ok) {
+  if (!prepared.ok) {
     return {
       ok: false,
       code: "validation_failed",
-      message: published.validation.errors.join("; ") || "validation failed",
+      message: prepared.validation.errors.join("; ") || "validation failed",
       phases,
       review: bound,
-      validation_errors: published.validation.errors,
+      validation_errors: prepared.validation.errors,
       blocked_by_hard_cap: false,
     };
   }
 
+  await walkPhase("publishing", options);
+
+  const persisted = await persistDraft({
+    review: prepared.review,
+    workflowId,
+    provider: response.provider,
+    model: response.model,
+    metadata: {
+      hard_cap_usd: hardCapUsd,
+      source: "live_execute_expert",
+      review_scope: reviewScope,
+    },
+  });
+
+  if (!persisted.ok) {
+    return {
+      ok: false,
+      code: persisted.code === "validation_failed" ? "validation_failed" : "publish_failed",
+      message: persisted.message,
+      phases,
+      review: persisted.review ?? prepared.review,
+      validation_errors: [persisted.message],
+      blocked_by_hard_cap: false,
+    };
+  }
+
+  await walkPhase("completed", options);
+
   return {
     ok: true,
-    review: published.review,
+    review: persisted.review,
     phases,
     published_draft: true,
+    published: true,
+    draft_review_id: persisted.review_id,
   };
 }

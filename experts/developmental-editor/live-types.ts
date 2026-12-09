@@ -13,6 +13,7 @@ import type {
 } from "@/lib/execute-expert/types.ts";
 import type { DevelopmentalBrief, DevelopmentalEditorReview } from "./contracts.ts";
 import type { DevelopmentalEditorLiveProvider } from "./live-provider.ts";
+import type { PersistDevelopmentalEditorDraftFn } from "./publish-db.ts";
 
 export const LIVE_DEVELOPMENTAL_EDITOR_PIPELINE_PHASES = [
   "queued",
@@ -59,6 +60,8 @@ export interface LiveDevelopmentalEditorExecutionOptions
   findActiveWorkflow?: ExpertExecutionOptions["findActiveWorkflow"];
   hardCapUsd?: number;
   ledger?: ExpertCostLedger;
+  /** Override DB publish (tests). Default uses publish_developmental_editor_review_draft. */
+  persistDraft?: PersistDevelopmentalEditorDraftFn;
 }
 
 export interface LiveDevelopmentalEditorExecutionResult extends ExecuteExpertResult {
@@ -69,6 +72,7 @@ export interface LiveDevelopmentalEditorExecutionResult extends ExecuteExpertRes
   review: DevelopmentalEditorReview | null;
   hard_cap_usd: number;
   blocked_by_hard_cap: boolean;
+  draft_review_id?: string | null;
 }
 
 export type { ActiveExpertWorkflow };

@@ -1,6 +1,7 @@
 /**
  * Live Developmental Editor enablement gates for Execute Expert.
- * Slice F certified/selectable flips must stay aligned; accepted/DB publish remains closed.
+ * Slice F certified/selectable flips must stay aligned; authoritative publish remains closed.
+ * Non-authoritative draft DB publish uses publish_developmental_editor_review_draft.
  */
 
 import { getExpertCatalogEntry } from "@/lib/expert-catalog.ts";

@@ -115,6 +115,7 @@ describe("Developmental Editor live Execute Expert", () => {
   it("runs the live pipeline with a mock provider under the $2 hard cap", async () => {
     resetLiveProviderInvocationCountForTests();
     const phases: string[] = [];
+    const persistCalls: unknown[] = [];
     const result = await runDevelopmentalEditorLiveExecution({
       request: {
         expert_key: "developmental_editor",
@@ -139,6 +140,17 @@ describe("Developmental Editor live Execute Expert", () => {
             usage: { inputTokens: 80, outputTokens: 40, cachedTokens: 0, cacheCreationTokens: 0 },
           }),
         }),
+        persistDraft: async (args) => {
+          persistCalls.push(args);
+          return {
+            ok: true,
+            authoritative: false,
+            rpc_name: "publish_developmental_editor_review_draft",
+            review: args.review,
+            review_id: "dddddddd-eeee-ffff-aaaa-bbbbbbbbbbbb",
+            persisted: true,
+          };
+        },
         onPhase: (phase) => {
           phases.push(phase);
         },
@@ -146,7 +158,9 @@ describe("Developmental Editor live Execute Expert", () => {
     });
 
     assert.equal(result.ok, true, result.diagnostics?.join("; "));
-    assert.equal(result.published, false);
+    assert.equal(result.published, true);
+    assert.equal(result.draft_review_id, "dddddddd-eeee-ffff-aaaa-bbbbbbbbbbbb");
+    assert.equal(persistCalls.length, 1);
     assert.equal(result.expert_version, DEVELOPMENTAL_EDITOR_VERSION);
     assert.equal(result.hard_cap_usd, DEVELOPMENTAL_EDITOR_LIVE_HARD_CAP_USD);
     assert.equal(result.blocked_by_hard_cap, false);
@@ -156,6 +170,47 @@ describe("Developmental Editor live Execute Expert", () => {
     assert.equal(result.cost.call_count, 1);
     assert.ok(result.review);
     assert.equal(result.review?.authoritative, false);
+  });
+
+  it("returns publish_failed when the draft DB RPC fails", async () => {
+    resetLiveProviderInvocationCountForTests();
+    const result = await runDevelopmentalEditorLiveExecution({
+      request: {
+        expert_key: "developmental_editor",
+        expert_version_id: EXPERT_VERSION_ID,
+        manuscript_id: FIXTURE_MANUSCRIPT_ID,
+        manuscript_version_id: FIXTURE_MANUSCRIPT_VERSION_ID,
+        content_hash: FIXTURE_CONTENT_HASH,
+        mode: "live",
+        manuscript_text: LIVE_MANUSCRIPT,
+      },
+      options: {
+        expertKey: "developmental_editor",
+        manuscriptId: FIXTURE_MANUSCRIPT_ID,
+        manuscriptVersionId: FIXTURE_MANUSCRIPT_VERSION_ID,
+        contentHash: FIXTURE_CONTENT_HASH,
+        executionMode: "live",
+        allowUnwiredForTests: true,
+        hardCapUsd: DEVELOPMENTAL_EDITOR_LIVE_HARD_CAP_USD,
+        provider: createMockDevelopmentalEditorLiveProvider({
+          complete: async () => ({
+            content: JSON.stringify(modelPayloadFromReview()),
+            usage: { inputTokens: 40, outputTokens: 20, cachedTokens: 0, cacheCreationTokens: 0 },
+          }),
+        }),
+        persistDraft: async (args) => ({
+          ok: false,
+          authoritative: false,
+          rpc_name: "publish_developmental_editor_review_draft",
+          code: "publish_failed",
+          message: "boom",
+          review: args.review,
+        }),
+      },
+    });
+    assert.equal(result.ok, false);
+    assert.equal(result.published, false);
+    assert.equal(result.error_code, "publish_failed");
   });
 
   it("wires execute.ts to the Developmental Editor live runner", () => {

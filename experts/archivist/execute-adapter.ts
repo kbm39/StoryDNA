@@ -4,6 +4,7 @@
  * Does not import live model SDKs or persist accepted canon.
  */
 
+import { getExpertCatalogEntry } from "@/lib/expert-catalog.ts";
 import { ARCHIVIST_WORKFLOW_PHASES, ARCHIVIST_WORKFLOW_TYPE } from "@/lib/execute-expert/types.ts";
 import { DryRunCanonWriteForbiddenError } from "@/lib/execute-expert/dry-run-guard.ts";
 import type { ExpertExecuteAdapter } from "@/lib/execute-expert/types.ts";
@@ -35,6 +36,13 @@ export function assertArchivistRemainsUnwired(): void {
   }
   if (archivistRegistryDefinitionV1().registry_metadata?.execution_wired) {
     throw new Error("Archivist registry execution_wired must remain false");
+  }
+  const catalog = getExpertCatalogEntry("archivist");
+  if (!catalog || catalog.availability !== "coming_soon" || catalog.selectionEnabled) {
+    throw new Error("Archivist catalog must remain Coming Soon / not selectable");
+  }
+  if (catalog.certificationStatus === "certified") {
+    throw new Error("Archivist must not be marked certified in Expert Team catalog yet");
   }
 }
 

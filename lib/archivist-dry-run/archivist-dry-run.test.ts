@@ -64,7 +64,7 @@ describe("Archivist localhost dry-run UI", () => {
     );
   });
 
-  it("manuscript page can invoke Archivist dry-run without adding Archivist to the Expert Team catalog", () => {
+  it("manuscript page can invoke Archivist dry-run while catalog stays Coming Soon / not selectable", () => {
     const page = readFileSync(join(ROOT, "app/manuscripts/[id]/page.tsx"), "utf8");
     const panel = readFileSync(join(ROOT, "app/manuscripts/[id]/ArchivistDryRunPanel.tsx"), "utf8");
     assert.match(page, /import ArchivistDryRunPanel/);
@@ -72,9 +72,13 @@ describe("Archivist localhost dry-run UI", () => {
     assert.match(page, /import LiteraryAgentPublishingSection/);
     assert.match(panel, /runArchivistDryRunAction/);
     assert.match(panel, /Run Archivist Dry Run — \$0/);
-    assert.equal(getExpertCatalogEntry("archivist" as never), undefined);
+    const catalog = getExpertCatalogEntry("archivist");
+    assert.ok(catalog);
+    assert.equal(catalog.availability, "coming_soon");
+    assert.equal(catalog.selectionEnabled, false);
+    assert.equal(catalog.certificationStatus, "planned");
     assert.equal(
-      EXPERT_CATALOG_ENTRIES.some((entry) => String(entry.key) === "archivist"),
+      EXPERT_CATALOG_ENTRIES.some((entry) => entry.key === "archivist" && entry.selectionEnabled),
       false,
     );
   });
@@ -298,15 +302,17 @@ describe("Archivist localhost dry-run UI", () => {
   it("leaves Literary Agent manuscript-page wiring and Military Expert unchanged", () => {
     const page = readFileSync(join(ROOT, "app/manuscripts/[id]/page.tsx"), "utf8");
     const literary = readFileSync(join(ROOT, "app/manuscripts/[id]/LiteraryAgentPublishingSection.tsx"), "utf8");
-    const catalog = readFileSync(join(ROOT, "lib/expert-catalog.ts"), "utf8");
     assert.match(page, /LiteraryAgentPublishingSection/);
     assert.match(literary, /RunAgentReviewButton/);
     assert.match(literary, /ExpertTeamSelector/);
     assert.doesNotMatch(literary, /ArchivistDryRunPanel|runArchivistDryRunAction/);
-    assert.doesNotMatch(catalog, /archivist/);
     assert.equal(ARCHIVIST_CONSTITUTION.execution_wired, false);
     assert.equal(ARCHIVIST_CONSTITUTION.studio_selectable, false);
     assert.equal(archivistRuntimeDefinition().enabled, false);
+    const archivist = getExpertCatalogEntry("archivist");
+    assert.ok(archivist);
+    assert.equal(archivist.availability, "coming_soon");
+    assert.equal(archivist.selectionEnabled, false);
     const military = getExpertCatalogEntry("military_expert");
     assert.ok(military);
     assert.equal(military.availability, "coming_soon");

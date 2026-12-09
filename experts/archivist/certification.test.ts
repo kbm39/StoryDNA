@@ -77,6 +77,8 @@ describe("Archivist certification fixtures and gates", () => {
     assert.equal(report.definition_validation_ok, true);
     assert.equal(report.runtime_validation_ok, true);
     assert.equal(report.module_refs_ok, true);
+    assert.equal(report.catalog_coming_soon, true);
+    assert.equal(report.selection_disabled, true);
     assert.equal(report.literary_agent_runtime_hash_unchanged, true);
   });
 });

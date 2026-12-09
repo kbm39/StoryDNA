@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { runDevelopmentalEditorDraftCertification } from "./certification.ts";
+import {
+  DEVELOPMENTAL_EDITOR_CERTIFICATION_GATES,
+  runDevelopmentalEditorDraftCertification,
+} from "./certification.ts";
 
 describe("Developmental Editor draft certification harness", () => {
   it("passes free gates while remaining draft_not_certified and Coming Soon", async () => {
@@ -18,6 +21,12 @@ describe("Developmental Editor draft certification harness", () => {
     assert.equal(report.catalog_coming_soon, true);
     assert.equal(report.selection_disabled, true);
     assert.equal(report.excluded_from_production_bootstrap, true);
+    assert.equal(report.mandatory_gates_passed, true);
+    assert.equal(report.fixtures_evaluated, DEVELOPMENTAL_EDITOR_CERTIFICATION_GATES.length);
+    assert.deepEqual(
+      report.gates.map((gate) => gate.gate),
+      [...DEVELOPMENTAL_EDITOR_CERTIFICATION_GATES],
+    );
     assert.equal(report.literary_agent_runtime_hash_unchanged, true);
     assert.equal(report.literary_agent_constitution_hash_unchanged, true);
     assert.equal(report.literary_agent_registry_seed_hash_unchanged, true);

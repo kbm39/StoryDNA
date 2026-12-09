@@ -42,9 +42,9 @@ function read(relativePath: string): string {
 }
 
 describe("expert catalog", () => {
-  it("1. contains exactly six entries", () => {
-    assert.equal(listExpertCatalogEntries().length, 6);
-    assert.equal(EXPERT_CATALOG_ENTRIES.length, 6);
+  it("1. contains exactly seven entries", () => {
+    assert.equal(listExpertCatalogEntries().length, 7);
+    assert.equal(EXPERT_CATALOG_ENTRIES.length, 7);
   });
 
   it("2. Literary Agent appears first", () => {
@@ -69,32 +69,42 @@ describe("expert catalog", () => {
     assert.ok(canToggleExpertSelection(getLiteraryAgentCatalogEntry()));
   });
 
-  it("6. Developmental Editor appears", () => {
+  it("6. Archivist appears Coming Soon and not selectable", () => {
+    const entry = EXPERT_CATALOG_ENTRIES.find((e) => e.key === "archivist");
+    assert.ok(entry);
+    assert.equal(entry.availability, "coming_soon");
+    assert.equal(entry.certificationStatus, "planned");
+    assert.equal(entry.selectionEnabled, false);
+    assert.equal(entry.sortOrder, 2);
+  });
+
+  it("7. Developmental Editor appears", () => {
     assert.ok(EXPERT_CATALOG_ENTRIES.some((e) => e.key === "developmental_editor"));
   });
 
-  it("7. Line Editor appears", () => {
+  it("8. Line Editor appears", () => {
     assert.ok(EXPERT_CATALOG_ENTRIES.some((e) => e.key === "line_editor"));
   });
 
-  it("8. Psychologist appears", () => {
+  it("9. Psychologist appears", () => {
     assert.ok(EXPERT_CATALOG_ENTRIES.some((e) => e.key === "psychologist"));
   });
 
-  it("9. Librarian appears", () => {
+  it("10. Librarian appears", () => {
     assert.ok(EXPERT_CATALOG_ENTRIES.some((e) => e.displayName === "Librarian"));
   });
 
-  it("10. Military Expert appears", () => {
+  it("11. Military Expert appears", () => {
     assert.ok(EXPERT_CATALOG_ENTRIES.some((e) => e.key === "military_expert"));
   });
 
-  it("11. all five non-Literary-Agent experts show Coming Soon", () => {
+  it("12. all six non-Literary-Agent experts show Coming Soon", () => {
     const comingSoon = listComingSoonExpertKeys();
-    assert.equal(comingSoon.length, 5);
+    assert.equal(comingSoon.length, 6);
     assert.deepEqual(
       comingSoon.sort(),
       [
+        "archivist",
         "developmental_editor",
         "librarian",
         "line_editor",
@@ -108,7 +118,7 @@ describe("expert catalog", () => {
     }
   });
 
-  it("12. all five non-Literary-Agent selection controls are disabled", () => {
+  it("13. all six non-Literary-Agent selection controls are disabled", () => {
     for (const key of listComingSoonExpertKeys()) {
       const entry = EXPERT_CATALOG_ENTRIES.find((e) => e.key === key)!;
       assert.equal(entry.selectionEnabled, false);
@@ -116,7 +126,7 @@ describe("expert catalog", () => {
     }
   });
 
-  it("13. disabled experts cannot update selected state", () => {
+  it("14. disabled experts cannot update selected state", () => {
     let selected = createDefaultExpertSelection();
     for (const key of listComingSoonExpertKeys()) {
       const before = new Set(selected);
@@ -125,34 +135,34 @@ describe("expert catalog", () => {
     }
   });
 
-  it("14. disabled experts cannot invoke execution", () => {
+  it("15. disabled experts cannot invoke execution", () => {
     const selected = new Set<ExpertCatalogKey>(listComingSoonExpertKeys());
     assert.equal(shouldStartLiteraryAgentWorkflow(selected), false);
     assert.equal(hasLaunchableSelection(selected), false);
   });
 
-  it("15. Literary Agent can be selected", () => {
+  it("16. Literary Agent can be selected", () => {
     let selected = new Set<ExpertCatalogKey>();
     selected = toggleExpertSelection(selected, "literary_agent");
     assert.ok(isLiteraryAgentSelected(selected));
   });
 
-  it("16. Literary Agent can be deselected", () => {
+  it("17. Literary Agent can be deselected", () => {
     let selected = createDefaultExpertSelection();
     selected = toggleExpertSelection(selected, "literary_agent");
     assert.equal(isLiteraryAgentSelected(selected), false);
   });
 
-  it("17. primary action disables when no available expert is selected", () => {
+  it("18. primary action disables when no available expert is selected", () => {
     const selected = new Set<ExpertCatalogKey>();
     assert.equal(hasLaunchableSelection(selected), false);
   });
 
-  it("18. primary action enables when Literary Agent is selected", () => {
+  it("19. primary action enables when Literary Agent is selected", () => {
     assert.equal(hasLaunchableSelection(createDefaultExpertSelection()), true);
   });
 
-  it("19. existing Literary Agent production action remains the launch path", () => {
+  it("20. existing Literary Agent production action remains the launch path", () => {
     const source = read("app/manuscripts/[id]/RunAgentReviewButton.tsx");
     assert.match(source, /await startLiteraryAgentPublishingWorkflow\(manuscriptId\)/);
     assert.doesNotMatch(source, /runFreshEditorialGeneration/);
@@ -163,14 +173,14 @@ describe("expert catalog", () => {
     );
   });
 
-  it("20. no new engine execution method is called from UI launch button", () => {
+  it("21. no new engine execution method is called from UI launch button", () => {
     const source = read("app/manuscripts/[id]/RunAgentReviewButton.tsx");
     assert.doesNotMatch(source, /runLiteraryAgentReplay/);
     assert.doesNotMatch(source, /runLiteraryAgentDeterministicParity/);
     assert.doesNotMatch(source, /executeExpertPlugin/);
   });
 
-  it("21. runExpertReview is not imported by the UI", () => {
+  it("22. runExpertReview is not imported by the UI", () => {
     const files = [
       "app/components/reviews/ExpertTeamSelector.tsx",
       "app/manuscripts/[id]/LiteraryAgentPublishingSection.tsx",
@@ -183,7 +193,7 @@ describe("expert catalog", () => {
     }
   });
 
-  it("22. parity harness is not imported by the UI", () => {
+  it("23. parity harness is not imported by the UI", () => {
     const files = [
       "app/components/reviews/ExpertTeamSelector.tsx",
       "app/manuscripts/[id]/LiteraryAgentPublishingSection.tsx",
@@ -196,7 +206,7 @@ describe("expert catalog", () => {
     }
   });
 
-  it("23. replay harness is not imported by the UI", () => {
+  it("24. replay harness is not imported by the UI", () => {
     const files = [
       "app/components/reviews/ExpertTeamSelector.tsx",
       "app/manuscripts/[id]/LiteraryAgentPublishingSection.tsx",
@@ -209,13 +219,13 @@ describe("expert catalog", () => {
     }
   });
 
-  it("24. Coming Soon experts remain in catalog entries", () => {
+  it("25. Coming Soon experts remain in catalog entries", () => {
     for (const key of listComingSoonExpertKeys()) {
       assert.ok(EXPERT_CATALOG_ENTRIES.some((entry) => entry.key === key));
     }
   });
 
-  it("25. certification and status labels are explicit text fields", () => {
+  it("26. certification and status labels are explicit text fields", () => {
     for (const entry of EXPERT_CATALOG_ENTRIES) {
       assert.ok(entry.statusLabel.length > 0);
       assert.ok(entry.certificationLabel.length > 0);
@@ -225,34 +235,34 @@ describe("expert catalog", () => {
     assert.equal(getLiteraryAgentCatalogEntry().certificationLabel, "Certified");
   });
 
-  it("26. selector layout uses responsive grid without horizontal overflow classes", () => {
+  it("27. selector layout uses responsive grid without horizontal overflow classes", () => {
     const source = read("app/components/reviews/ExpertTeamSelector.tsx");
     assert.match(source, /grid gap-4 md:grid-cols-2 xl:grid-cols-3/);
     assert.doesNotMatch(source, /overflow-x-auto/);
     assert.doesNotMatch(source, /min-w-\[/);
   });
 
-  it("27. Literary Agent launch gating preserves workflow-only path", () => {
+  it("28. Literary Agent launch gating preserves workflow-only path", () => {
     const section = read("app/manuscripts/[id]/LiteraryAgentPublishingSection.tsx");
     assert.match(section, /hasLaunchableSelection/);
     assert.match(section, /literaryAgentSelected/);
     assert.doesNotMatch(section, /runFreshEditorialGeneration/);
   });
 
-  it("28. executionAllowed remains false repository-wide", () => {
+  it("29. executionAllowed remains false repository-wide", () => {
     const source = read("lib/expert-review-engine/run-expert-review.ts");
     assert.match(source, /executionAllowed:\s*false/);
     assert.doesNotMatch(source, /executionAllowed:\s*true/);
   });
 
-  it("29. canonical hashes remain unchanged", () => {
+  it("30. canonical hashes remain unchanged", () => {
     assert.equal(hashExpertRuntimeDefinition(literaryAgentRuntimeDefinition()), RUNTIME_HASH);
     assert.equal(LITERARY_AGENT_CONSTITUTION_DEFINITION_HASH, CONSTITUTION_HASH);
     assert.equal(hashExpertDefinition(literaryAgentRegistryDefinitionV1()), REGISTRY_SEED_HASH);
     assert.equal(LITERARY_AGENT_EXPERT_VERSION, literaryAgentRuntimeDefinition().expert_version);
   });
 
-  it("30. no migration or replay feature flag added by catalog files", () => {
+  it("31. no migration or replay feature flag added by catalog files", () => {
     const catalog = read("lib/expert-catalog.ts");
     const selection = read("lib/expert-team-selection.ts");
     assert.doesNotMatch(catalog, /0024/);

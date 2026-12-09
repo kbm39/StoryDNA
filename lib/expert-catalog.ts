@@ -15,6 +15,7 @@ export type ExpertCatalogCertification = "certified" | "not_certified" | "planne
 
 export type ExpertCatalogKey =
   | "literary_agent"
+  | "archivist"
   | "developmental_editor"
   | "line_editor"
   | "psychologist"
@@ -55,6 +56,24 @@ export const EXPERT_CATALOG_ENTRIES: readonly ExpertCatalogEntry[] = Object.free
     sortOrder: 1,
   },
   {
+    key: "archivist",
+    displayName: "Archivist",
+    shortDescription:
+      "Evaluates continuity, chronology, entity identity, and canon conflicts within a manuscript and across series sources.",
+    responsibilities: [
+      "Within-book and series continuity conflicts",
+      "Entity identity and chronology consistency",
+      "Evidence-backed canon conflict review",
+    ],
+    availability: "coming_soon",
+    certificationStatus: "planned",
+    selectionEnabled: false,
+    statusLabel: "Coming Soon",
+    certificationLabel: "Planned",
+    recommendedFor: ["continuity", "series_canon"],
+    sortOrder: 2,
+  },
+  {
     key: "developmental_editor",
     displayName: "Developmental Editor",
     shortDescription:
@@ -70,7 +89,7 @@ export const EXPERT_CATALOG_ENTRIES: readonly ExpertCatalogEntry[] = Object.free
     statusLabel: "Coming Soon",
     certificationLabel: "Planned",
     recommendedFor: ["developmental", "story_architecture"],
-    sortOrder: 2,
+    sortOrder: 3,
   },
   {
     key: "line_editor",
@@ -88,7 +107,7 @@ export const EXPERT_CATALOG_ENTRIES: readonly ExpertCatalogEntry[] = Object.free
     statusLabel: "Coming Soon",
     certificationLabel: "Planned",
     recommendedFor: ["line_edit", "prose_polish"],
-    sortOrder: 3,
+    sortOrder: 4,
   },
   {
     key: "psychologist",
@@ -106,7 +125,7 @@ export const EXPERT_CATALOG_ENTRIES: readonly ExpertCatalogEntry[] = Object.free
     statusLabel: "Coming Soon",
     certificationLabel: "Planned",
     recommendedFor: ["character_consistency", "psychological_realism"],
-    sortOrder: 4,
+    sortOrder: 5,
   },
   {
     key: "librarian",
@@ -124,7 +143,7 @@ export const EXPERT_CATALOG_ENTRIES: readonly ExpertCatalogEntry[] = Object.free
     statusLabel: "Coming Soon",
     certificationLabel: "Planned",
     recommendedFor: ["reality_check", "research_accuracy"],
-    sortOrder: 5,
+    sortOrder: 6,
   },
   {
     key: "military_expert",
@@ -142,7 +161,7 @@ export const EXPERT_CATALOG_ENTRIES: readonly ExpertCatalogEntry[] = Object.free
     statusLabel: "Coming Soon",
     certificationLabel: "Planned",
     recommendedFor: ["military_realism", "operational_accuracy"],
-    sortOrder: 6,
+    sortOrder: 7,
   },
 ]);
 

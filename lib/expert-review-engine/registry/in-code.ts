@@ -4,6 +4,9 @@
  * Prepares for future DB-backed registry; no database reads in Phase 1.
  */
 
+import { archivistRuntimeDefinition } from "@/experts/archivist/runtime-definition.ts";
+import { developmentalEditorRuntimeDefinition } from "@/experts/developmental-editor/runtime-definition.ts";
+import { lineEditorRuntimeDefinition } from "@/experts/line-editor/runtime-definition.ts";
 import { literaryAgentRuntimeDefinition } from "@/experts/literary-agent/runtime-definition.ts";
 import {
   type ExpertCapability,
@@ -67,6 +70,9 @@ export function clearExpertRuntimeRegistryForTests(): void {
 export function bootstrapExpertRuntimeRegistry(): void {
   if (definitionsByKey.size > 0) return;
   registerExpertRuntimeDefinition(literaryAgentRuntimeDefinition());
+  registerExpertRuntimeDefinition(archivistRuntimeDefinition());
+  registerExpertRuntimeDefinition(developmentalEditorRuntimeDefinition());
+  registerExpertRuntimeDefinition(lineEditorRuntimeDefinition());
 }
 
 export function listExpertRuntimeDefinitions(options?: {

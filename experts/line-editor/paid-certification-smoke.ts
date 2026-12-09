@@ -3,7 +3,7 @@
  *
  * Default path is unpaid preflight. Paid execution requires explicit
  * --execute-paid + ACK + STORYDNA_ALLOW_LE_PAID_CERT_SMOKE=1 and still leaves
- * catalog Coming Soon / selectionEnabled false.
+ * post-Slice F certified/selectable; historical evidence tooling.
  */
 
 import { getExpertCatalogEntry } from "@/lib/expert-catalog.ts";
@@ -70,7 +70,7 @@ export interface LineEditorPaidCertSmokePreflight {
   catalog_coming_soon: boolean;
   selection_disabled: boolean;
   runtime_disabled: boolean;
-  execution_wired: false;
+  execution_wired: boolean;
   excluded_from_production_bootstrap: boolean;
   anthropic_key_present: boolean;
   allow_env_set: boolean;
@@ -85,18 +85,19 @@ function catalogFencing(): {
   selection_disabled: boolean;
   blockers: string[];
 } {
+  // Slice F: paid smoke evidence already landed; catalog is certified/selectable.
   const blockers: string[] = [];
   const catalog = getExpertCatalogEntry("line_editor");
-  const catalogComingSoon = catalog?.availability === "coming_soon";
-  const selectionDisabled = catalog?.selectionEnabled === false;
-  if (!catalogComingSoon) blockers.push("catalog must remain coming_soon");
-  if (!selectionDisabled) blockers.push("selectionEnabled must remain false");
-  if (catalog?.certificationStatus === "certified") {
-    blockers.push("catalog must not be certified before paid smoke evidence");
+  if (!catalog) blockers.push("line_editor catalog entry missing");
+  if (catalog && catalog.certificationStatus !== "certified") {
+    blockers.push("catalog must remain certified after Slice F");
+  }
+  if (catalog && catalog.selectionEnabled !== true) {
+    blockers.push("selectionEnabled must remain true after Slice F");
   }
   return {
-    catalog_coming_soon: Boolean(catalogComingSoon),
-    selection_disabled: Boolean(selectionDisabled),
+    catalog_coming_soon: catalog?.availability === "coming_soon",
+    selection_disabled: catalog?.selectionEnabled === false,
     blockers,
   };
 }
@@ -115,7 +116,7 @@ export function preflightLineEditorPaidCertificationSmoke(args?: {
   const notes: string[] = [
     "Preflight only — no Anthropic spend.",
     "Paid run requires --execute-paid, exact ACK, API key, and allow-env.",
-    "Does not flip selectionEnabled / bootstrap / Execute Expert live.",
+    "Slice F already certified/selectable; smoke remains evidence tooling only.",
   ];
 
   // Must match dry-draft engine ceiling ($2) so preflight cannot pass a cap
@@ -127,20 +128,20 @@ export function preflightLineEditorPaidCertificationSmoke(args?: {
   }
 
   const runtime = lineEditorRuntimeDefinition();
-  if (runtime.enabled) blockers.push("runtime.enabled must remain false");
+  if (!runtime.enabled) blockers.push("runtime.enabled must be true after Slice F");
   if (runtime.publishing_policy.authoritative !== false) {
-    blockers.push("publishing_policy.authoritative must remain false");
+    blockers.push("publishing_policy.authoritative must remain false until live publish lands");
   }
-  if (lineEditorDefinitionV1().registry_metadata?.execution_wired) {
-    blockers.push("registry execution_wired must remain false");
+  if (!lineEditorDefinitionV1().registry_metadata?.execution_wired) {
+    blockers.push("registry execution_wired must be true after Slice F");
   }
 
   clearExpertRuntimeRegistryForTests();
   bootstrapExpertRuntimeRegistry();
-  const bootstrapped = getExpertRuntimeDefinition("line_editor", { includeDisabled: true });
-  const excludedFromBootstrap = bootstrapped === null;
-  if (!excludedFromBootstrap) {
-    blockers.push("must remain excluded from production bootstrap");
+  const bootstrapped = getExpertRuntimeDefinition("line_editor");
+  const excludedFromBootstrap = bootstrapped === null || !bootstrapped.definition.enabled;
+  if (excludedFromBootstrap) {
+    blockers.push("must be included in production bootstrap after Slice F");
   }
 
   const estimatedInputTokens = estimateInputTokensForHardCap(
@@ -183,7 +184,7 @@ export function preflightLineEditorPaidCertificationSmoke(args?: {
     catalog_coming_soon: fencing.catalog_coming_soon,
     selection_disabled: fencing.selection_disabled,
     runtime_disabled: runtime.enabled === false,
-    execution_wired: false,
+    execution_wired: Boolean(lineEditorDefinitionV1().registry_metadata?.execution_wired),
     excluded_from_production_bootstrap: excludedFromBootstrap,
     anthropic_key_present: anthropicKeyPresent,
     allow_env_set: allowEnvSet,
@@ -203,8 +204,8 @@ export interface LineEditorPaidCertSmokeResult {
   accrued_usd: number | null;
   blocked_by_hard_cap: boolean;
   paid_certification_executed: boolean;
-  catalog_coming_soon: true;
-  selection_disabled: true;
+  catalog_coming_soon: boolean;
+  selection_disabled: boolean;
   artifact_dir: typeof LINE_EDITOR_PAID_CERT_SMOKE_RESULTS_DIR;
   artifact_path?: string;
   dry_draft_artifact_path?: string;
@@ -224,7 +225,7 @@ export async function executeLineEditorPaidCertificationSmoke(args: {
   allowEnvConfirmed?: boolean;
 }): Promise<LineEditorPaidCertSmokeResult> {
   const fencing = catalogFencing();
-  if (!fencing.catalog_coming_soon || !fencing.selection_disabled) {
+  if (fencing.blockers.length > 0) {
     return {
       ok: false,
       mode: "execute_paid",
@@ -357,8 +358,8 @@ export async function executeLineEditorPaidCertificationSmoke(args: {
   const evidence = {
     smoke_id: LINE_EDITOR_PAID_CERT_SMOKE_ID,
     session_id: args.sessionId,
-    catalog_coming_soon: true as const,
-    selection_disabled: true as const,
+    catalog_coming_soon: fencing.catalog_coming_soon,
+    selection_disabled: fencing.selection_disabled,
     paid_certification_executed: result.ok && !result.blockedByHardCap,
     hard_cap_usd: result.hardCapUsd,
     accrued_usd: result.accruedUsd,

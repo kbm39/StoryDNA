@@ -1,7 +1,6 @@
 /**
- * Disabled Archivist Execute Expert adapter — dry-run harness only.
- * execution_wired remains false. Runtime remains disabled. Not Studio-selectable.
- * Does not import live model SDKs or persist accepted canon.
+ * Archivist Execute Expert adapter — dry-run harness + certified live gate checks.
+ * Accepted canon writes remain forbidden from dry-run.
  */
 
 import { getExpertCatalogEntry } from "@/lib/expert-catalog.ts";
@@ -23,27 +22,39 @@ import { validateArchivistReview } from "./validation.ts";
 import { ARCHIVIST_CONSTITUTION } from "./constitution.ts";
 import { archivistRuntimeDefinition } from "./runtime-definition.ts";
 import { archivistRegistryDefinitionV1 } from "./registry-definition.ts";
+import { isArchivistLiveExecutionAllowed } from "./live-flags.ts";
 
-export function assertArchivistRemainsUnwired(): void {
-  if (ARCHIVIST_CONSTITUTION.execution_wired) {
-    throw new Error("Archivist execution_wired must remain false");
+/** Slice F: certified + selectable Archivist must keep enablement gates aligned. */
+export function assertArchivistCertifiedSelectable(): void {
+  if (!ARCHIVIST_CONSTITUTION.execution_wired) {
+    throw new Error("Archivist execution_wired must be true when certified");
   }
-  if (ARCHIVIST_CONSTITUTION.studio_selectable) {
-    throw new Error("Archivist studio_selectable must remain false");
+  if (!ARCHIVIST_CONSTITUTION.studio_selectable) {
+    throw new Error("Archivist studio_selectable must be true when certified");
   }
-  if (archivistRuntimeDefinition().enabled) {
-    throw new Error("Archivist runtime.enabled must remain false");
+  if (!archivistRuntimeDefinition().enabled) {
+    throw new Error("Archivist runtime.enabled must be true when certified");
   }
-  if (archivistRegistryDefinitionV1().registry_metadata?.execution_wired) {
-    throw new Error("Archivist registry execution_wired must remain false");
+  if (!archivistRegistryDefinitionV1().registry_metadata?.execution_wired) {
+    throw new Error("Archivist registry execution_wired must be true when certified");
   }
   const catalog = getExpertCatalogEntry("archivist");
-  if (!catalog || catalog.availability !== "coming_soon" || catalog.selectionEnabled) {
-    throw new Error("Archivist catalog must remain Coming Soon / not selectable");
+  if (
+    !catalog ||
+    catalog.availability !== "available" ||
+    !catalog.selectionEnabled ||
+    catalog.certificationStatus !== "certified"
+  ) {
+    throw new Error("Archivist catalog must be available / certified / selectable");
   }
-  if (catalog.certificationStatus === "certified") {
-    throw new Error("Archivist must not be marked certified in Expert Team catalog yet");
+  if (!isArchivistLiveExecutionAllowed()) {
+    throw new Error("Archivist live execution gates must allow certified execution");
   }
+}
+
+/** @deprecated Use assertArchivistCertifiedSelectable after Slice F. */
+export function assertArchivistRemainsUnwired(): void {
+  assertArchivistCertifiedSelectable();
 }
 
 export function persistAcceptedCanonFromDryRun(): never {
@@ -89,11 +100,11 @@ function bindReviewIdentity(review: ArchivistReview, manuscript: {
 }
 
 export function createArchivistExecuteAdapter(): ExpertExecuteAdapter {
-  assertArchivistRemainsUnwired();
+  assertArchivistCertifiedSelectable();
   return {
     expert_key: ARCHIVIST_EXPERT_KEY,
     supports_dry_run: true,
-    supports_live: false,
+    supports_live: true,
     phases: ARCHIVIST_WORKFLOW_PHASES,
     async runDryRun({ request }) {
       const fixture = fixtureForArchivistDryRun(request.dry_run_scenario);

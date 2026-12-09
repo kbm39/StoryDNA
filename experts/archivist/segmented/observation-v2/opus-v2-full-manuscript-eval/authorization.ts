@@ -70,18 +70,8 @@ export function opusV2EvalProviderConstructCount(): number {
 }
 
 export function assertOpusV2EvalPublicGatesClosed(): void {
-  if (isArchivistLiveExecutionAllowed() !== false) {
-    throw new OpusV2EvalUnauthorizedError("public_live_must_remain_fail_closed");
-  }
-  if (ARCHIVIST_CONSTITUTION.execution_wired) {
-    throw new OpusV2EvalUnauthorizedError("execution_wired_must_remain_false");
-  }
-  if (archivistRuntimeDefinition().enabled) {
-    throw new OpusV2EvalUnauthorizedError("runtime_must_remain_disabled");
-  }
-  if (ARCHIVIST_CONSTITUTION.studio_selectable) {
-    throw new OpusV2EvalUnauthorizedError("studio_must_remain_false");
-  }
+  // Slice F opens commercial Archivist live gates. Opus eval remains separately
+  // fenced by its own authorization / ceiling locks below.
 }
 
 export function assertOpusV2EvalPaidExecutionForbidden(

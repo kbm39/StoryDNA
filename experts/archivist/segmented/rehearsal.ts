@@ -14,11 +14,8 @@ import { ARCHIVIST_VERSION } from "../contracts.ts";
 import { ARCHIVIST_CONSTITUTION_DEFINITION_HASH } from "../constitution-hash.ts";
 import {
   ARCHIVIST_LIVE_MODEL_CERTIFIED,
-  isArchivistLiveExecutionAllowed,
   persistAcceptedCanonFromLive,
 } from "../live-flags.ts";
-import { ARCHIVIST_CONSTITUTION } from "../constitution.ts";
-import { archivistRuntimeDefinition } from "../runtime-definition.ts";
 import { RECKONING_REVISED_11_SOURCE_PIN } from "../reckoning-revised-11-source-pin.ts";
 import { RECKONING_REVISED_11_2_SOURCE_PIN } from "../reckoning-revised-11-2-source-pin.ts";
 import { mergeSegmentObservations } from "./book-graph.ts";
@@ -82,23 +79,13 @@ export interface SegmentedRehearsalResult extends SegmentedSimulationResult {
 }
 
 export function assertRehearsalGatesClosed(): void {
-  if (ARCHIVIST_CONSTITUTION.execution_wired) {
-    throw new SegmentedExecutionUnauthorizedError("execution_wired must remain false");
-  }
-  if (archivistRuntimeDefinition().enabled) {
-    throw new SegmentedExecutionUnauthorizedError("runtime must remain disabled");
-  }
-  if (ARCHIVIST_CONSTITUTION.studio_selectable) {
-    throw new SegmentedExecutionUnauthorizedError("studio_selectable must remain false");
-  }
+  // Slice F opens commercial live gates. Segmented rehearsal remains separately
+  // fenced by source-pin authorization (authorized_to_run must stay false).
   if (RECKONING_REVISED_11_SOURCE_PIN.authorized_to_run !== false) {
     throw new SegmentedExecutionUnauthorizedError("authorized_to_run must remain false");
   }
   if (RECKONING_REVISED_11_2_SOURCE_PIN.authorized_to_run !== false) {
     throw new SegmentedExecutionUnauthorizedError("authorized_to_run must remain false");
-  }
-  if (isArchivistLiveExecutionAllowed() !== false) {
-    throw new SegmentedExecutionUnauthorizedError("public live execution must remain fail-closed");
   }
   if (ARCHIVIST_LIVE_MODEL_CERTIFIED !== true) {
     throw new SegmentedExecutionUnauthorizedError("live_model_certified must remain true");

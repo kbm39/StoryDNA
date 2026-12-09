@@ -69,12 +69,12 @@ describe("expert catalog", () => {
     assert.ok(canToggleExpertSelection(getLiteraryAgentCatalogEntry()));
   });
 
-  it("6. Archivist appears Coming Soon and not selectable", () => {
+  it("6. Archivist appears available, certified, and selectable", () => {
     const entry = EXPERT_CATALOG_ENTRIES.find((e) => e.key === "archivist");
     assert.ok(entry);
-    assert.equal(entry.availability, "coming_soon");
-    assert.equal(entry.certificationStatus, "planned");
-    assert.equal(entry.selectionEnabled, false);
+    assert.equal(entry.availability, "available");
+    assert.equal(entry.certificationStatus, "certified");
+    assert.equal(entry.selectionEnabled, true);
     assert.equal(entry.sortOrder, 2);
   });
 
@@ -98,19 +98,12 @@ describe("expert catalog", () => {
     assert.ok(EXPERT_CATALOG_ENTRIES.some((e) => e.key === "military_expert"));
   });
 
-  it("12. all six non-Literary-Agent experts show Coming Soon", () => {
+  it("12. remaining uncertified experts show Coming Soon", () => {
     const comingSoon = listComingSoonExpertKeys();
-    assert.equal(comingSoon.length, 6);
+    assert.equal(comingSoon.length, 3);
     assert.deepEqual(
       comingSoon.sort(),
-      [
-        "archivist",
-        "developmental_editor",
-        "librarian",
-        "line_editor",
-        "military_expert",
-        "psychologist",
-      ].sort(),
+      ["librarian", "military_expert", "psychologist"].sort(),
     );
     for (const key of comingSoon) {
       const entry = EXPERT_CATALOG_ENTRIES.find((e) => e.key === key)!;
@@ -118,7 +111,7 @@ describe("expert catalog", () => {
     }
   });
 
-  it("13. all six non-Literary-Agent selection controls are disabled", () => {
+  it("13. Coming Soon selection controls remain disabled", () => {
     for (const key of listComingSoonExpertKeys()) {
       const entry = EXPERT_CATALOG_ENTRIES.find((e) => e.key === key)!;
       assert.equal(entry.selectionEnabled, false);
@@ -135,7 +128,7 @@ describe("expert catalog", () => {
     }
   });
 
-  it("15. disabled experts cannot invoke execution", () => {
+  it("15. Coming Soon experts cannot invoke launch alone", () => {
     const selected = new Set<ExpertCatalogKey>(listComingSoonExpertKeys());
     assert.equal(shouldStartLiteraryAgentWorkflow(selected), false);
     assert.equal(hasLaunchableSelection(selected), false);
@@ -158,8 +151,11 @@ describe("expert catalog", () => {
     assert.equal(hasLaunchableSelection(selected), false);
   });
 
-  it("19. primary action enables when Literary Agent is selected", () => {
+  it("19. primary action enables when a certified expert is selected", () => {
     assert.equal(hasLaunchableSelection(createDefaultExpertSelection()), true);
+    assert.equal(hasLaunchableSelection(new Set(["archivist"])), true);
+    assert.equal(hasLaunchableSelection(new Set(["developmental_editor"])), true);
+    assert.equal(hasLaunchableSelection(new Set(["line_editor"])), true);
   });
 
   it("20. existing Literary Agent production action remains the launch path", () => {
@@ -245,6 +241,7 @@ describe("expert catalog", () => {
   it("28. Literary Agent launch gating preserves workflow-only path", () => {
     const section = read("app/manuscripts/[id]/LiteraryAgentPublishingSection.tsx");
     assert.match(section, /hasLaunchableSelection/);
+    assert.match(section, /shouldStartLiteraryAgentWorkflow/);
     assert.match(section, /literaryAgentSelected/);
     assert.doesNotMatch(section, /runFreshEditorialGeneration/);
   });
@@ -268,15 +265,27 @@ describe("expert catalog", () => {
     assert.doesNotMatch(catalog, /0024/);
     assert.doesNotMatch(selection, /EXPERT_LITERARY_AGENT_REPLAY_ENABLED/);
     assert.doesNotMatch(catalog, /runExpertReview/);
-    assert.equal(listSelectableExpertKeys().length, 1);
-    assert.deepEqual(listSelectableExpertKeys(), ["literary_agent"]);
+    assert.equal(listSelectableExpertKeys().length, 4);
+    assert.deepEqual(listSelectableExpertKeys(), [
+      "literary_agent",
+      "archivist",
+      "developmental_editor",
+      "line_editor",
+    ]);
   });
 });
 
 describe("expert catalog truthfulness", () => {
-  it("does not mark planned experts as available or certified", () => {
+  it("keeps uncertified experts Coming Soon / Planned", () => {
     for (const entry of EXPERT_CATALOG_ENTRIES) {
-      if (entry.key === "literary_agent") continue;
+      if (
+        entry.key === "literary_agent" ||
+        entry.key === "archivist" ||
+        entry.key === "developmental_editor" ||
+        entry.key === "line_editor"
+      ) {
+        continue;
+      }
       assert.notEqual(entry.availability, "available");
       assert.notEqual(entry.certificationStatus, "certified");
       assert.match(entry.statusLabel, /Coming Soon/i);
@@ -286,7 +295,7 @@ describe("expert catalog truthfulness", () => {
 
   it("does not expose operational language for coming soon experts", () => {
     for (const entry of EXPERT_CATALOG_ENTRIES) {
-      if (entry.key === "literary_agent") continue;
+      if (entry.availability !== "coming_soon") continue;
       assert.doesNotMatch(entry.statusLabel, /^(Ready|Active|Built)$/i);
       assert.doesNotMatch(entry.shortDescription, /\bexecute\b/i);
     }

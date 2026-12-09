@@ -118,17 +118,17 @@ async function runLive(args: {
 }
 
 describe("Archivist live execution path — disabled, mock-certified", () => {
-  it("keeps execution gates closed and the public executeExpert live path fail-closed", async () => {
+  it("opens execution gates and routes public executeExpert live through Archivist", async () => {
     const gates = archivistLiveGateSnapshot();
-    assert.equal(gates.execution_wired, false);
-    assert.equal(gates.runtime_enabled, false);
-    assert.equal(gates.studio_selectable, false);
+    assert.equal(gates.execution_wired, true);
+    assert.equal(gates.runtime_enabled, true);
+    assert.equal(gates.studio_selectable, true);
     assert.equal(gates.live_model_certified, true);
     assert.equal(ARCHIVIST_LIVE_MODEL_CERTIFIED, true);
-    assert.equal(ARCHIVIST_CONSTITUTION.execution_wired, false);
-    assert.equal(ARCHIVIST_CONSTITUTION.studio_selectable, false);
-    assert.equal(archivistRuntimeDefinition().enabled, false);
-    assert.equal(archivistRegistryDefinitionV1().registry_metadata?.execution_wired, false);
+    assert.equal(ARCHIVIST_CONSTITUTION.execution_wired, true);
+    assert.equal(ARCHIVIST_CONSTITUTION.studio_selectable, true);
+    assert.equal(archivistRuntimeDefinition().enabled, true);
+    assert.equal(archivistRegistryDefinitionV1().registry_metadata?.execution_wired, true);
 
     const publicLive = await executeExpert({
       expert_key: "archivist",
@@ -137,23 +137,31 @@ describe("Archivist live execution path — disabled, mock-certified", () => {
       manuscript_version_id: FIXTURE_MANUSCRIPT_VERSION_ID,
       content_hash: FIXTURE_CONTENT_HASH,
       mode: "live",
+      manuscript_text: "",
     });
     assert.equal(publicLive.ok, false);
-    assert.equal(publicLive.error_code, "archivist_live_disabled");
+    assert.equal(publicLive.error_code, "invalid_request");
     assert.equal(publicLive.published, false);
   });
 
-  it("refuses paid Anthropic construction from the default factory and disabled adapter", async () => {
+  it("keeps the disabled adapter closed and refuses Anthropic calls without an API key", async () => {
     resetLiveProviderInvocationCountForTests();
-    const disabled = createDisabledArchivistLiveProvider();
-    await assert.rejects(() => disabled.complete({ role: "archivist_review", system: "s", user: "u" }));
-    const anthropic = createAnthropicArchivistLiveProvider();
-    await assert.rejects(
-      () => anthropic.complete({ role: "archivist_review", system: "s", user: "u" }),
-    );
-    assert.equal(getLiveProviderInvocationCount(), 0);
-    assert.equal(resolveArchivistLiveProviderName(), "anthropic");
-    assert.ok(resolveArchivistLiveModel());
+    const previous = process.env.ANTHROPIC_API_KEY;
+    delete process.env.ANTHROPIC_API_KEY;
+    try {
+      const disabled = createDisabledArchivistLiveProvider();
+      await assert.rejects(() => disabled.complete({ role: "archivist_review", system: "s", user: "u" }));
+      const anthropic = createAnthropicArchivistLiveProvider();
+      await assert.rejects(
+        () => anthropic.complete({ role: "archivist_review", system: "s", user: "u" }),
+      );
+      assert.equal(getLiveProviderInvocationCount(), 0);
+      assert.equal(resolveArchivistLiveProviderName(), "anthropic");
+      assert.ok(resolveArchivistLiveModel());
+    } finally {
+      if (previous === undefined) delete process.env.ANTHROPIC_API_KEY;
+      else process.env.ANTHROPIC_API_KEY = previous;
+    }
   });
 
   it("walks the live pipeline with a mock provider, heartbeats, and candidate-only output", async () => {
@@ -472,14 +480,14 @@ describe("Archivist live execution path — disabled, mock-certified", () => {
     assert.equal(getLiveProviderInvocationCount(), 0);
   });
 
-  it("does not change the approved dry-run UI or expose live mode there", () => {
+  it("keeps the approved dry-run UI dry-only while Execute Expert may route live", () => {
     const panel = readFileSync(join(ROOT, "app/manuscripts/[id]/ArchivistDryRunPanel.tsx"), "utf8");
     const action = readFileSync(join(ROOT, "app/actions/archivist-dry-run.ts"), "utf8");
     const execute = readFileSync(join(ROOT, "lib/execute-expert/execute.ts"), "utf8");
     assert.match(action, /mode is hard-coded to dry_run/);
     assert.doesNotMatch(panel, /mode:\s*"live"/);
     assert.doesNotMatch(action, /runArchivistLiveExecution/);
-    assert.doesNotMatch(execute, /runArchivistLiveExecution/);
+    assert.match(execute, /runArchivistLiveExecution/);
     assert.doesNotMatch(execute, /@\/lib\/ai\/anthropic/);
   });
 

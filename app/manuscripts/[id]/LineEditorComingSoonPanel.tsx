@@ -20,13 +20,13 @@ export default function LineEditorComingSoonPanel({
     <div id="line-editor-brief" className="mt-8">
       <div className="mb-1 flex flex-wrap items-baseline justify-between gap-2">
         <h3 className="text-lg font-semibold">Line Editor · intake brief</h3>
-        <span className="rounded-full border border-black/15 px-2 py-0.5 text-[11px] font-medium text-black/55 dark:border-white/20 dark:text-white/55">
-          Coming Soon
+        <span className="rounded-full border border-emerald-500/30 bg-emerald-100 px-2 py-0.5 text-[11px] font-medium text-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-200">
+          Certified
         </span>
       </div>
       <p className="mb-3 text-sm text-black/55 dark:text-white/55">
-        Prioritized prose items routed from the Literary Agent review. This is intake only —
-        the Line Editor runtime is drafted and not yet available as Execute Expert.
+        Prioritized prose items routed from the Literary Agent review. Line Editor is certified and
+        selectable on Expert Team; live Execute Expert provider wiring remains residual.
         {dryDraftUiAllowed
           ? " Local hard-capped dry drafts below are non-authoritative and are not saved as reviews."
           : " Offline hard-capped dry drafts (`npm run draft:line-editor`) are non-authoritative CLI artifacts only."}

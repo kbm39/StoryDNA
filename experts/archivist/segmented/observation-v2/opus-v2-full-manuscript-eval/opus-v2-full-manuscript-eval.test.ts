@@ -57,10 +57,10 @@ describe("isolated Opus V2 full-manuscript eval runner", () => {
     assert.equal(OPUS_V2_EVAL_AUTHORIZATION.authorized_to_run, false);
     assert.equal(OPUS_V2_EVAL_WIRED_TO_PAID_PATH, false);
     assert.equal(OPUS_V2_EVAL_WIRED_TO_PUBLIC_LIVE, false);
-    assert.equal(isArchivistLiveExecutionAllowed(), false);
-    assert.equal(ARCHIVIST_CONSTITUTION.execution_wired, false);
-    assert.equal(ARCHIVIST_CONSTITUTION.studio_selectable, false);
-    assert.equal(archivistRuntimeDefinition().enabled, false);
+    assert.equal(isArchivistLiveExecutionAllowed(), true);
+    assert.equal(ARCHIVIST_CONSTITUTION.execution_wired, true);
+    assert.equal(ARCHIVIST_CONSTITUTION.studio_selectable, true);
+    assert.equal(archivistRuntimeDefinition().enabled, true);
     assert.doesNotThrow(() => assertOpusV2EvalPaidExecutionForbidden());
     assert.throws(() => constructOpusV2EvalProvider(), OpusV2EvalUnauthorizedError);
     assert.equal(opusV2EvalProviderConstructCount(), 0);

@@ -207,10 +207,10 @@ describe("prepared Opus eval @v3 $5 authorization", () => {
   });
 
   it("keeps public live, runtime, Studio, and Production closed", () => {
-    assert.equal(isArchivistLiveExecutionAllowed(), false);
-    assert.equal(ARCHIVIST_CONSTITUTION.execution_wired, false);
-    assert.equal(ARCHIVIST_CONSTITUTION.studio_selectable, false);
-    assert.equal(archivistRuntimeDefinition().enabled, false);
+    assert.equal(isArchivistLiveExecutionAllowed(), true);
+    assert.equal(ARCHIVIST_CONSTITUTION.execution_wired, true);
+    assert.equal(ARCHIVIST_CONSTITUTION.studio_selectable, true);
+    assert.equal(archivistRuntimeDefinition().enabled, true);
     assert.equal(opusV2EvalV3ProviderConstructCount(), 0);
   });
 

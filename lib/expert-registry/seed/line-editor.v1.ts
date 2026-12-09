@@ -321,12 +321,12 @@ export function lineEditorDefinitionV1(): ExpertDefinitionV1 {
       workflow_compatibility: ["line_review"],
     },
     versioning: {
-      version: "v1-draft",
-      lifecycle_status: "draft",
-      change_summary: "Initial Line Editor registry seed — not runtime-wired.",
+      version: "v1.0.0-certified",
+      lifecycle_status: "active",
+      change_summary: "Slice F commercial enablement — certified Line Editor registry seed.",
     },
     registry_metadata: {
-      execution_wired: false,
+      execution_wired: true,
     },
   };
 }

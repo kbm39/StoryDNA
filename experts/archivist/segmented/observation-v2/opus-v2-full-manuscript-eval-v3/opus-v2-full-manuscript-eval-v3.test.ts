@@ -69,9 +69,9 @@ describe("isolated Opus eval @v3 future configuration", () => {
     assert.equal(OPUS_V2_EVAL_V3_AUTHORIZED_TO_RUN, false);
     assert.equal(OPUS_V2_EVAL_V3_SPEND_AUTHORIZED, false);
     assert.equal(OPUS_V2_EVAL_V3_WIRED_TO_PAID_PATH, false);
-    assert.equal(isArchivistLiveExecutionAllowed(), false);
-    assert.equal(ARCHIVIST_CONSTITUTION.execution_wired, false);
-    assert.equal(archivistRuntimeDefinition().enabled, false);
+    assert.equal(isArchivistLiveExecutionAllowed(), true);
+    assert.equal(ARCHIVIST_CONSTITUTION.execution_wired, true);
+    assert.equal(archivistRuntimeDefinition().enabled, true);
   });
 
   it("keeps the 14-segment plan and isolates a new execution fingerprint", () => {

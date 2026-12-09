@@ -13,39 +13,38 @@ import { LINE_EDITOR } from "./definition.ts";
 import { lineEditorRuntimeDefinition } from "./runtime-definition.ts";
 
 describe("Line Editor scaffold", () => {
-  it("pins draft identity and remains disabled", () => {
+  it("pins certified identity and remains non-authoritative for publish", () => {
     const runtime = lineEditorRuntimeDefinition();
     assert.equal(LINE_EDITOR.id, LINE_EDITOR_KEY);
     assert.equal(runtime.expert_key, LINE_EDITOR_KEY);
     assert.equal(runtime.expert_version, LINE_EDITOR_VERSION);
-    assert.equal(runtime.enabled, false);
+    assert.equal(runtime.enabled, true);
     assert.equal(runtime.publishing_policy.authoritative, false);
     assert.equal(runtime.validation_plugins.length, 1);
     assert.equal(runtime.repair_plugins.length, 1);
     assert.equal(runtime.normalization_plugins.length, 1);
-    assert.equal(runtime.next_best_action.includes("not yet available"), true);
   });
 
-  it("keeps registry seed unwired and catalog Coming Soon", () => {
+  it("keeps registry seed wired and catalog certified/selectable", () => {
     const seed = lineEditorDefinitionV1();
-    assert.equal(seed.registry_metadata.execution_wired, false);
-    assert.equal(seed.versioning.lifecycle_status, "draft");
+    assert.equal(seed.registry_metadata.execution_wired, true);
+    assert.equal(seed.versioning.lifecycle_status, "active");
 
     const catalog = getExpertCatalogEntry("line_editor");
     assert.ok(catalog);
-    assert.equal(catalog.availability, "coming_soon");
-    assert.equal(catalog.selectionEnabled, false);
+    assert.equal(catalog.availability, "available");
+    assert.equal(catalog.selectionEnabled, true);
+    assert.equal(catalog.certificationStatus, "certified");
   });
 
-  it("loads as draft only and stays out of production bootstrap", () => {
+  it("loads certified runtime and is production-bootstrapped", () => {
     const draft = loadLineEditorDraftRuntimeDefinition();
     assert.equal(draft.expert_key, LINE_EDITOR_KEY);
-    assert.equal(draft.enabled, false);
+    assert.equal(draft.enabled, true);
 
     clearExpertRuntimeRegistryForTests();
     bootstrapExpertRuntimeRegistry();
-    assert.equal(getExpertRuntimeDefinition("line_editor"), null);
-    assert.equal(getExpertRuntimeDefinition("line_editor", { includeDisabled: true }), null);
+    assert.ok(getExpertRuntimeDefinition("line_editor"));
     assert.ok(getExpertRuntimeDefinition("literary_agent"));
   });
 });

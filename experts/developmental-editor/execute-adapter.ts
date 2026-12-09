@@ -1,8 +1,7 @@
 /**
- * Disabled Developmental Editor Execute Expert adapter — dry-run harness only.
- * execution_wired remains false. Runtime remains disabled. Not Studio-selectable.
+ * Developmental Editor Execute Expert adapter — dry-run harness.
+ * Slice F: certified + selectable + bootstrapped. Live provider path remains residual.
  * Publishes in-memory reviews with authoritative: false from the LA→DE handoff brief.
- * Does not import live model SDKs or persist reviews.
  */
 
 import { getExpertCatalogEntry } from "@/lib/expert-catalog.ts";
@@ -25,24 +24,36 @@ import { publishDevelopmentalEditorReviewDraft } from "./publish-draft.ts";
 import { buildDevelopmentalEditorReviewFromBrief } from "./review-from-brief.ts";
 import { developmentalEditorRuntimeDefinition } from "./runtime-definition.ts";
 
-export function assertDevelopmentalEditorRemainsUnwired(): void {
+/** Slice F: certified + selectable DE must keep catalog/runtime/registry aligned. */
+export function assertDevelopmentalEditorCertifiedSelectable(): void {
   const runtime = developmentalEditorRuntimeDefinition();
-  if (runtime.enabled) {
-    throw new Error("Developmental Editor runtime.enabled must remain false");
+  if (!runtime.enabled) {
+    throw new Error("Developmental Editor runtime.enabled must be true when certified");
   }
   if (runtime.publishing_policy.authoritative !== false) {
-    throw new Error("Developmental Editor publishing_policy.authoritative must remain false");
+    throw new Error(
+      "Developmental Editor publishing_policy.authoritative must remain false until live publish lands",
+    );
   }
-  if (developmentalEditorDefinitionV1().registry_metadata?.execution_wired) {
-    throw new Error("Developmental Editor registry execution_wired must remain false");
+  if (!developmentalEditorDefinitionV1().registry_metadata?.execution_wired) {
+    throw new Error("Developmental Editor registry execution_wired must be true when certified");
   }
   const catalog = getExpertCatalogEntry("developmental_editor");
-  if (!catalog || catalog.availability !== "coming_soon" || catalog.selectionEnabled) {
-    throw new Error("Developmental Editor catalog must remain Coming Soon / not selectable");
+  if (
+    !catalog ||
+    catalog.availability !== "available" ||
+    !catalog.selectionEnabled ||
+    catalog.certificationStatus !== "certified"
+  ) {
+    throw new Error(
+      "Developmental Editor catalog must be available / certified / selectable",
+    );
   }
-  if (catalog.certificationStatus === "certified") {
-    throw new Error("Developmental Editor must not be marked certified");
-  }
+}
+
+/** @deprecated Use assertDevelopmentalEditorCertifiedSelectable after Slice F. */
+export function assertDevelopmentalEditorRemainsUnwired(): void {
+  assertDevelopmentalEditorCertifiedSelectable();
 }
 
 function findingReadModel(finding: DevelopmentalEditorFinding) {
@@ -77,7 +88,7 @@ function bindManuscriptIdentity(
 }
 
 export function createDevelopmentalEditorExecuteAdapter(): ExpertExecuteAdapter {
-  assertDevelopmentalEditorRemainsUnwired();
+  assertDevelopmentalEditorCertifiedSelectable();
   return {
     expert_key: DEVELOPMENTAL_EDITOR_KEY,
     supports_dry_run: true,

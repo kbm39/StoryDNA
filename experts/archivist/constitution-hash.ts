@@ -19,13 +19,13 @@ export const ARCHIVIST_CONSTITUTION_ADAPTER_OPTIONS: {
 } = {
   category: "archivist_continuity",
   department: "Research",
-  version: "v1.0.0-draft",
-  lifecycleStatus: "draft",
+  version: "v1.0.0-certified",
+  lifecycleStatus: "active",
   evidenceProfileRefs: ["EDITORIAL", "RESEARCH"],
-  changeSummary: "Initial Archivist registry definition — draft, not runtime-wired, not seeded.",
+  changeSummary: "Slice F commercial enablement — certified Archivist registry definition.",
   registryMetadata: {
-    execution_wired: false,
-    notes: "Draft Archivist — not certified, not seeded, not production-enabled.",
+    execution_wired: true,
+    notes: "Certified Archivist — Expert Team selectable; live Execute Expert gated by live-flags.",
   },
 };
 

@@ -44,14 +44,14 @@ describe("Archivist live-model certification harness (mocked, unpaid)", () => {
     assert.equal(ARCHIVIST_LIVE_MODEL_CERTIFIED, true);
   });
 
-  it("runs the mocked harness without paid calls and keeps execution gates closed", async () => {
+  it("runs the mocked harness without paid calls with certified live gates open", async () => {
     const report = await runArchivistLiveCertificationHarness();
     assert.equal(report.paid_certification_executed, false);
     assert.equal(report.live_model_certified, true);
     assert.equal(report.ready_to_set_live_model_certified, false);
-    assert.equal(report.execution_wired, false);
-    assert.equal(report.runtime_enabled, false);
-    assert.equal(report.studio_selectable, false);
+    assert.equal(report.execution_wired, true);
+    assert.equal(report.runtime_enabled, true);
+    assert.equal(report.studio_selectable, true);
     assert.equal(report.certification_status, ARCHIVIST_CERTIFICATION_STATUS);
     assert.equal(report.mandatory_gates_passed, true, report.errors.join("\n") || report.gates.map((g) => `${g.gate}:${g.passed}:${g.detail}`).join("\n"));
     assert.deepEqual(

@@ -1,9 +1,9 @@
 /**
  * Live Archivist enablement gates.
  *
- * live_model_certified may be true after the formal pipeline checkpoint.
- * execution_wired, runtime enabled, studio_selectable, and Production remain closed
- * until separately approved. Certification and execution are different gates.
+ * live_model_certified is true after the formal pipeline checkpoint.
+ * Slice F flips execution_wired, runtime enabled, and studio_selectable for
+ * Expert Team commercial enablement. Accepted canon writes remain forbidden.
  */
 
 import { ARCHIVIST_CONSTITUTION } from "./constitution.ts";
@@ -21,7 +21,7 @@ import { archivistRegistryDefinitionV1 } from "./registry-definition.ts";
 export const ARCHIVIST_LIVE_MODEL_CERTIFIED_SEMANTICS =
   "complete_configured_live_expert_pipeline_using_certified_model" as const;
 
-/** Formal checkpoint after archivist-cert-20260924-v4. Does not enable execution. */
+/** Formal checkpoint after archivist-cert-20260924-v4. */
 export const ARCHIVIST_LIVE_MODEL_CERTIFIED = true as const;
 
 export class ArchivistLiveDisabledError extends Error {
@@ -41,18 +41,20 @@ export class LiveCanonWriteForbiddenError extends Error {
 }
 
 export function archivistLiveGateSnapshot(): {
-  execution_wired: false;
-  runtime_enabled: false;
-  studio_selectable: false;
+  execution_wired: boolean;
+  runtime_enabled: boolean;
+  studio_selectable: boolean;
   live_model_certified: true;
-  registry_execution_wired: false;
+  registry_execution_wired: boolean;
 } {
   return {
-    execution_wired: false,
-    runtime_enabled: false,
-    studio_selectable: false,
-    live_model_certified: true,
-    registry_execution_wired: false,
+    execution_wired: ARCHIVIST_CONSTITUTION.execution_wired,
+    runtime_enabled: archivistRuntimeDefinition().enabled,
+    studio_selectable: ARCHIVIST_CONSTITUTION.studio_selectable,
+    live_model_certified: ARCHIVIST_LIVE_MODEL_CERTIFIED,
+    registry_execution_wired: Boolean(
+      archivistRegistryDefinitionV1().registry_metadata?.execution_wired,
+    ),
   };
 }
 
@@ -70,8 +72,8 @@ export function archivistLiveDisableReasons(): string[] {
   return reasons;
 }
 
-export function isArchivistLiveExecutionAllowed(): false {
-  return false;
+export function isArchivistLiveExecutionAllowed(): boolean {
+  return archivistLiveDisableReasons().length === 0;
 }
 
 export function assertArchivistLiveExecutionAllowed(args?: {
@@ -80,6 +82,7 @@ export function assertArchivistLiveExecutionAllowed(args?: {
   allowPaidCertificationRun?: boolean;
 }): void {
   if (args?.allowUnwiredForTests || args?.allowPaidCertificationRun) return;
+  if (isArchivistLiveExecutionAllowed()) return;
   throw new ArchivistLiveDisabledError(
     `Live Archivist is disabled (${archivistLiveDisableReasons().join("; ")})`,
   );

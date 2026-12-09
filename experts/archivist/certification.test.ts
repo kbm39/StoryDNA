@@ -64,7 +64,7 @@ describe("Archivist certification fixtures and gates", () => {
     }
   });
 
-  it("passes mandatory gates while remaining draft_not_certified", async () => {
+  it("passes mandatory gates as certified / selectable", async () => {
     const report = await runArchivistDraftCertification();
     assert.deepEqual(
       report.gates.map((gate) => gate.gate),
@@ -73,12 +73,12 @@ describe("Archivist certification fixtures and gates", () => {
     assert.equal(report.mandatory_gates_passed, true, report.errors.join("\n"));
     assert.equal(report.certification_status, ARCHIVIST_CERTIFICATION_STATUS);
     assert.equal(report.live_model_certified, true);
-    assert.equal(report.execution_wired, false);
+    assert.equal(report.execution_wired, true);
     assert.equal(report.definition_validation_ok, true);
     assert.equal(report.runtime_validation_ok, true);
     assert.equal(report.module_refs_ok, true);
-    assert.equal(report.catalog_coming_soon, true);
-    assert.equal(report.selection_disabled, true);
+    assert.equal(report.catalog_coming_soon, false);
+    assert.equal(report.selection_disabled, false);
     assert.equal(report.literary_agent_runtime_hash_unchanged, true);
   });
 });

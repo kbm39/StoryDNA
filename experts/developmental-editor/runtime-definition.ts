@@ -25,18 +25,22 @@ import {
   DEVELOPMENTAL_EDITOR_VERSION,
 } from "./contracts.ts";
 
-export const DEVELOPMENTAL_EDITOR_GENERATION_PROFILE_ID = "developmental_review_v1_draft" as const;
-export const DEVELOPMENTAL_EDITOR_PROMPT_VERSION = "developmental_editor_prompt@v1-draft" as const;
+export const DEVELOPMENTAL_EDITOR_GENERATION_PROFILE_ID =
+  "developmental_review_v1_certified" as const;
+export const DEVELOPMENTAL_EDITOR_PROMPT_VERSION =
+  "developmental_editor_prompt@v1-certified" as const;
 export const DEVELOPMENTAL_EDITOR_VALIDATOR_VERSION =
-  "developmental_editor_validators@v1-draft" as const;
-export const DEVELOPMENTAL_EDITOR_REPAIR_VERSION = "developmental_editor_repair@v1-draft" as const;
+  "developmental_editor_validators@v1-certified" as const;
+export const DEVELOPMENTAL_EDITOR_REPAIR_VERSION =
+  "developmental_editor_repair@v1-certified" as const;
 export const DEVELOPMENTAL_EDITOR_NORMALIZATION_VERSION =
-  "developmental_editor_normalization@v1-draft" as const;
+  "developmental_editor_normalization@v1-certified" as const;
 export const DEVELOPMENTAL_EDITOR_PASSAGE_VERIFICATION_VERSION =
-  "developmental_editor_passage@v1-draft" as const;
+  "developmental_editor_passage@v1-certified" as const;
 export const DEVELOPMENTAL_EDITOR_PUBLISHING_VERSION =
-  "publish_developmental_editor_review_draft@v1" as const;
-export const DEVELOPMENTAL_EDITOR_EXPORT_VERSION = "developmental_editor_export@v1-draft" as const;
+  "publish_developmental_editor_review_draft@v1-certified" as const;
+export const DEVELOPMENTAL_EDITOR_EXPORT_VERSION =
+  "developmental_editor_export@v1-certified" as const;
 export const DEVELOPMENTAL_EDITOR_RUBRIC_VERSION = "none" as const;
 export const DEVELOPMENTAL_EDITOR_CONTRARY_EVIDENCE_VERSION = "disabled" as const;
 
@@ -54,7 +58,7 @@ function buildDevelopmentalEditorRuntimeDefinitionBase(): Omit<
     department: "Editorial",
     role: identity.role,
     purpose: identity.purpose,
-    enabled: false,
+    enabled: true,
 
     capabilities: [
       "developmental_editing",
@@ -165,7 +169,8 @@ function buildDevelopmentalEditorRuntimeDefinitionBase(): Omit<
       candidateSchemaRef: "storydna/developmental_revision_candidate@v1",
     },
 
-    next_best_action: "Developmental Editor reviews are not yet available in production.",
+    next_best_action:
+      "Include Developmental Editor in Expert Team selection; live Execute Expert provider path is residual.",
 
     action_item_mapping: {
       issueToActionItem: true,

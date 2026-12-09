@@ -95,10 +95,10 @@ describe("REVISED-11 Archivist source pin", () => {
 
   it("does not authorize execution, runtime, Studio, or a Hold Fast run", () => {
     assert.equal(ARCHIVIST_LIVE_MODEL_CERTIFIED, true);
-    assert.equal(isArchivistLiveExecutionAllowed(), false);
-    assert.equal(ARCHIVIST_CONSTITUTION.execution_wired, false);
-    assert.equal(ARCHIVIST_CONSTITUTION.studio_selectable, false);
-    assert.equal(archivistRuntimeDefinition().enabled, false);
+    assert.equal(isArchivistLiveExecutionAllowed(), true);
+    assert.equal(ARCHIVIST_CONSTITUTION.execution_wired, true);
+    assert.equal(ARCHIVIST_CONSTITUTION.studio_selectable, true);
+    assert.equal(archivistRuntimeDefinition().enabled, true);
     assert.equal(HOLD_FAST_PILOT_PLAN.run_now, false);
   });
 });

@@ -117,21 +117,20 @@ describe("Archivist zero-cost dry-run", () => {
     assert.ok(model.canon_candidates.length >= 1);
   });
 
-  it("remains unwired, disabled, and not Studio-selectable", () => {
-    assert.equal(ARCHIVIST_CONSTITUTION.execution_wired, false);
-    assert.equal(ARCHIVIST_CONSTITUTION.studio_selectable, false);
-    assert.equal(archivistRuntimeDefinition().enabled, false);
-    assert.equal(archivistRegistryDefinitionV1().registry_metadata?.execution_wired, false);
+  it("is certified, enabled, Studio-selectable, and bootstrapped", () => {
+    assert.equal(ARCHIVIST_CONSTITUTION.execution_wired, true);
+    assert.equal(ARCHIVIST_CONSTITUTION.studio_selectable, true);
+    assert.equal(archivistRuntimeDefinition().enabled, true);
+    assert.equal(archivistRegistryDefinitionV1().registry_metadata?.execution_wired, true);
     const catalog = getExpertCatalogEntry("archivist");
     assert.ok(catalog);
-    assert.equal(catalog.availability, "coming_soon");
-    assert.equal(catalog.selectionEnabled, false);
-    assert.equal(catalog.certificationStatus, "planned");
+    assert.equal(catalog.availability, "available");
+    assert.equal(catalog.selectionEnabled, true);
+    assert.equal(catalog.certificationStatus, "certified");
     clearExpertRuntimeRegistryForTests();
     bootstrapExpertRuntimeRegistry();
-    assert.equal(getExpertRuntimeDefinition("archivist"), null);
-    assert.equal(getExpertRuntimeDefinition("archivist", { includeDisabled: true }), null);
-    assert.equal(ARCHIVIST_CERTIFICATION_STATUS, "draft_not_certified");
+    assert.ok(getExpertRuntimeDefinition("archivist"));
+    assert.equal(ARCHIVIST_CERTIFICATION_STATUS, "certified");
   });
 
   it("adapter and dry-run sources do not import providers or Trigger", () => {

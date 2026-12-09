@@ -307,13 +307,13 @@ export function archivistRegistryDefinitionV1(): ExpertDefinitionV1 {
     },
     versioning: {
       version: ARCHIVIST_VERSION,
-      lifecycle_status: "draft",
+      lifecycle_status: "active",
       change_summary:
-        "Initial Archivist registry-ready definition — draft, not seeded, not runtime-wired.",
+        "Slice F commercial enablement — certified Archivist registry definition, Expert Team selectable.",
     },
     registry_metadata: {
-      execution_wired: false,
-      notes: "Phase 2 definition snapshot only. Do not seed. Do not enable Studio.",
+      execution_wired: true,
+      notes: "Certified Archivist — live Execute Expert allowed when live-flags pass.",
     },
   };
 }

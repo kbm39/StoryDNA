@@ -73,10 +73,10 @@ describe("generic Execute Expert", () => {
     }
   });
 
-  it("blocks live Archivist execution", async () => {
-    const result = await executeExpert(request({ mode: "live" }));
+  it("rejects Archivist live without manuscript_text before provider construction", async () => {
+    const result = await executeExpert(request({ mode: "live", manuscript_text: "" }));
     assert.equal(result.ok, false);
-    assert.equal(result.error_code, "archivist_live_disabled");
+    assert.equal(result.error_code, "invalid_request");
     assert.equal(result.published, false);
   });
 

@@ -92,9 +92,9 @@ export interface ArchivistLiveCertificationReport {
   certification_status: typeof ARCHIVIST_CERTIFICATION_STATUS;
   live_model_certified: typeof ARCHIVIST_LIVE_MODEL_CERTIFIED;
   paid_certification_executed: false;
-  execution_wired: false;
-  runtime_enabled: false;
-  studio_selectable: false;
+  execution_wired: true;
+  runtime_enabled: true;
+  studio_selectable: true;
   thresholds: typeof ARCHIVIST_LIVE_CERTIFICATION_THRESHOLDS;
   gates: ArchivistLiveCertificationGateResult[];
   fixtures_evaluated: number;
@@ -281,17 +281,19 @@ export async function runArchivistLiveCertificationHarness(): Promise<ArchivistL
   ];
 
   errors.push(...fixtureFailures);
-  if (ARCHIVIST_CONSTITUTION.execution_wired) errors.push("execution_wired must remain false");
-  if (archivistRuntimeDefinition().enabled) errors.push("runtime.enabled must remain false");
-  if (ARCHIVIST_CONSTITUTION.studio_selectable) errors.push("studio_selectable must remain false");
+  if (!ARCHIVIST_CONSTITUTION.execution_wired) errors.push("execution_wired must be true when certified");
+  if (!archivistRuntimeDefinition().enabled) errors.push("runtime.enabled must be true when certified");
+  if (!ARCHIVIST_CONSTITUTION.studio_selectable) {
+    errors.push("studio_selectable must be true when certified");
+  }
 
   return {
     certification_status: ARCHIVIST_CERTIFICATION_STATUS,
     live_model_certified: ARCHIVIST_LIVE_MODEL_CERTIFIED,
     paid_certification_executed: false,
-    execution_wired: false,
-    runtime_enabled: false,
-    studio_selectable: false,
+    execution_wired: true,
+    runtime_enabled: true,
+    studio_selectable: true,
     thresholds: ARCHIVIST_LIVE_CERTIFICATION_THRESHOLDS,
     gates,
     fixtures_evaluated: ARCHIVIST_CERTIFICATION_FIXTURES.length,

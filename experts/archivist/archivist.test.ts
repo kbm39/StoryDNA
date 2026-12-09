@@ -72,20 +72,19 @@ describe("Archivist Phase 2", () => {
     assert.equal(ARCHIVIST.reviewer, "Archivist");
     assert.equal(archivistRuntimeDefinition().expert_version, ARCHIVIST_VERSION);
     assert.equal(archivistRegistryDefinitionV1().identity.category, ARCHIVIST_CATEGORY);
-    assert.equal(archivistRegistryDefinitionV1().versioning.lifecycle_status, "draft");
+    assert.equal(archivistRegistryDefinitionV1().versioning.lifecycle_status, "active");
     assert.equal(ARCHIVIST_CONSTITUTION.purpose, ARCHIVIST_PURPOSE);
-    assert.equal(ARCHIVIST_CONSTITUTION.execution_wired, false);
-    assert.equal(ARCHIVIST_CONSTITUTION.studio_selectable, false);
+    assert.equal(ARCHIVIST_CONSTITUTION.execution_wired, true);
+    assert.equal(ARCHIVIST_CONSTITUTION.studio_selectable, true);
   });
 
-  it("runtime is disabled and not production-bootstrapped", () => {
+  it("runtime is enabled and production-bootstrapped", () => {
     const runtime = loadArchivistDraftRuntimeDefinition();
-    assert.equal(runtime.enabled, false);
+    assert.equal(runtime.enabled, true);
     assert.equal(runtime.expert_key, "archivist");
     clearExpertRuntimeRegistryForTests();
     bootstrapExpertRuntimeRegistry();
-    assert.equal(getExpertRuntimeDefinition("archivist"), null);
-    assert.equal(getExpertRuntimeDefinition("archivist", { includeDisabled: true }), null);
+    assert.ok(getExpertRuntimeDefinition("archivist"));
   });
 
   it("is seeded as a disabled draft and is not studio-selectable", () => {
@@ -94,15 +93,15 @@ describe("Archivist Phase 2", () => {
     assert.equal(seed.displayName, "Archivist");
     assert.equal(seed.category, "archivist_continuity");
     assert.equal(seed.definition().versioning.version, ARCHIVIST_VERSION);
-    assert.equal(seed.definition().versioning.lifecycle_status, "draft");
-    assert.equal(seed.definition().registry_metadata?.execution_wired, false);
+    assert.equal(seed.definition().versioning.lifecycle_status, "active");
+    assert.equal(seed.definition().registry_metadata?.execution_wired, true);
     assert.equal(PLATFORM_EXPERT_SEED_DEFINITIONS.length, 5);
     const catalog = getExpertCatalogEntry("archivist");
     assert.ok(catalog);
-    assert.equal(catalog.availability, "coming_soon");
-    assert.equal(catalog.selectionEnabled, false);
-    assert.equal(catalog.certificationStatus, "planned");
-    assert.equal(ARCHIVIST_CONSTITUTION.studio_selectable, false);
+    assert.equal(catalog.availability, "available");
+    assert.equal(catalog.selectionEnabled, true);
+    assert.equal(catalog.certificationStatus, "certified");
+    assert.equal(ARCHIVIST_CONSTITUTION.studio_selectable, true);
   });
 
   it("registry-ready definition validates", () => {
@@ -275,13 +274,13 @@ describe("Archivist Phase 2", () => {
     );
   });
 
-  it("certification remains draft_not_certified", async () => {
+  it("certification is certified with live gates open", async () => {
     const report = await runArchivistDraftCertification();
     assert.equal(report.certification_status, ARCHIVIST_CERTIFICATION_STATUS);
     assert.equal(report.live_model_certified, true);
-    assert.equal(report.runtime_disabled, true);
+    assert.equal(report.runtime_disabled, false);
     assert.equal(report.seeded, true);
-    assert.equal(report.execution_wired, false);
+    assert.equal(report.execution_wired, true);
     assert.equal(report.errors.join("\n"), "");
     assert.equal(report.mandatory_gates_passed, true);
   });

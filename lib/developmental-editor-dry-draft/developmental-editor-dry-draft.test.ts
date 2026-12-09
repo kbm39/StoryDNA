@@ -68,13 +68,13 @@ describe("Developmental Editor dry-draft UI", () => {
     assert.doesNotMatch(runner, /from \"@\/experts\/developmental-editor\/dry-draft\.ts\"/);
 
     const catalog = getExpertCatalogEntry("developmental_editor");
-    assert.equal(catalog?.availability, "coming_soon");
-    assert.equal(catalog?.selectionEnabled, false);
+    assert.equal(catalog?.availability, "available");
+    assert.equal(catalog?.selectionEnabled, true);
     assert.equal(
       EXPERT_CATALOG_ENTRIES.some(
         (entry) => entry.key === "developmental_editor" && entry.selectionEnabled,
       ),
-      false,
+      true,
     );
   });
 

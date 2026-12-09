@@ -53,15 +53,15 @@ export const ARCHIVIST_DISPLAY_NAME = "Archivist" as const;
 
 export const ARCHIVIST_CATEGORY = "archivist_continuity" as const;
 
-export const ARCHIVIST_VERSION = "v1.0.0-draft" as const;
+export const ARCHIVIST_VERSION = "v1.0.0-certified" as const;
 
-export const ARCHIVIST_DEFINITION_VERSION = "archivist_review@v1-draft" as const;
+export const ARCHIVIST_DEFINITION_VERSION = "archivist_review@v1-certified" as const;
 
 export const ARCHIVIST_REVIEW_SCHEMA = "archivist_review@v1" as const;
 
-export const ARCHIVIST_LIFECYCLE = "draft" as const;
+export const ARCHIVIST_LIFECYCLE = "certified" as const;
 
-export const ARCHIVIST_CERTIFICATION_STATUS = "draft_not_certified" as const;
+export const ARCHIVIST_CERTIFICATION_STATUS = "certified" as const;
 
 export type ArchivistCertificationStatus = typeof ARCHIVIST_CERTIFICATION_STATUS;
 

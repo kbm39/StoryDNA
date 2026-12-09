@@ -1,8 +1,7 @@
 /**
- * Disabled Line Editor Execute Expert adapter — dry-run harness only.
- * execution_wired remains false. Runtime remains disabled. Not Studio-selectable.
+ * Line Editor Execute Expert adapter — dry-run harness.
+ * Slice F: certified + selectable + bootstrapped. Live provider path remains residual.
  * Publishes in-memory reviews with authoritative: false from the LA→Line handoff brief.
- * Does not import live model SDKs or persist reviews.
  */
 
 import { getExpertCatalogEntry } from "@/lib/expert-catalog.ts";
@@ -25,24 +24,34 @@ import { publishLineEditorReviewDraft } from "./publish-draft.ts";
 import { buildLineEditorReviewFromBrief } from "./review-from-brief.ts";
 import { lineEditorRuntimeDefinition } from "./runtime-definition.ts";
 
-export function assertLineEditorRemainsUnwired(): void {
+/** Slice F: certified + selectable LE must keep catalog/runtime/registry aligned. */
+export function assertLineEditorCertifiedSelectable(): void {
   const runtime = lineEditorRuntimeDefinition();
-  if (runtime.enabled) {
-    throw new Error("Line Editor runtime.enabled must remain false");
+  if (!runtime.enabled) {
+    throw new Error("Line Editor runtime.enabled must be true when certified");
   }
   if (runtime.publishing_policy.authoritative !== false) {
-    throw new Error("Line Editor publishing_policy.authoritative must remain false");
+    throw new Error(
+      "Line Editor publishing_policy.authoritative must remain false until live publish lands",
+    );
   }
-  if (lineEditorDefinitionV1().registry_metadata?.execution_wired) {
-    throw new Error("Line Editor registry execution_wired must remain false");
+  if (!lineEditorDefinitionV1().registry_metadata?.execution_wired) {
+    throw new Error("Line Editor registry execution_wired must be true when certified");
   }
   const catalog = getExpertCatalogEntry("line_editor");
-  if (!catalog || catalog.availability !== "coming_soon" || catalog.selectionEnabled) {
-    throw new Error("Line Editor catalog must remain Coming Soon / not selectable");
+  if (
+    !catalog ||
+    catalog.availability !== "available" ||
+    !catalog.selectionEnabled ||
+    catalog.certificationStatus !== "certified"
+  ) {
+    throw new Error("Line Editor catalog must be available / certified / selectable");
   }
-  if (catalog.certificationStatus === "certified") {
-    throw new Error("Line Editor must not be marked certified");
-  }
+}
+
+/** @deprecated Use assertLineEditorCertifiedSelectable after Slice F. */
+export function assertLineEditorRemainsUnwired(): void {
+  assertLineEditorCertifiedSelectable();
 }
 
 function findingReadModel(finding: LineEditorFinding) {
@@ -77,7 +86,7 @@ function bindManuscriptIdentity(
 }
 
 export function createLineEditorExecuteAdapter(): ExpertExecuteAdapter {
-  assertLineEditorRemainsUnwired();
+  assertLineEditorCertifiedSelectable();
   return {
     expert_key: LINE_EDITOR_KEY,
     supports_dry_run: true,

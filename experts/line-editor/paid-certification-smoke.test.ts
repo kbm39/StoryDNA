@@ -9,16 +9,16 @@ import {
 } from "./paid-certification-smoke.ts";
 
 describe("Line Editor paid certification smoke (unpaid preflight)", () => {
-  it("preflight passes while remaining Coming Soon and not executing paid", () => {
+  it("preflight passes after Slice F certified enablement without executing paid", () => {
     const report = preflightLineEditorPaidCertificationSmoke();
     assert.equal(report.ok, true, report.blockers.join("; "));
     assert.equal(report.mode, "preflight");
     assert.equal(report.paid_certification_executed, false);
-    assert.equal(report.catalog_coming_soon, true);
-    assert.equal(report.selection_disabled, true);
-    assert.equal(report.runtime_disabled, true);
-    assert.equal(report.execution_wired, false);
-    assert.equal(report.excluded_from_production_bootstrap, true);
+    assert.equal(report.catalog_coming_soon, false);
+    assert.equal(report.selection_disabled, false);
+    assert.equal(report.runtime_disabled, false);
+    assert.equal(report.execution_wired, true);
+    assert.equal(report.excluded_from_production_bootstrap, false);
     assert.equal(report.hard_cap_usd, LINE_EDITOR_PAID_CERT_SMOKE_HARD_CAP_USD);
     assert.equal(report.estimated_under_cap, true);
     assert.ok(report.free_cert_gates.length >= 5);

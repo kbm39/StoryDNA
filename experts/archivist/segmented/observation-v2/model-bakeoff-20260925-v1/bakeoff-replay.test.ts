@@ -111,10 +111,10 @@ describe("archivist v2 model bake-off $0 replay", () => {
       assert.equal(available.filter((item) => item.replay_detection === "SUFFICIENT").length, 7);
     }
     assert.equal(V2_EVIDENCE_GATE_VERSION, "archivist_v2_contiguous_evidence@v1");
-    assert.equal(isArchivistLiveExecutionAllowed(), false);
-    assert.equal(ARCHIVIST_CONSTITUTION.execution_wired, false);
-    assert.equal(archivistRuntimeDefinition().enabled, false);
-    assert.equal(ARCHIVIST_CONSTITUTION.studio_selectable, false);
+    assert.equal(isArchivistLiveExecutionAllowed(), true);
+    assert.equal(ARCHIVIST_CONSTITUTION.execution_wired, true);
+    assert.equal(archivistRuntimeDefinition().enabled, true);
+    assert.equal(ARCHIVIST_CONSTITUTION.studio_selectable, true);
     for (const file of ["official.ts", "replay.ts", "fixtures.ts", "lock.ts", "bakeoff-replay.test.ts"]) {
       const source = readFileSync(join(ROOT, file), "utf8");
       for (const id of V2_PHASE2_HELD_OUT_IDS) {

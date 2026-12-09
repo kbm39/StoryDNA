@@ -64,7 +64,7 @@ describe("Archivist localhost dry-run UI", () => {
     );
   });
 
-  it("manuscript page can invoke Archivist dry-run while catalog stays Coming Soon / not selectable", () => {
+  it("manuscript page can invoke Archivist dry-run while catalog stays available / selectable", () => {
     const page = readFileSync(join(ROOT, "app/manuscripts/[id]/page.tsx"), "utf8");
     const panel = readFileSync(join(ROOT, "app/manuscripts/[id]/ArchivistDryRunPanel.tsx"), "utf8");
     assert.match(page, /import ArchivistDryRunPanel/);
@@ -74,12 +74,12 @@ describe("Archivist localhost dry-run UI", () => {
     assert.match(panel, /Run Archivist Dry Run — \$0/);
     const catalog = getExpertCatalogEntry("archivist");
     assert.ok(catalog);
-    assert.equal(catalog.availability, "coming_soon");
-    assert.equal(catalog.selectionEnabled, false);
-    assert.equal(catalog.certificationStatus, "planned");
+    assert.equal(catalog.availability, "available");
+    assert.equal(catalog.selectionEnabled, true);
+    assert.equal(catalog.certificationStatus, "certified");
     assert.equal(
       EXPERT_CATALOG_ENTRIES.some((entry) => entry.key === "archivist" && entry.selectionEnabled),
-      false,
+      true,
     );
   });
 
@@ -306,13 +306,13 @@ describe("Archivist localhost dry-run UI", () => {
     assert.match(literary, /RunAgentReviewButton/);
     assert.match(literary, /ExpertTeamSelector/);
     assert.doesNotMatch(literary, /ArchivistDryRunPanel|runArchivistDryRunAction/);
-    assert.equal(ARCHIVIST_CONSTITUTION.execution_wired, false);
-    assert.equal(ARCHIVIST_CONSTITUTION.studio_selectable, false);
-    assert.equal(archivistRuntimeDefinition().enabled, false);
+    assert.equal(ARCHIVIST_CONSTITUTION.execution_wired, true);
+    assert.equal(ARCHIVIST_CONSTITUTION.studio_selectable, true);
+    assert.equal(archivistRuntimeDefinition().enabled, true);
     const archivist = getExpertCatalogEntry("archivist");
     assert.ok(archivist);
-    assert.equal(archivist.availability, "coming_soon");
-    assert.equal(archivist.selectionEnabled, false);
+    assert.equal(archivist.availability, "available");
+    assert.equal(archivist.selectionEnabled, true);
     const military = getExpertCatalogEntry("military_expert");
     assert.ok(military);
     assert.equal(military.availability, "coming_soon");

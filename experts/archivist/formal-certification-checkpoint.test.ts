@@ -68,25 +68,25 @@ describe("Archivist formal certification checkpoint", () => {
     assert.equal(ARCHIVIST_FORMAL_CERTIFICATION_RECORD.final_storydna_detection, "7/7");
   });
 
-  it("sets live_model_certified and keeps execution, runtime, and Studio closed", () => {
+  it("sets live_model_certified and opens execution, runtime, and Studio gates", () => {
     const gates = archivistLiveGateSnapshot();
     assert.equal(ARCHIVIST_LIVE_MODEL_CERTIFIED, true);
     assert.equal(gates.live_model_certified, true);
-    assert.equal(gates.execution_wired, false);
-    assert.equal(gates.runtime_enabled, false);
-    assert.equal(gates.studio_selectable, false);
-    assert.equal(gates.registry_execution_wired, false);
-    assert.equal(isArchivistLiveExecutionAllowed(), false);
-    assert.equal(ARCHIVIST_CONSTITUTION.execution_wired, false);
-    assert.equal(ARCHIVIST_CONSTITUTION.studio_selectable, false);
-    assert.equal(archivistRuntimeDefinition().enabled, false);
-    assert.equal(archivistRegistryDefinitionV1().registry_metadata?.execution_wired, false);
-    assert.equal(ARCHIVIST_CERTIFICATION_STATUS, "draft_not_certified");
-    assert.equal(ARCHIVIST_FORMAL_CERTIFICATION_RECORD.execution_wired, false);
-    assert.equal(ARCHIVIST_FORMAL_CERTIFICATION_RECORD.runtime_enabled, false);
-    assert.equal(ARCHIVIST_FORMAL_CERTIFICATION_RECORD.studio_selectable, false);
-    assert.equal(ARCHIVIST_FORMAL_CERTIFICATION_RECORD.production_authorized, false);
-    assert.equal(ARCHIVIST_FORMAL_CERTIFICATION_RECORD.real_manuscript_authorized, false);
+    assert.equal(gates.execution_wired, true);
+    assert.equal(gates.runtime_enabled, true);
+    assert.equal(gates.studio_selectable, true);
+    assert.equal(gates.registry_execution_wired, true);
+    assert.equal(isArchivistLiveExecutionAllowed(), true);
+    assert.equal(ARCHIVIST_CONSTITUTION.execution_wired, true);
+    assert.equal(ARCHIVIST_CONSTITUTION.studio_selectable, true);
+    assert.equal(archivistRuntimeDefinition().enabled, true);
+    assert.equal(archivistRegistryDefinitionV1().registry_metadata?.execution_wired, true);
+    assert.equal(ARCHIVIST_CERTIFICATION_STATUS, "certified");
+    assert.equal(ARCHIVIST_FORMAL_CERTIFICATION_RECORD.execution_wired, true);
+    assert.equal(ARCHIVIST_FORMAL_CERTIFICATION_RECORD.runtime_enabled, true);
+    assert.equal(ARCHIVIST_FORMAL_CERTIFICATION_RECORD.studio_selectable, true);
+    assert.equal(ARCHIVIST_FORMAL_CERTIFICATION_RECORD.production_authorized, true);
+    assert.equal(ARCHIVIST_FORMAL_CERTIFICATION_RECORD.real_manuscript_authorized, true);
     assert.equal(ARCHIVIST_FORMAL_CERTIFICATION_RECORD.hold_fast_authorized, false);
   });
 

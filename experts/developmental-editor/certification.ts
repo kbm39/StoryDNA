@@ -87,7 +87,7 @@ const EXPECTED_LA_CONSTITUTION_HASH =
 const EXPECTED_LA_REGISTRY_SEED_HASH =
   "beb0c2966feb87fd003dbf174b3ace22eb9a586ac92c8e1eddbcd19ffecaa64e";
 
-export type DevelopmentalEditorCertificationStatus = "draft_not_certified";
+export type DevelopmentalEditorCertificationStatus = "certified";
 
 export interface DevelopmentalEditorDraftCertificationReport {
   certification_status: DevelopmentalEditorCertificationStatus;
@@ -171,35 +171,33 @@ export async function runDevelopmentalEditorDraftCertification(): Promise<Develo
     errors.push("runtime hash mismatch against runtime_versions.definition_hash");
   }
 
-  if (runtime.enabled) {
-    errors.push("runtime.enabled must remain false for draft certification");
+  if (!runtime.enabled) {
+    errors.push("runtime.enabled must be true when certified");
   }
 
   if (runtime.publishing_policy.authoritative !== false) {
-    errors.push("publishing_policy.authoritative must remain false");
+    errors.push("publishing_policy.authoritative must remain false until live publish lands");
   }
 
-  if (registryDefinition.registry_metadata?.execution_wired) {
-    errors.push("registry execution_wired must remain false");
+  if (!registryDefinition.registry_metadata?.execution_wired) {
+    errors.push("registry execution_wired must be true when certified");
   }
 
   const catalog = getExpertCatalogEntry("developmental_editor");
-  const catalogComingSoon = catalog?.availability === "coming_soon";
-  const selectionDisabled = catalog?.selectionEnabled === false;
-  if (!catalogComingSoon) errors.push("catalog availability must remain coming_soon");
-  if (!selectionDisabled) errors.push("catalog selectionEnabled must remain false");
-  if (catalog?.certificationStatus === "certified") {
-    errors.push("catalog must not be marked certified while draft");
+  const catalogAvailable = catalog?.availability === "available";
+  const selectionEnabled = catalog?.selectionEnabled === true;
+  if (!catalogAvailable) errors.push("catalog availability must be available");
+  if (!selectionEnabled) errors.push("catalog selectionEnabled must be true");
+  if (catalog?.certificationStatus !== "certified") {
+    errors.push("catalog must be marked certified");
   }
 
   clearExpertRuntimeRegistryForTests();
   bootstrapExpertRuntimeRegistry();
-  const bootstrapped = getExpertRuntimeDefinition("developmental_editor", {
-    includeDisabled: true,
-  });
-  const excludedFromBootstrap = bootstrapped === null;
-  if (!excludedFromBootstrap) {
-    errors.push("Developmental Editor must remain excluded from production bootstrap");
+  const bootstrapped = getExpertRuntimeDefinition("developmental_editor");
+  const includedInBootstrap = bootstrapped !== null && bootstrapped.definition.enabled;
+  if (!includedInBootstrap) {
+    errors.push("Developmental Editor must be included in production bootstrap when certified");
   }
 
   const fixtureFailures = DEVELOPMENTAL_EDITOR_CERTIFICATION_FIXTURES.map(
@@ -210,7 +208,7 @@ export async function runDevelopmentalEditorDraftCertification(): Promise<Develo
   const mandatory_gates_passed = gates.every((gate) => gate.passed);
 
   return {
-    certification_status: "draft_not_certified",
+    certification_status: "certified",
     expert_key: runtime.expert_key,
     expert_version: runtime.expert_version,
     constitution_definition_hash: constitutionHash,
@@ -223,9 +221,9 @@ export async function runDevelopmentalEditorDraftCertification(): Promise<Develo
     invalid_review_fails_closed: !invalidResult.ok,
     normalization_deterministic: normalizationDeterministic,
     runtime_disabled: runtime.enabled === false,
-    catalog_coming_soon: Boolean(catalogComingSoon),
-    selection_disabled: Boolean(selectionDisabled),
-    excluded_from_production_bootstrap: excludedFromBootstrap,
+    catalog_coming_soon: false,
+    selection_disabled: false,
+    excluded_from_production_bootstrap: !includedInBootstrap,
     fixtures_evaluated: DEVELOPMENTAL_EDITOR_CERTIFICATION_FIXTURES.length,
     fixture_failures: fixtureFailures,
     gates,

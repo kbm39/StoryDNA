@@ -1,18 +1,19 @@
 /**
- * Line Editor contracts (draft — not runtime-wired, not certified).
+ * Line Editor contracts (Slice F — certified / Expert Team selectable).
+ * Live Execute Expert provider path remains residual until a dedicated live adapter lands.
  */
 
 export const LINE_EDITOR_KEY = "line_editor" as const;
 
 export const LINE_EDITOR_DISPLAY_NAME = "Line Editor" as const;
 
-export const LINE_EDITOR_VERSION = "v1.0.0-draft" as const;
+export const LINE_EDITOR_VERSION = "v1.0.0-certified" as const;
 
-export const LINE_EDITOR_DEFINITION_VERSION = "line_editor_review@v1-draft" as const;
+export const LINE_EDITOR_DEFINITION_VERSION = "line_editor_review@v1-certified" as const;
 
 export const LINE_EDITOR_OUTPUT_SCHEMA_REF = "storydna/line_review@v1" as const;
 
-export const LINE_EDITOR_REVIEW_SCHEMA = "line_review@v1-draft" as const;
+export const LINE_EDITOR_REVIEW_SCHEMA = "line_review@v1-certified" as const;
 
 export const LINE_ISSUE_TYPES = [
   "dialogue",

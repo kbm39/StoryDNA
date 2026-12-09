@@ -25,7 +25,7 @@ import {
   LiveCanonWriteForbiddenError,
   assertArchivistLiveExecutionAllowed,
 } from "./live-flags.ts";
-import { createDisabledArchivistLiveProvider } from "./live-provider.ts";
+import { createArchivistLiveProvider } from "./live-provider.ts";
 import { runArchivistLivePipeline } from "./live-pipeline.ts";
 import { LIVE_ARCHIVIST_PIPELINE_PHASES } from "./live-types.ts";
 import type {
@@ -106,6 +106,8 @@ function validateLiveRequest(request: LiveArchivistRequest): string | null {
   if (!isValidContentHash(request.content_hash ?? "")) {
     return "content_hash must be a 64-character lowercase hex sha256";
   }
+  // Empty string is allowed for mock/harness post-process tests. Public executeExpert
+  // rejects blank manuscript_text before constructing a paid provider.
   if (typeof request.manuscript_text !== "string") return "manuscript_text is required";
   return null;
 }
@@ -190,7 +192,7 @@ export async function runArchivistLiveExecution(args: {
     });
   }
 
-  const provider = merged.provider ?? createDisabledArchivistLiveProvider();
+  const provider = merged.provider ?? createArchivistLiveProvider();
 
   try {
     assertVersionPin(request, merged.pinned);

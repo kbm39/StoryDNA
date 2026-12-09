@@ -145,9 +145,9 @@ export const ARCHIVIST_CONSTITUTION = {
   display_name: ARCHIVIST_DISPLAY_NAME,
   category: ARCHIVIST_CATEGORY,
   expert_version: ARCHIVIST_VERSION,
-  lifecycle: "draft",
-  execution_wired: false,
-  studio_selectable: false,
+  lifecycle: "certified",
+  execution_wired: true,
+  studio_selectable: true,
   manuscript_scope: "full_manuscript",
   series_scope: {
     standalone: "optional",

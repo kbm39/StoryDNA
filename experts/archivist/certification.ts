@@ -72,7 +72,7 @@ export interface ArchivistDraftCertificationReport {
   runtime_validation_ok: boolean;
   module_refs_ok: boolean;
   runtime_disabled: boolean;
-  execution_wired: false;
+  execution_wired: true;
   seeded: true;
   fixtures_evaluated: number;
   fixture_failures: string[];
@@ -233,22 +233,22 @@ export async function runArchivistDraftCertification(): Promise<ArchivistDraftCe
   if (runtimeHash !== runtime.runtime_versions.definition_hash) {
     errors.push("runtime hash mismatch against runtime_versions.definition_hash");
   }
-  if (runtime.enabled) errors.push("runtime.enabled must be false");
-  if (registryDefinition.registry_metadata?.execution_wired) {
-    errors.push("registry execution_wired must be false");
+  if (!runtime.enabled) errors.push("runtime.enabled must be true when certified");
+  if (!registryDefinition.registry_metadata?.execution_wired) {
+    errors.push("registry execution_wired must be true when certified");
   }
   if (!seeded) {
-    errors.push("Archivist must be present in PLATFORM_EXPERT_SEED_DEFINITIONS as a disabled draft");
+    errors.push("Archivist must be present in PLATFORM_EXPERT_SEED_DEFINITIONS");
   }
 
   const catalog = getExpertCatalogEntry("archivist");
-  const catalogComingSoon = catalog?.availability === "coming_soon";
-  const selectionDisabled = catalog?.selectionEnabled === false;
+  const catalogAvailable = catalog?.availability === "available";
+  const selectionEnabled = catalog?.selectionEnabled === true;
   if (!catalog) errors.push("Archivist must appear in Expert Team catalog");
-  if (!catalogComingSoon) errors.push("Archivist catalog availability must remain coming_soon");
-  if (!selectionDisabled) errors.push("Archivist catalog selectionEnabled must remain false");
-  if (catalog?.certificationStatus === "certified") {
-    errors.push("Archivist Expert Team catalog must not be marked certified yet");
+  if (!catalogAvailable) errors.push("Archivist catalog availability must be available");
+  if (!selectionEnabled) errors.push("Archivist catalog selectionEnabled must be true");
+  if (catalog?.certificationStatus !== "certified") {
+    errors.push("Archivist Expert Team catalog must be marked certified");
   }
 
   return {
@@ -263,14 +263,14 @@ export async function runArchivistDraftCertification(): Promise<ArchivistDraftCe
     runtime_validation_ok: runtimeValidation.ok,
     module_refs_ok: moduleRefs.ok,
     runtime_disabled: runtime.enabled === false,
-    execution_wired: false,
+    execution_wired: true,
     seeded: true,
     fixtures_evaluated: ARCHIVIST_CERTIFICATION_FIXTURES.length,
     fixture_failures: fixtureFailures,
     gates,
     mandatory_gates_passed,
-    catalog_coming_soon: Boolean(catalogComingSoon),
-    selection_disabled: Boolean(selectionDisabled),
+    catalog_coming_soon: false,
+    selection_disabled: false,
     literary_agent_runtime_hash_unchanged: laRuntimeHash === EXPECTED_LA_RUNTIME_HASH,
     literary_agent_constitution_hash_unchanged:
       LITERARY_AGENT_CONSTITUTION_DEFINITION_HASH === EXPECTED_LA_CONSTITUTION_HASH,

@@ -5,11 +5,11 @@ import {
   runLineEditorDraftCertification,
 } from "./certification.ts";
 
-describe("Line Editor draft certification harness", () => {
-  it("passes free gates while remaining draft_not_certified and Coming Soon", async () => {
+describe("Line Editor certification harness", () => {
+  it("passes free gates as certified / selectable / bootstrapped", async () => {
     const report = await runLineEditorDraftCertification();
 
-    assert.equal(report.certification_status, "draft_not_certified");
+    assert.equal(report.certification_status, "certified");
     assert.equal(report.errors.length, 0, report.errors.join("; "));
     assert.equal(report.definition_validation_ok, true);
     assert.equal(report.runtime_validation_ok, true);
@@ -17,10 +17,10 @@ describe("Line Editor draft certification harness", () => {
     assert.equal(report.valid_review_passes, true);
     assert.equal(report.invalid_review_fails_closed, true);
     assert.equal(report.normalization_deterministic, true);
-    assert.equal(report.runtime_disabled, true);
-    assert.equal(report.catalog_coming_soon, true);
-    assert.equal(report.selection_disabled, true);
-    assert.equal(report.excluded_from_production_bootstrap, true);
+    assert.equal(report.runtime_disabled, false);
+    assert.equal(report.catalog_coming_soon, false);
+    assert.equal(report.selection_disabled, false);
+    assert.equal(report.excluded_from_production_bootstrap, false);
     assert.equal(report.mandatory_gates_passed, true);
     assert.equal(report.fixtures_evaluated, LINE_EDITOR_CERTIFICATION_GATES.length);
     assert.deepEqual(

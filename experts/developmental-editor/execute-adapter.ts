@@ -1,6 +1,6 @@
 /**
- * Developmental Editor Execute Expert adapter — dry-run harness.
- * Slice F: certified + selectable + bootstrapped. Live provider path remains residual.
+ * Developmental Editor Execute Expert adapter — dry-run harness + live gate checks.
+ * Slice F: certified + selectable + bootstrapped. Live routes via live-execute (≤$2).
  * Publishes in-memory reviews with authoritative: false from the LA→DE handoff brief.
  */
 
@@ -22,6 +22,7 @@ import {
 import { briefForDevelopmentalEditorDryRun } from "./dry-run-scenarios.ts";
 import { publishDevelopmentalEditorReviewDraft } from "./publish-draft.ts";
 import { buildDevelopmentalEditorReviewFromBrief } from "./review-from-brief.ts";
+import { isDevelopmentalEditorLiveExecutionAllowed } from "./live-flags.ts";
 import { developmentalEditorRuntimeDefinition } from "./runtime-definition.ts";
 
 /** Slice F: certified + selectable DE must keep catalog/runtime/registry aligned. */
@@ -48,6 +49,9 @@ export function assertDevelopmentalEditorCertifiedSelectable(): void {
     throw new Error(
       "Developmental Editor catalog must be available / certified / selectable",
     );
+  }
+  if (!isDevelopmentalEditorLiveExecutionAllowed()) {
+    throw new Error("Developmental Editor live execution gates must allow certified execution");
   }
 }
 
@@ -92,7 +96,7 @@ export function createDevelopmentalEditorExecuteAdapter(): ExpertExecuteAdapter 
   return {
     expert_key: DEVELOPMENTAL_EDITOR_KEY,
     supports_dry_run: true,
-    supports_live: false,
+    supports_live: true,
     phases: DEVELOPMENTAL_EDITOR_WORKFLOW_PHASES,
     async runDryRun({ request }) {
       const brief = briefForDevelopmentalEditorDryRun(request.dry_run_scenario);

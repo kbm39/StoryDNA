@@ -23,10 +23,10 @@ import {
 const EXPERT_VERSION_ID = "a1b2c3d4-e5f6-7890-abcd-ef1234567890";
 
 describe("Developmental Editor Execute Expert adapter", () => {
-  it("remains Coming Soon / unwired / not certified", () => {
+  it("is certified / selectable with live Execute Expert support", () => {
     assert.doesNotThrow(() => assertDevelopmentalEditorRemainsUnwired());
     const adapter = createDevelopmentalEditorExecuteAdapter();
-    assert.equal(adapter.supports_live, false);
+    assert.equal(adapter.supports_live, true);
     assert.equal(adapter.supports_dry_run, true);
     assert.deepEqual(adapter.phases, [...DEVELOPMENTAL_EDITOR_WORKFLOW_PHASES]);
   });
@@ -79,7 +79,7 @@ describe("Developmental Editor Execute Expert adapter", () => {
     }
   });
 
-  it("blocks live Developmental Editor execution", async () => {
+  it("requires manuscript_text for live Developmental Editor execution", async () => {
     const result = await executeExpert({
       expert_key: "developmental_editor",
       expert_version_id: EXPERT_VERSION_ID,
@@ -89,7 +89,7 @@ describe("Developmental Editor Execute Expert adapter", () => {
       mode: "live",
     });
     assert.equal(result.ok, false);
-    assert.equal(result.error_code, "live_execution_not_wired");
+    assert.equal(result.error_code, "invalid_request");
     assert.equal(result.published, false);
   });
 });

@@ -1,6 +1,6 @@
 /**
  * Line Editor contracts (Slice F — certified / Expert Team selectable).
- * Live Execute Expert provider path remains residual until a dedicated live adapter lands.
+ * Live Execute Expert is hard-capped (≤$2) and non-authoritative; ReviewScope applied.
  */
 
 export const LINE_EDITOR_KEY = "line_editor" as const;

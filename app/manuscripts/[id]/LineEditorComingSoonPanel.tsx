@@ -26,7 +26,7 @@ export default function LineEditorComingSoonPanel({
       </div>
       <p className="mb-3 text-sm text-black/55 dark:text-white/55">
         Prioritized prose items routed from the Literary Agent review. Line Editor is certified and
-        selectable on Expert Team; live Execute Expert provider wiring remains residual.
+        selectable on Expert Team; live Execute Expert is wired (hard-capped, non-authoritative).
         {dryDraftUiAllowed
           ? " Local hard-capped dry drafts below are non-authoritative and are not saved as reviews."
           : " Offline hard-capped dry drafts (`npm run draft:line-editor`) are non-authoritative CLI artifacts only."}

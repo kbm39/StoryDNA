@@ -2,10 +2,11 @@
  * Generic Execute Expert contract — provider-independent.
  *
  * Literary Agent keeps its specialized path. This layer is the reusable
- * foundation for Archivist and later specialists. Live execution is not wired.
+ * foundation for Archivist, Developmental Editor, and Line Editor.
  */
 
 import type { ProviderCallHooks } from "@/lib/ai/provider-call-hooks.ts";
+import type { ReviewScope } from "@/lib/ai/review-engine.ts";
 import type { CanonStore } from "@/lib/canon/types.ts";
 
 export const EXECUTE_EXPERT_MODES = ["dry_run", "live"] as const;
@@ -94,10 +95,15 @@ export interface ExecuteExpertRequest {
   series_id?: string | null;
   series_order?: number | null;
   prior_authoritative_manuscript_versions?: readonly PriorAuthoritativeManuscriptVersion[];
-  /** Required for Archivist live mode; ignored by dry-run adapters. */
+  /** Required for Archivist / DE / LE live mode; ignored by dry-run adapters. */
   manuscript_text?: string;
   /** Dry-run fixture selector (Archivist / Developmental Editor / Line Editor). Ignored otherwise. */
   dry_run_scenario?: string;
+  /**
+   * Line Editor live ReviewScope. Must be in LINE_EDITOR.scopeCompatibility.
+   * Ignored by other experts / dry-run.
+   */
+  review_scope?: ReviewScope;
 }
 
 export interface PinnedManuscriptIdentity {
@@ -159,7 +165,8 @@ export type ExecuteExpertErrorCode =
   | "validation_failed"
   | "parse_failed"
   | "structured_output_invalid"
-  | "canon_write_forbidden";
+  | "canon_write_forbidden"
+  | "hard_cap_exceeded";
 
 export interface ExecuteExpertProvenance {
   provider: "none" | "anthropic" | "openai";

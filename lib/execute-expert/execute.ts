@@ -18,6 +18,7 @@ import {
 } from "@/lib/ai/provider-execution.ts";
 import { createArchivistExecuteAdapter } from "@/experts/archivist/execute-adapter.ts";
 import { createDevelopmentalEditorExecuteAdapter } from "@/experts/developmental-editor/execute-adapter.ts";
+import { createLineEditorExecuteAdapter } from "@/experts/line-editor/execute-adapter.ts";
 import { createExpertCostLedger } from "./cost.ts";
 import { DuplicateActiveWorkflowError, assertNoDuplicateActiveWorkflow } from "./duplicate.ts";
 import {
@@ -38,6 +39,7 @@ import type {
 const ADAPTERS: Record<string, () => ExpertExecuteAdapter> = {
   archivist: createArchivistExecuteAdapter,
   developmental_editor: createDevelopmentalEditorExecuteAdapter,
+  line_editor: createLineEditorExecuteAdapter,
 };
 
 function fail(
@@ -68,7 +70,9 @@ function fail(
         ? "archivist_continuity_review"
         : request.expert_key === "developmental_editor"
           ? "developmental_editor_review"
-          : "",
+          : request.expert_key === "line_editor"
+            ? "line_editor_review"
+            : "",
     workflow_definition_version: "",
     phases: phasesForExpert(request.expert_key),
     manuscript_id: request.manuscript_id,

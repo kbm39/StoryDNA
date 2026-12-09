@@ -20,9 +20,9 @@ describe("Line Editor scaffold", () => {
     assert.equal(runtime.expert_version, LINE_EDITOR_VERSION);
     assert.equal(runtime.enabled, false);
     assert.equal(runtime.publishing_policy.authoritative, false);
-    assert.equal(runtime.validation_plugins.length, 0);
-    assert.equal(runtime.repair_plugins.length, 0);
-    assert.equal(runtime.normalization_plugins.length, 0);
+    assert.equal(runtime.validation_plugins.length, 1);
+    assert.equal(runtime.repair_plugins.length, 1);
+    assert.equal(runtime.normalization_plugins.length, 1);
     assert.equal(runtime.next_best_action.includes("not yet available"), true);
   });
 

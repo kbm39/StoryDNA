@@ -17,6 +17,10 @@ export const EXPERT_MODULE_IMPORTERS = {
   "@/experts/developmental-editor/repair": () => import("@/experts/developmental-editor/repair.ts"),
   "@/experts/developmental-editor/validation": () =>
     import("@/experts/developmental-editor/validation.ts"),
+  "@/experts/line-editor/definition": () => import("@/experts/line-editor/definition.ts"),
+  "@/experts/line-editor/normalization": () => import("@/experts/line-editor/normalization.ts"),
+  "@/experts/line-editor/repair": () => import("@/experts/line-editor/repair.ts"),
+  "@/experts/line-editor/validation": () => import("@/experts/line-editor/validation.ts"),
   "@/experts/military-expert/definition": () => import("@/experts/military-expert/definition.ts"),
   "@/experts/military-expert/generation-contract": () => import("@/experts/military-expert/generation-contract.ts"),
   "@/experts/military-expert/normalization": () => import("@/experts/military-expert/normalization.ts"),

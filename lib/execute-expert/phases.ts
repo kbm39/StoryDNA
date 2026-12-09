@@ -1,6 +1,8 @@
 import {
   ARCHIVIST_WORKFLOW_PHASES,
+  DEVELOPMENTAL_EDITOR_WORKFLOW_PHASES,
   type ArchivistWorkflowPhase,
+  type DevelopmentalEditorWorkflowPhase,
 } from "./types.ts";
 
 /** Author-facing Archivist phase labels — distinct from Literary Agent INTERNAL_PHASES. */
@@ -16,11 +18,32 @@ export const ARCHIVIST_PHASE_LABELS: Record<ArchivistWorkflowPhase, string> = {
   completed: "Complete",
 };
 
+export const DEVELOPMENTAL_EDITOR_PHASE_LABELS: Record<
+  DevelopmentalEditorWorkflowPhase,
+  string
+> = {
+  queued: "Queued",
+  validating: "Checking manuscript identity",
+  preparing: "Preparing developmental intake",
+  intake_from_handoff: "Reading Literary Agent handoff brief",
+  normalize: "Normalizing draft findings",
+  validate: "Validating draft review",
+  publishing: "Preparing non-authoritative draft",
+  completed: "Complete",
+};
+
 export function archivistPhaseLabel(phase: ArchivistWorkflowPhase): string {
   return ARCHIVIST_PHASE_LABELS[phase];
 }
 
+export function developmentalEditorPhaseLabel(
+  phase: DevelopmentalEditorWorkflowPhase,
+): string {
+  return DEVELOPMENTAL_EDITOR_PHASE_LABELS[phase];
+}
+
 export function phasesForExpert(expertKey: string): readonly string[] {
   if (expertKey === "archivist") return ARCHIVIST_WORKFLOW_PHASES;
+  if (expertKey === "developmental_editor") return DEVELOPMENTAL_EDITOR_WORKFLOW_PHASES;
   return [];
 }

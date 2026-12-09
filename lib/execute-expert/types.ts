@@ -37,7 +37,25 @@ export const ARCHIVIST_WORKFLOW_PHASES = [
 ] as const;
 export type ArchivistWorkflowPhase = (typeof ARCHIVIST_WORKFLOW_PHASES)[number];
 
-export type ExpertWorkflowPhase = ArchivistWorkflowPhase | (string & {});
+export const DEVELOPMENTAL_EDITOR_WORKFLOW_TYPE = "developmental_editor_review" as const;
+
+export const DEVELOPMENTAL_EDITOR_WORKFLOW_PHASES = [
+  "queued",
+  "validating",
+  "preparing",
+  "intake_from_handoff",
+  "normalize",
+  "validate",
+  "publishing",
+  "completed",
+] as const;
+export type DevelopmentalEditorWorkflowPhase =
+  (typeof DEVELOPMENTAL_EDITOR_WORKFLOW_PHASES)[number];
+
+export type ExpertWorkflowPhase =
+  | ArchivistWorkflowPhase
+  | DevelopmentalEditorWorkflowPhase
+  | (string & {});
 
 export interface PriorAuthoritativeManuscriptVersion {
   manuscript_id: string;
@@ -61,7 +79,7 @@ export interface ExecuteExpertRequest {
   series_id?: string | null;
   series_order?: number | null;
   prior_authoritative_manuscript_versions?: readonly PriorAuthoritativeManuscriptVersion[];
-  /** Archivist dry-run fixture selector. Ignored for other experts. */
+  /** Dry-run fixture selector (Archivist / Developmental Editor). Ignored otherwise. */
   dry_run_scenario?: string;
 }
 
@@ -178,6 +196,39 @@ export interface ArchivistDryRunReadModel {
   validation_ok: boolean;
 }
 
+export interface DevelopmentalEditorFindingReadModel {
+  id: string;
+  issue_type: string;
+  severity: string;
+  confidence: string;
+  observation: string;
+  recommendation: string;
+  success_criterion: string | null;
+  priority_rank: number;
+  source_issue_id: string | null;
+}
+
+export interface DevelopmentalEditorDryRunReadModel {
+  expert_display_name: "Developmental Editor";
+  expert_key: "developmental_editor";
+  execution_mode: "dry_run";
+  status: ExecuteExpertStatus;
+  cost_usd: 0;
+  cost_status: "exact";
+  authoritative: false;
+  /** True when the in-memory draft publish helper accepted the review. */
+  published_draft: boolean;
+  findings: DevelopmentalEditorFindingReadModel[];
+  validation_ok: boolean;
+  intake_brief_entry_count: number;
+  priority: string;
+  summary: string;
+}
+
+export type ExecuteExpertReadModel =
+  | ArchivistDryRunReadModel
+  | DevelopmentalEditorDryRunReadModel;
+
 export interface ExecuteExpertResult {
   ok: boolean;
   execution_mode: ExecuteExpertMode;
@@ -204,7 +255,7 @@ export interface ExecuteExpertResult {
   cost: ExecuteExpertCostSummary;
   runtime_ms: number;
   canon_writes: ExpertCanonWriteAudit;
-  read_model: ArchivistDryRunReadModel | null;
+  read_model: ExecuteExpertReadModel | null;
   error_code?: ExecuteExpertErrorCode;
   diagnostics?: string[];
 }
@@ -217,7 +268,7 @@ export interface ExpertAdapterDryRunOutput {
   candidate_canon_delta: unknown[];
   entity_ambiguities: unknown[];
   validation: { ok: boolean; errors: string[] };
-  read_model: ArchivistDryRunReadModel;
+  read_model: ExecuteExpertReadModel;
 }
 
 export interface ExpertExecuteAdapter {

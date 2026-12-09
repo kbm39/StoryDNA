@@ -88,6 +88,24 @@ export const ALLOWED_PLUGIN_EXPORTS: readonly AllowedPluginExportEntry[] = [
     classification: "payload_builder",
   },
   {
+    moduleId: "@/experts/developmental-editor/validation",
+    exportName: "validateDevelopmentalEditorReview",
+    invocationKind: "validator",
+    classification: "validation_function",
+  },
+  {
+    moduleId: "@/experts/developmental-editor/normalization",
+    exportName: "normalizeDevelopmentalEditorReview",
+    invocationKind: "normalizer",
+    classification: "normalizer",
+  },
+  {
+    moduleId: "@/experts/developmental-editor/repair",
+    exportName: "classifyDevelopmentalEditorRepairNeed",
+    invocationKind: "validator",
+    classification: "validation_function",
+  },
+  {
     moduleId: "@/experts/military-expert/prompts",
     exportName: "buildMilitaryExpertSystemPrompt",
     invocationKind: "prompt_builder",

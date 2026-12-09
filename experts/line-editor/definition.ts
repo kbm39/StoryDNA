@@ -216,7 +216,7 @@ export const LINE_EDITOR: ReviewerDefinition = {
       answerType: "text",
     },
   ],
-  scopeCompatibility: ["book", "chapter", "scene", "passage"],
+  scopeCompatibility: ["book", "chapter", "scene", "dialogue"],
   supportedDepths: ["professional", "exhaustive"],
   triggers: [
     {

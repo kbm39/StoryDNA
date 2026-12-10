@@ -80,13 +80,20 @@ describe("generic Execute Expert", () => {
     assert.equal(result.published, false);
   });
 
-  it("wires Military Expert dry_run and leaves other specialists unwired", async () => {
+  it("wires Military Expert and Librarian dry_run and leaves other specialists unwired", async () => {
     const military = await executeExpert(
       request({ expert_key: "military_expert", mode: "dry_run" }),
     );
     assert.equal(military.ok, true);
     assert.equal(military.workflow_type, "military_expert_review");
     assert.equal(military.published, false);
+
+    const librarian = await executeExpert(
+      request({ expert_key: "librarian", mode: "dry_run" }),
+    );
+    assert.equal(librarian.ok, true);
+    assert.equal(librarian.workflow_type, "librarian_review");
+    assert.equal(librarian.published, false);
 
     for (const expert_key of [
       "proofreader",

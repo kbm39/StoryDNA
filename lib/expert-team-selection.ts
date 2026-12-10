@@ -59,12 +59,17 @@ export function isMilitaryExpertSelected(selected: SelectedExpertKeys): boolean 
   );
 }
 
+export function isLibrarianSelected(selected: SelectedExpertKeys): boolean {
+  return selected.has("librarian") && canToggleExpertSelection(getCatalogEntry("librarian"));
+}
+
 const LAUNCHABLE_EXPERT_KEYS = [
   "literary_agent",
   "archivist",
   "developmental_editor",
   "line_editor",
   "military_expert",
+  "librarian",
 ] as const satisfies readonly ExpertCatalogKey[];
 
 export function hasLaunchableSelection(selected: SelectedExpertKeys): boolean {

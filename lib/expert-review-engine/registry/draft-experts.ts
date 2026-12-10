@@ -6,6 +6,7 @@ import { archivistRuntimeDefinition } from "@/experts/archivist/runtime-definiti
 import { developmentalEditorRuntimeDefinition } from "@/experts/developmental-editor/runtime-definition.ts";
 import { lineEditorRuntimeDefinition } from "@/experts/line-editor/runtime-definition.ts";
 import { militaryExpertRuntimeDefinition } from "@/experts/military-expert/runtime-definition.ts";
+import { librarianRuntimeDefinition } from "@/experts/librarian/runtime-definition.ts";
 import { validateExpertRuntimeDefinition } from "../validate-runtime-definition.ts";
 import type { ExpertRuntimeDefinition } from "../types.ts";
 
@@ -15,6 +16,17 @@ export function loadMilitaryExpertDraftRuntimeDefinition(): ExpertRuntimeDefinit
   if (!validation.ok) {
     throw new Error(
       `Invalid Military Expert draft runtime definition: ${validation.errors.join("; ")}`,
+    );
+  }
+  return definition;
+}
+
+export function loadLibrarianDraftRuntimeDefinition(): ExpertRuntimeDefinition {
+  const definition = librarianRuntimeDefinition();
+  const validation = validateExpertRuntimeDefinition(definition);
+  if (!validation.ok) {
+    throw new Error(
+      `Invalid Librarian draft runtime definition: ${validation.errors.join("; ")}`,
     );
   }
   return definition;

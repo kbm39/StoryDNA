@@ -4,6 +4,7 @@ import { editorInChiefDefinitionV1 } from "./editor-in-chief.v1.ts";
 import { developmentalEditorDefinitionV1 } from "./developmental-editor.v1.ts";
 import { lineEditorDefinitionV1 } from "./line-editor.v1.ts";
 import { militaryExpertRegistryDefinitionV1 } from "./military-expert-registry.v1.ts";
+import { librarianRegistryDefinitionV1 } from "./librarian-registry.v1.ts";
 
 export interface PlatformExpertSeedSpec {
   expertKey: string;
@@ -42,6 +43,13 @@ export const PLATFORM_EXPERT_SEED_DEFINITIONS: PlatformExpertSeedSpec[] = [
     category: "military_expert",
     department: "Research",
     definition: militaryExpertRegistryDefinitionV1,
+  },
+  {
+    expertKey: "librarian",
+    displayName: "Librarian",
+    category: "librarian",
+    department: "Research",
+    definition: librarianRegistryDefinitionV1,
   },
   {
     expertKey: "archivist",

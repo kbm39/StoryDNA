@@ -23,6 +23,7 @@ import {
   createDefaultExpertSelection,
   hasLaunchableSelection,
   hasNonLiteraryAgentLaunchableSelection,
+  isLibrarianSelected,
   isLineEditorSelected,
   isLiteraryAgentSelected,
   isMilitaryExpertSelected,
@@ -103,8 +104,8 @@ describe("expert catalog", () => {
 
   it("12. remaining uncertified experts show Coming Soon", () => {
     const comingSoon = listComingSoonExpertKeys();
-    assert.equal(comingSoon.length, 2);
-    assert.deepEqual(comingSoon.sort(), ["librarian", "psychologist"].sort());
+    assert.equal(comingSoon.length, 1);
+    assert.deepEqual(comingSoon, ["psychologist"]);
     for (const key of comingSoon) {
       const entry = EXPERT_CATALOG_ENTRIES.find((e) => e.key === key)!;
       assert.equal(entry.statusLabel, "Coming Soon");
@@ -157,6 +158,7 @@ describe("expert catalog", () => {
     assert.equal(hasLaunchableSelection(new Set(["developmental_editor"])), true);
     assert.equal(hasLaunchableSelection(new Set(["line_editor"])), true);
     assert.equal(hasLaunchableSelection(new Set(["military_expert"])), true);
+    assert.equal(hasLaunchableSelection(new Set(["librarian"])), true);
   });
 
   it("19b. non-LA selection is detected without implying UI launch", () => {
@@ -182,6 +184,12 @@ describe("expert catalog", () => {
       isMilitaryExpertSelected(new Set(["literary_agent", "military_expert"])),
       true,
     );
+  });
+
+  it("19e. Librarian selection is detected for Execute Expert UI", () => {
+    assert.equal(isLibrarianSelected(createDefaultExpertSelection()), false);
+    assert.equal(isLibrarianSelected(new Set(["librarian"])), true);
+    assert.equal(isLibrarianSelected(new Set(["literary_agent", "librarian"])), true);
   });
 
   it("20. existing Literary Agent production action remains the launch path", () => {
@@ -280,6 +288,8 @@ describe("expert catalog", () => {
     assert.match(section, /ExecuteLineEditorPanel/);
     assert.match(section, /isMilitaryExpertSelected/);
     assert.match(section, /ExecuteMilitaryExpertPanel/);
+    assert.match(section, /isLibrarianSelected/);
+    assert.match(section, /ExecuteLibrarianPanel/);
     assert.doesNotMatch(section, /runFreshEditorialGeneration/);
     assert.doesNotMatch(section, /executeExpert/);
   });
@@ -316,6 +326,25 @@ describe("expert catalog", () => {
     assert.match(runner, /mode: "live"/);
   });
 
+  it("28d. Librarian Execute Expert UI is wired separately from Run", () => {
+    const panel = read("app/manuscripts/[id]/ExecuteLibrarianPanel.tsx");
+    const action = read("app/actions/librarian-execute.ts");
+    const runner = read("lib/librarian-execute/run.ts");
+    assert.match(panel, /executeLibrarianAction/);
+    assert.match(panel, /listLibrarianChaptersAction/);
+    assert.match(panel, /ReviewScope/);
+    assert.match(panel, /selectedChapterIndices/);
+    assert.match(panel, /LIBRARIAN_EXECUTE_ACK/);
+    assert.match(panel, /accuracy_status|realism_status/);
+    assert.match(panel, /research_impact|operational_impact/);
+    assert.match(action, /runLibrarianExecuteForManuscript/);
+    assert.match(action, /listLibrarianChaptersAction/);
+    assert.match(runner, /executeExpert/);
+    assert.match(runner, /review_scope/);
+    assert.match(runner, /chapter_indices/);
+    assert.match(runner, /mode: "live"/);
+  });
+
   it("29. executionAllowed remains false repository-wide", () => {
     const source = read("lib/expert-review-engine/run-expert-review.ts");
     assert.match(source, /executionAllowed:\s*false/);
@@ -335,12 +364,13 @@ describe("expert catalog", () => {
     assert.doesNotMatch(catalog, /0024/);
     assert.doesNotMatch(selection, /EXPERT_LITERARY_AGENT_REPLAY_ENABLED/);
     assert.doesNotMatch(catalog, /runExpertReview/);
-    assert.equal(listSelectableExpertKeys().length, 5);
+    assert.equal(listSelectableExpertKeys().length, 6);
     assert.deepEqual(listSelectableExpertKeys(), [
       "literary_agent",
       "archivist",
       "developmental_editor",
       "line_editor",
+      "librarian",
       "military_expert",
     ]);
   });
@@ -354,6 +384,7 @@ describe("expert catalog truthfulness", () => {
         entry.key === "archivist" ||
         entry.key === "developmental_editor" ||
         entry.key === "line_editor" ||
+        entry.key === "librarian" ||
         entry.key === "military_expert"
       ) {
         continue;

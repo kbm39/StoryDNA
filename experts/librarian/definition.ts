@@ -529,7 +529,7 @@ export const LIBRARIAN: ReviewerDefinition = {
       key: "period_place_context",
       description: "Period/place metadata improves confidence when available",
       requires: "setting_metadata",
-      onUnmet: "warn",
+      onUnmet: "degrade",
     },
   ],
   priority: { tier: "specialist", base: 70, runOrder: 40 },

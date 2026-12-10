@@ -57,7 +57,15 @@ describe("platform expert seed definitions", () => {
 
   it("uncertified seed definitions do not set execution_wired true", () => {
     for (const spec of PLATFORM_EXPERT_SEED_DEFINITIONS) {
-      if (["archivist", "developmental_editor", "line_editor"].includes(spec.expertKey)) {
+      if (
+        [
+          "archivist",
+          "developmental_editor",
+          "line_editor",
+          "military_expert",
+          "librarian",
+        ].includes(spec.expertKey)
+      ) {
         assert.equal(spec.definition().registry_metadata?.execution_wired, true);
         continue;
       }
@@ -68,13 +76,14 @@ describe("platform expert seed definitions", () => {
 });
 
 describe("seed idempotency logic (unit)", () => {
-  it("PLATFORM_EXPERT_SEED_DEFINITIONS includes editor, developmental, line, military, and archivist experts", () => {
-    assert.equal(PLATFORM_EXPERT_SEED_DEFINITIONS.length, 5);
+  it("PLATFORM_EXPERT_SEED_DEFINITIONS includes editor, developmental, line, military, librarian, and archivist experts", () => {
+    assert.equal(PLATFORM_EXPERT_SEED_DEFINITIONS.length, 6);
     const keys = PLATFORM_EXPERT_SEED_DEFINITIONS.map((s) => s.expertKey).sort();
     assert.deepEqual(keys, [
       "archivist",
       "developmental_editor",
       "editor_in_chief",
+      "librarian",
       "line_editor",
       "military_expert",
     ]);

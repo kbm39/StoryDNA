@@ -9,6 +9,7 @@ import { developmentalEditorRuntimeDefinition } from "@/experts/developmental-ed
 import { lineEditorRuntimeDefinition } from "@/experts/line-editor/runtime-definition.ts";
 import { literaryAgentRuntimeDefinition } from "@/experts/literary-agent/runtime-definition.ts";
 import { militaryExpertRuntimeDefinition } from "@/experts/military-expert/runtime-definition.ts";
+import { librarianRuntimeDefinition } from "@/experts/librarian/runtime-definition.ts";
 import {
   type ExpertCapability,
   type ExpertRuntimeDefinition,
@@ -75,6 +76,7 @@ export function bootstrapExpertRuntimeRegistry(): void {
   registerExpertRuntimeDefinition(developmentalEditorRuntimeDefinition());
   registerExpertRuntimeDefinition(lineEditorRuntimeDefinition());
   registerExpertRuntimeDefinition(militaryExpertRuntimeDefinition());
+  registerExpertRuntimeDefinition(librarianRuntimeDefinition());
 }
 
 export function listExpertRuntimeDefinitions(options?: {

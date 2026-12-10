@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  applyMilitaryExpertSystemOwnedFields,
   extractMilitaryExpertJson,
   repairTruncatedMilitaryExpertJson,
 } from "./live-model-output.ts";
@@ -93,5 +94,75 @@ describe("Military Expert live JSON extract / truncation repair", () => {
     } else {
       assert.equal(extracted.repaired, true);
     }
+  });
+
+  it("drops findings truncated after realism_status so complete siblings survive", () => {
+    const truncated = [
+      "{",
+      '"summary":"Mixed.",',
+      '"strengths":["Command"],',
+      '"findings":[',
+      "{",
+      '"finding_id":"complete-1",',
+      '"category":"command_and_organization",',
+      '"title":"Complete",',
+      '"observation":"Plausible command chain.",',
+      '"manuscript_evidence":[{"excerpt":"The XO nodded."}],',
+      '"confidence":"medium",',
+      '"severity":"informational",',
+      '"realism_status":"accurate",',
+      '"operational_impact":"Supports credibility.",',
+      '"story_impact":"None.",',
+      '"recommendation":"No change.",',
+      '"recommendation_type":"preserve",',
+      '"preservation_note":"Keep tone.",',
+      '"author_challenge_allowed":true',
+      "},",
+      "{",
+      '"finding_id":"cut-2",',
+      '"category":"operations_and_tactics",',
+      '"title":"Incomplete",',
+      '"observation":"Canal bypass looks unusual.",',
+      '"realism_status":"probable_concern",',
+      '"confidence":"med',
+    ].join("");
+
+    const extracted = extractMilitaryExpertJson(truncated, {
+      finishReason: "max_tokens",
+    });
+    assert.equal(extracted.ok, true);
+    if (!extracted.ok) return;
+    const findings = (extracted.value as { findings: Array<{ finding_id: string }> })
+      .findings;
+    assert.deepEqual(
+      findings.map((finding) => finding.finding_id),
+      ["complete-1"],
+    );
+  });
+
+  it("coerces partial overall_realism_assessment arrays after truncation", () => {
+    const review = applyMilitaryExpertSystemOwnedFields(
+      {
+        summary: "Partial",
+        strengths: ["a"],
+        findings: [],
+        overall_realism_assessment: {
+          conclusion: "Cut mid object",
+          confidence: "medium",
+          // primary_* arrays missing — must not throw in normalize .map
+        },
+        next_step: "Retry",
+      },
+      {
+        manuscript_id: "ms",
+        manuscript_version_id: "mv",
+        content_hash: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        repaired_truncated: true,
+      },
+    );
+    assert.ok(Array.isArray(review.overall_realism_assessment.primary_strengths));
+    assert.ok(Array.isArray(review.overall_realism_assessment.primary_concerns));
+    assert.ok(Array.isArray(review.overall_realism_assessment.preservation_priorities));
+    assert.equal(review.review_status, "partial");
   });
 });

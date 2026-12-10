@@ -7,11 +7,13 @@ import { isolateFirstJsonValue } from "@/lib/ai/revision-candidate-recovery.ts";
 import {
   MILITARY_EXPERT_DEFINITION_VERSION,
   MILITARY_EXPERT_KEY,
+  MILITARY_EXPERT_NEGATIVE_REALISM_STATUSES,
   MILITARY_EXPERT_REVIEW_SCHEMA,
   MILITARY_EXPERT_VERSION,
   type MilitaryExpertReview,
   type MilitaryExpertReviewScope,
 } from "./contracts.ts";
+import { hasContraryEvidenceHandling } from "./output-schema.ts";
 import {
   buildMilitaryExpertReviewPrompt,
   buildMilitaryExpertSystemPrompt,
@@ -200,6 +202,15 @@ export function repairTruncatedMilitaryExpertJson(raw: string): string | null {
   return tryParseObject(text) !== undefined ? text : null;
 }
 
+function nonEmptyString(value: unknown): value is string {
+  return typeof value === "string" && value.trim().length > 0;
+}
+
+/**
+ * Keep only findings that can pass draft validation after truncation salvage.
+ * Incomplete trailing objects (e.g. cut after realism_status) are dropped so
+ * complete siblings remain publishable.
+ */
 function pruneIncompleteFindings(value: unknown): unknown {
   if (!value || typeof value !== "object" || Array.isArray(value)) return value;
   const record = value as Record<string, unknown>;
@@ -207,18 +218,91 @@ function pruneIncompleteFindings(value: unknown): unknown {
   const findings = record.findings.filter((item) => {
     if (!item || typeof item !== "object" || Array.isArray(item)) return false;
     const finding = item as Record<string, unknown>;
-    return (
-      typeof finding.finding_id === "string" &&
-      finding.finding_id.trim().length > 0 &&
-      typeof finding.category === "string" &&
-      finding.category.trim().length > 0 &&
-      typeof finding.observation === "string" &&
-      finding.observation.trim().length > 0 &&
-      typeof finding.realism_status === "string" &&
-      finding.realism_status.trim().length > 0
+    if (
+      !nonEmptyString(finding.finding_id) ||
+      !nonEmptyString(finding.category) ||
+      !nonEmptyString(finding.title) ||
+      !nonEmptyString(finding.observation) ||
+      !nonEmptyString(finding.confidence) ||
+      !nonEmptyString(finding.severity) ||
+      !nonEmptyString(finding.realism_status) ||
+      !nonEmptyString(finding.recommendation) ||
+      !nonEmptyString(finding.recommendation_type) ||
+      !nonEmptyString(finding.preservation_note) ||
+      !nonEmptyString(finding.operational_impact) ||
+      !Array.isArray(finding.manuscript_evidence)
+    ) {
+      return false;
+    }
+    const realism = finding.realism_status;
+    const isNegative = (MILITARY_EXPERT_NEGATIVE_REALISM_STATUSES as readonly string[]).includes(
+      realism,
     );
+    if (isNegative) {
+      if (!Array.isArray(finding.manuscript_evidence) || finding.manuscript_evidence.length === 0) {
+        return false;
+      }
+      if (
+        !hasContraryEvidenceHandling({
+          contrary_evidence: Array.isArray(finding.contrary_evidence)
+            ? (finding.contrary_evidence as never)
+            : undefined,
+          uncertainty_note:
+            typeof finding.uncertainty_note === "string"
+              ? finding.uncertainty_note
+              : undefined,
+        })
+      ) {
+        return false;
+      }
+    }
+    return true;
   });
   return { ...record, findings };
+}
+
+function asStringArray(value: unknown): string[] {
+  return Array.isArray(value)
+    ? value.filter((item): item is string => typeof item === "string")
+    : [];
+}
+
+function coerceOverallRealismAssessment(
+  raw: unknown,
+  repairedTruncated: boolean,
+): MilitaryExpertReview["overall_realism_assessment"] {
+  const defaults: MilitaryExpertReview["overall_realism_assessment"] = {
+    conclusion: repairedTruncated
+      ? "Partial assessment — model output was truncated mid-response."
+      : "",
+    confidence: "medium",
+    primary_strengths: [],
+    primary_concerns: repairedTruncated
+      ? ["Response truncated before full assessment completed"]
+      : [],
+    preservation_priorities: [],
+  };
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    return defaults;
+  }
+  const record = raw as Record<string, unknown>;
+  const confidence =
+    record.confidence === "high" ||
+    record.confidence === "medium" ||
+    record.confidence === "low"
+      ? record.confidence
+      : defaults.confidence;
+  const primaryConcerns = asStringArray(record.primary_concerns);
+  return {
+    conclusion: nonEmptyString(record.conclusion)
+      ? record.conclusion
+      : defaults.conclusion,
+    confidence,
+    primary_strengths: asStringArray(record.primary_strengths),
+    primary_concerns:
+      primaryConcerns.length > 0 ? primaryConcerns : defaults.primary_concerns,
+    preservation_priorities: asStringArray(record.preservation_priorities),
+  };
 }
 
 function truncatedFailureMessage(finishReason?: string | null): string {
@@ -399,20 +483,10 @@ export function applyMilitaryExpertSystemOwnedFields(
   const definitionHash =
     militaryExpertRuntimeDefinition().runtime_versions.definition_hash;
 
-  const overall =
-    raw.overall_realism_assessment && typeof raw.overall_realism_assessment === "object"
-      ? (raw.overall_realism_assessment as MilitaryExpertReview["overall_realism_assessment"])
-      : {
-          conclusion: identity.repaired_truncated
-            ? "Partial assessment — model output was truncated mid-response."
-            : "",
-          confidence: "medium" as const,
-          primary_strengths: [],
-          primary_concerns: identity.repaired_truncated
-            ? ["Response truncated before full assessment completed"]
-            : [],
-          preservation_priorities: [],
-        };
+  const overall = coerceOverallRealismAssessment(
+    raw.overall_realism_assessment,
+    Boolean(identity.repaired_truncated),
+  );
 
   const summary =
     typeof raw.summary === "string" && raw.summary.trim()

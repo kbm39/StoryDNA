@@ -20,17 +20,95 @@ export interface MilitaryExpertRepairResult {
   repairs_applied: string[];
 }
 
+const LIVE_DEFAULT_STRENGTH =
+  "Operational depiction remains reviewable within the supplied excerpt scope.";
+const LIVE_DEFAULT_CONCLUSION =
+  "Mixed operational credibility; see findings for scope-limited concerns.";
+
 function softCleanup(review: MilitaryExpertReview): {
   review: MilitaryExpertReview;
   repairs_applied: string[];
 } {
   const repairs_applied: string[] = [];
-  const normalized = normalizeMilitaryExpertReview(review);
+  let working: MilitaryExpertReview = { ...review };
 
-  if (JSON.stringify(normalized.findings) !== JSON.stringify(review.findings ?? [])) {
+  const strengths = Array.isArray(working.strengths)
+    ? working.strengths.filter((item) => typeof item === "string" && item.trim())
+    : [];
+  if (strengths.length === 0) {
+    working = { ...working, strengths: [LIVE_DEFAULT_STRENGTH] };
+    repairs_applied.push("filled_empty_strengths");
+  } else if (strengths.length !== (working.strengths?.length ?? 0)) {
+    working = { ...working, strengths };
+    repairs_applied.push("filtered_strengths");
+  }
+
+  const overall = working.overall_realism_assessment ?? {
+    conclusion: "",
+    confidence: "medium" as const,
+    primary_strengths: [] as string[],
+    primary_concerns: [] as string[],
+    preservation_priorities: [] as string[],
+  };
+  const primaryStrengths = Array.isArray(overall.primary_strengths)
+    ? overall.primary_strengths.filter((item) => typeof item === "string")
+    : [];
+  const primaryConcerns = Array.isArray(overall.primary_concerns)
+    ? overall.primary_concerns.filter((item) => typeof item === "string")
+    : [];
+  const preservationPriorities = Array.isArray(overall.preservation_priorities)
+    ? overall.preservation_priorities.filter((item) => typeof item === "string")
+    : [];
+  const conclusion =
+    typeof overall.conclusion === "string" && overall.conclusion.trim()
+      ? overall.conclusion
+      : LIVE_DEFAULT_CONCLUSION;
+  if (
+    conclusion !== overall.conclusion ||
+    !Array.isArray(overall.primary_strengths) ||
+    !Array.isArray(overall.primary_concerns) ||
+    !Array.isArray(overall.preservation_priorities)
+  ) {
+    repairs_applied.push("coerced_overall_realism_fields");
+  }
+  working = {
+    ...working,
+    overall_realism_assessment: {
+      conclusion,
+      confidence:
+        overall.confidence === "high" ||
+        overall.confidence === "medium" ||
+        overall.confidence === "low"
+          ? overall.confidence
+          : "medium",
+      primary_strengths:
+        primaryStrengths.length > 0 ? primaryStrengths : [LIVE_DEFAULT_STRENGTH],
+      primary_concerns: primaryConcerns,
+      preservation_priorities: preservationPriorities,
+    },
+  };
+
+  if (!(typeof working.summary === "string" && working.summary.trim())) {
+    working = {
+      ...working,
+      summary: "Military Expert draft completed with limited summary coverage; see findings.",
+    };
+    repairs_applied.push("filled_empty_summary");
+  }
+  if (!(typeof working.next_step === "string" && working.next_step.trim())) {
+    working = {
+      ...working,
+      next_step: "Review findings and re-run with a tighter chapter/scene scope if needed.",
+    };
+    repairs_applied.push("filled_empty_next_step");
+  }
+
+  const normalized = normalizeMilitaryExpertReview(working);
+
+  if (JSON.stringify(normalized.findings) !== JSON.stringify(working.findings ?? [])) {
     repairs_applied.push("normalized_findings");
   }
-  if (normalized.summary !== (review.summary ?? "").trim()) {
+  if (normalized.summary !== (working.summary ?? "").trim()) {
     repairs_applied.push("trimmed_summary");
   }
   if (normalized.authoritative !== false) {

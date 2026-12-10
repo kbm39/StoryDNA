@@ -18,7 +18,10 @@ import {
   MILITARY_EXPERT_LIVE_HARD_CAP_USD,
   MILITARY_EXPERT_LIVE_MAX_EXCERPT_CHARS,
 } from "./live-constants.ts";
-import { extractFirstNChaptersOrTruncate } from "./live-hard-cap.ts";
+import {
+  extractFirstNChaptersOrTruncate,
+  extractSelectedChaptersOrTruncate,
+} from "./live-hard-cap.ts";
 import {
   applyMilitaryExpertSystemOwnedFields,
   buildMilitaryExpertLiveSystemPrompt,
@@ -99,10 +102,20 @@ export type LiveMilitaryExpertPipelineResult =
 
 export function excerptManuscriptForMilitaryExpertLive(
   manuscriptText: string,
-  args?: { chapters?: number; maxChars?: number },
+  args?: {
+    chapters?: number;
+    maxChars?: number;
+    chapterIndices?: readonly number[];
+  },
 ): string {
   const chapters = args?.chapters ?? MILITARY_EXPERT_LIVE_CHAPTERS;
   const maxChars = args?.maxChars ?? MILITARY_EXPERT_LIVE_MAX_EXCERPT_CHARS;
+  if (args?.chapterIndices && args.chapterIndices.length > 0) {
+    return extractSelectedChaptersOrTruncate(manuscriptText, args.chapterIndices, {
+      maxChapters: chapters,
+      maxChars,
+    });
+  }
   return extractFirstNChaptersOrTruncate(manuscriptText, chapters, maxChars);
 }
 
@@ -155,9 +168,17 @@ export async function runMilitaryExpertLivePipeline(args: {
     };
   }
 
+  const selectedCount = Array.isArray(request.chapter_indices)
+    ? request.chapter_indices.length
+    : 0;
+  const chapterBudget = Math.min(
+    MILITARY_EXPERT_LIVE_CHAPTERS,
+    Math.max(chaptersForMilitaryExpertReviewScope(reviewScope), selectedCount || 0),
+  );
   const excerpt = excerptManuscriptForMilitaryExpertLive(request.manuscript_text, {
-    chapters: chaptersForMilitaryExpertReviewScope(reviewScope),
+    chapters: chapterBudget,
     maxChars: maxExcerptCharsForMilitaryExpertReviewScope(reviewScope),
+    chapterIndices: request.chapter_indices,
   });
   const contractScope = contractReviewScopeForLive(reviewScope);
   const system = buildMilitaryExpertLiveSystemPrompt();

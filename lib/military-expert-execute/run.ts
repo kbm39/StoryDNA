@@ -17,6 +17,7 @@ import {
   type MilitaryExpertReview,
 } from "@/experts/military-expert/contracts.ts";
 import { isMilitaryExpertLiveExecutionAllowed } from "@/experts/military-expert/live-flags.ts";
+import { listMilitaryExpertChapterHeadings } from "@/experts/military-expert/live-hard-cap.ts";
 import { executeExpert } from "@/lib/execute-expert/execute.ts";
 import type { ExecuteExpertResult } from "@/lib/execute-expert/types.ts";
 import { isAllowedSecFetchSite } from "@/lib/line-editor-dry-draft/sec-fetch.ts";
@@ -37,6 +38,8 @@ export interface RunMilitaryExpertExecuteArgs {
   manuscriptId: unknown;
   ack: unknown;
   reviewScope: unknown;
+  /** Optional 0-based CHAPTER heading indices from the Execute UI. */
+  chapterIndices?: unknown;
   secFetchSite?: string | null;
   loadSnapshot?: (
     manuscriptId: string,
@@ -89,6 +92,80 @@ function parseReviewScope(
     };
   }
   return { ok: true, scope };
+}
+
+function parseChapterIndices(
+  value: unknown,
+  scope: MilitaryExpertExecuteReviewScope,
+  options?: { hasChapterHeadings?: boolean },
+):
+  | { ok: true; indices: number[] | undefined }
+  | {
+      ok: false;
+      code: "chapter_selection_required" | "chapter_selection_invalid";
+      message: string;
+    } {
+  const hasChapterHeadings = options?.hasChapterHeadings ?? true;
+  const requirePick =
+    hasChapterHeadings && (scope === "chapter" || scope === "scene");
+
+  if (value == null || value === "") {
+    if (requirePick) {
+      return {
+        ok: false,
+        code: "chapter_selection_required",
+        message:
+          "Select at least one chapter for chapter/scene ReviewScope before running Military Expert.",
+      };
+    }
+    // No CHAPTER headings (or book scope): fall back to truncated excerpt / first-N.
+    return { ok: true, indices: undefined };
+  }
+  if (!Array.isArray(value)) {
+    return {
+      ok: false,
+      code: "chapter_selection_invalid",
+      message: "Chapter selection must be an array of chapter indices.",
+    };
+  }
+  const indices: number[] = [];
+  for (const item of value) {
+    if (typeof item !== "number" || !Number.isInteger(item) || item < 0) {
+      return {
+        ok: false,
+        code: "chapter_selection_invalid",
+        message: "Chapter selection indices must be non-negative integers.",
+      };
+    }
+    indices.push(item);
+  }
+  const unique = [...new Set(indices)].sort((a, b) => a - b);
+  if (unique.length === 0) {
+    if (requirePick) {
+      return {
+        ok: false,
+        code: "chapter_selection_required",
+        message:
+          "Select at least one chapter for chapter/scene ReviewScope before running Military Expert.",
+      };
+    }
+    return { ok: true, indices: undefined };
+  }
+  if (scope === "scene" && unique.length !== 1) {
+    return {
+      ok: false,
+      code: "chapter_selection_invalid",
+      message: "Scene ReviewScope requires exactly one selected chapter.",
+    };
+  }
+  if ((scope === "book" || scope === "chapter") && unique.length > 2) {
+    return {
+      ok: false,
+      code: "chapter_selection_invalid",
+      message: `${scope === "book" ? "Book" : "Chapter"} ReviewScope allows at most 2 chapters under the live hard cap.`,
+    };
+  }
+  return { ok: true, indices: unique };
 }
 
 function findingsFromResult(
@@ -184,6 +261,16 @@ export async function runMilitaryExpertExecuteForManuscript(
   const loaded = await loader(manuscriptId);
   if (!isSnapshot(loaded)) return loaded;
 
+  const hasChapterHeadings =
+    listMilitaryExpertChapterHeadings(loaded.manuscript_text).length > 0;
+  const chapterResult = parseChapterIndices(args.chapterIndices, reviewScope, {
+    hasChapterHeadings,
+  });
+  if (!chapterResult.ok) {
+    return fail(chapterResult.code, chapterResult.message);
+  }
+  const chapterIndices = chapterResult.indices;
+
   const runExecute = args.execute ?? executeExpert;
   let result: ExecuteExpertResult;
   try {
@@ -200,6 +287,9 @@ export async function runMilitaryExpertExecuteForManuscript(
         series_order: loaded.series_order,
         prior_authoritative_manuscript_versions: [],
         review_scope: reviewScope,
+        ...(chapterIndices && chapterIndices.length > 0
+          ? { chapter_indices: chapterIndices }
+          : {}),
       },
       {
         pinned: {

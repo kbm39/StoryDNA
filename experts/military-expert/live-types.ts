@@ -50,6 +50,11 @@ export interface LiveMilitaryExpertRequest {
    * Defaults to "chapter". Cost ceiling still hard-caps excerpt size.
    */
   review_scope?: ReviewScope;
+  /**
+   * Optional 0-based CHAPTER heading indices chosen in the Execute UI.
+   * When omitted, live falls back to first-N chapters for the ReviewScope.
+   */
+  chapter_indices?: number[];
 }
 
 export interface LiveMilitaryExpertExecutionOptions

@@ -302,13 +302,17 @@ describe("expert catalog", () => {
     const action = read("app/actions/military-expert-execute.ts");
     const runner = read("lib/military-expert-execute/run.ts");
     assert.match(panel, /executeMilitaryExpertAction/);
+    assert.match(panel, /listMilitaryExpertChaptersAction/);
     assert.match(panel, /ReviewScope/);
+    assert.match(panel, /selectedChapterIndices/);
     assert.match(panel, /MILITARY_EXPERT_EXECUTE_ACK/);
     assert.match(panel, /realism_status/);
     assert.match(panel, /operational_impact/);
     assert.match(action, /runMilitaryExpertExecuteForManuscript/);
+    assert.match(action, /listMilitaryExpertChaptersAction/);
     assert.match(runner, /executeExpert/);
     assert.match(runner, /review_scope/);
+    assert.match(runner, /chapter_indices/);
     assert.match(runner, /mode: "live"/);
   });
 

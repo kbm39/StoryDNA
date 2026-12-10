@@ -267,6 +267,13 @@ function asStringArray(value: unknown): string[] {
     : [];
 }
 
+/** Live-safe placeholders when the model omits required overall_realism fields. */
+export const MILITARY_EXPERT_LIVE_DEFAULT_STRENGTH =
+  "Operational depiction remains reviewable within the supplied excerpt scope.";
+
+export const MILITARY_EXPERT_LIVE_DEFAULT_CONCLUSION =
+  "Mixed operational credibility; see findings for scope-limited concerns.";
+
 function coerceOverallRealismAssessment(
   raw: unknown,
   repairedTruncated: boolean,
@@ -274,9 +281,11 @@ function coerceOverallRealismAssessment(
   const defaults: MilitaryExpertReview["overall_realism_assessment"] = {
     conclusion: repairedTruncated
       ? "Partial assessment — model output was truncated mid-response."
-      : "",
+      : MILITARY_EXPERT_LIVE_DEFAULT_CONCLUSION,
     confidence: "medium",
-    primary_strengths: [],
+    primary_strengths: repairedTruncated
+      ? []
+      : [MILITARY_EXPERT_LIVE_DEFAULT_STRENGTH],
     primary_concerns: repairedTruncated
       ? ["Response truncated before full assessment completed"]
       : [],
@@ -293,12 +302,14 @@ function coerceOverallRealismAssessment(
       ? record.confidence
       : defaults.confidence;
   const primaryConcerns = asStringArray(record.primary_concerns);
+  const primaryStrengths = asStringArray(record.primary_strengths);
   return {
     conclusion: nonEmptyString(record.conclusion)
       ? record.conclusion
       : defaults.conclusion,
     confidence,
-    primary_strengths: asStringArray(record.primary_strengths),
+    primary_strengths:
+      primaryStrengths.length > 0 ? primaryStrengths : defaults.primary_strengths,
     primary_concerns:
       primaryConcerns.length > 0 ? primaryConcerns : defaults.primary_concerns,
     preservation_priorities: asStringArray(record.preservation_priorities),
@@ -442,6 +453,8 @@ export function buildMilitaryExpertLiveSystemPrompt(): string {
     "authoritative must be false or omitted (StoryDNA forces non-authoritative).",
     "Every material finding needs manuscript_evidence with a short excerpt and locator when possible.",
     "Every negative finding MUST include contrary_evidence (evidence objects, or [] with an explicit no-contrary uncertainty_note).",
+    "strengths must be a non-empty string array naming specific credible military depictions.",
+    "overall_realism_assessment.conclusion must be a non-empty string; include primary_strengths/primary_concerns arrays.",
     "Keep the JSON compact: prefer 3–8 high-signal findings, short excerpts (≤40 words), and concise summaries so the response finishes inside the token budget.",
     `Required top-level keys: ${MILITARY_EXPERT_MODEL_OUTPUT_KEYS.join(", ")}.`,
   ].join("\n");
@@ -483,35 +496,54 @@ export function applyMilitaryExpertSystemOwnedFields(
   const definitionHash =
     militaryExpertRuntimeDefinition().runtime_versions.definition_hash;
 
+  const overallRaw =
+    raw.overall_realism_assessment &&
+    typeof raw.overall_realism_assessment === "object" &&
+    !Array.isArray(raw.overall_realism_assessment)
+      ? (raw.overall_realism_assessment as Record<string, unknown>)
+      : null;
   const overall = coerceOverallRealismAssessment(
     raw.overall_realism_assessment,
     Boolean(identity.repaired_truncated),
   );
 
-  const summary =
-    typeof raw.summary === "string" && raw.summary.trim()
-      ? raw.summary
-      : identity.repaired_truncated
-        ? "Partial Military Expert draft — provider output was truncated."
-        : "";
+  const hadSummary = typeof raw.summary === "string" && Boolean(raw.summary.trim());
+  const hadNextStep = typeof raw.next_step === "string" && Boolean(raw.next_step.trim());
+  const hadConclusion = Boolean(overallRaw && nonEmptyString(overallRaw.conclusion));
 
-  const nextStep =
-    typeof raw.next_step === "string" && raw.next_step.trim()
-      ? raw.next_step
-      : identity.repaired_truncated
-        ? "Review salvaged findings; re-run with chapter/scene scope if more coverage is needed."
-        : "";
+  const summary = hadSummary
+    ? (raw.summary as string)
+    : identity.repaired_truncated
+      ? "Partial Military Expert draft — provider output was truncated."
+      : "Military Expert draft completed with limited summary coverage; see findings.";
+
+  const nextStep = hadNextStep
+    ? (raw.next_step as string)
+    : identity.repaired_truncated
+      ? "Review salvaged findings; re-run with chapter/scene scope if more coverage is needed."
+      : "Review findings and re-run with a tighter chapter/scene scope if needed.";
 
   const uncertainty =
     typeof raw.uncertainty_summary === "string" && raw.uncertainty_summary.trim()
       ? raw.uncertainty_summary
       : identity.repaired_truncated
         ? "Model JSON was truncated (likely max_tokens); findings may be incomplete."
-        : "";
+        : "Model omitted uncertainty_summary; residual scope uncertainty may remain.";
 
-  const strengths = Array.isArray(raw.strengths)
-    ? raw.strengths.filter((item): item is string => typeof item === "string")
+  const strengthsRaw = Array.isArray(raw.strengths)
+    ? raw.strengths.filter(
+        (item): item is string => typeof item === "string" && Boolean(item.trim()),
+      )
     : [];
+  const strengths =
+    strengthsRaw.length > 0
+      ? strengthsRaw
+      : identity.repaired_truncated
+        ? ["Partial draft recovered after truncated model output"]
+        : [MILITARY_EXPERT_LIVE_DEFAULT_STRENGTH];
+
+  const softFilledMissingFields =
+    strengthsRaw.length === 0 || !hadSummary || !hadNextStep || !hadConclusion;
 
   return {
     schema: MILITARY_EXPERT_REVIEW_SCHEMA,
@@ -522,17 +554,12 @@ export function applyMilitaryExpertSystemOwnedFields(
     manuscript_version_id: identity.manuscript_version_id,
     content_hash: identity.content_hash,
     review_scope: identity.review_scope ?? "sample",
-    review_status: identity.repaired_truncated
+    review_status: identity.repaired_truncated || softFilledMissingFields
       ? "partial"
       : ((raw.review_status as MilitaryExpertReview["review_status"]) ?? "complete"),
     authoritative: false,
     summary,
-    strengths:
-      strengths.length > 0
-        ? strengths
-        : identity.repaired_truncated
-          ? ["Partial draft recovered after truncated model output"]
-          : [],
+    strengths,
     findings: Array.isArray(raw.findings)
       ? (raw.findings as MilitaryExpertReview["findings"])
       : [],

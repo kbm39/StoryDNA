@@ -26,10 +26,10 @@ import {
 } from "./contracts.ts";
 
 export const LINE_EDITOR_GENERATION_PROFILE_ID = "line_review_v1_certified" as const;
-export const LINE_EDITOR_PROMPT_VERSION = "line_editor_prompt@v1-certified" as const;
-export const LINE_EDITOR_VALIDATOR_VERSION = "line_editor_validators@v1-certified" as const;
-export const LINE_EDITOR_REPAIR_VERSION = "line_editor_repair@v1-certified" as const;
-export const LINE_EDITOR_NORMALIZATION_VERSION = "line_editor_normalization@v1-certified" as const;
+export const LINE_EDITOR_PROMPT_VERSION = "line_editor_prompt@v1.1-certified" as const;
+export const LINE_EDITOR_VALIDATOR_VERSION = "line_editor_validators@v1.1-certified" as const;
+export const LINE_EDITOR_REPAIR_VERSION = "line_editor_repair@v1.1-certified" as const;
+export const LINE_EDITOR_NORMALIZATION_VERSION = "line_editor_normalization@v1.1-certified" as const;
 export const LINE_EDITOR_PASSAGE_VERIFICATION_VERSION = "line_editor_passage@v1-certified" as const;
 export const LINE_EDITOR_PUBLISHING_VERSION = "publish_line_editor_review_draft@v1-certified" as const;
 export const LINE_EDITOR_EXPORT_VERSION = "line_editor_export@v1-certified" as const;

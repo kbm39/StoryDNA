@@ -46,6 +46,10 @@ function okResult(overrides?: Partial<ExecuteExpertResult>): ExecuteExpertResult
         severity: "medium",
         observation: "Opening image is strong.",
         recommendation: "Keep the sensory beat.",
+        suggested_alternatives: [
+          "Keep the sensory beat; cut the summary that follows.",
+          "Lead with the concrete image, then the reaction.",
+        ],
         success_criterion: null,
         priority_rank: 1,
       },
@@ -150,6 +154,7 @@ describe("runLineEditorExecuteForManuscript", () => {
         assert.equal(result.review_scope, "dialogue");
         assert.equal(result.findings.length, 1);
         assert.equal(result.findings[0]?.observation, "Opening image is strong.");
+        assert.equal(result.findings[0]?.suggested_alternatives.length, 2);
         assert.equal(result.used_handoff_brief, false);
         assert.equal(result.draft_review_id, "dddddddd-eeee-ffff-aaaa-bbbbbbbbbbbb");
       }

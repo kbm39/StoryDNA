@@ -66,6 +66,7 @@ function findingReadModel(finding: LineEditorFinding) {
     confidence: finding.confidence,
     observation: finding.observation,
     recommendation: finding.recommendation,
+    suggested_alternatives: finding.suggested_alternatives ?? [],
     success_criterion: finding.success_criterion,
     priority_rank: finding.priority_rank,
     source_issue_id: finding.source_issue_id,

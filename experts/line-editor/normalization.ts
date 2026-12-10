@@ -46,12 +46,24 @@ function normalizeFinding(finding: LineEditorFinding, index: number): LineEditor
     finding.finding_id?.trim() ||
     `${finding.issue_type}:${finding.title.trim().toLowerCase().replace(/\s+/g, "-")}:${index + 1}`;
 
+  const recommendation = trim(finding.recommendation);
+  const suggestedAlternatives = (finding.suggested_alternatives ?? [])
+    .filter((item): item is string => typeof item === "string")
+    .map((item) => trim(item))
+    .filter(Boolean);
+
   return {
     ...finding,
     finding_id: stableId,
     title: trim(finding.title),
     observation: trim(finding.observation),
-    recommendation: trim(finding.recommendation),
+    recommendation,
+    suggested_alternatives:
+      suggestedAlternatives.length > 0
+        ? suggestedAlternatives
+        : recommendation
+          ? [recommendation]
+          : [],
     success_criterion: trim(finding.success_criterion) || null,
     source_issue_id: trim(finding.source_issue_id) || null,
     severity: normalizeSeverity(finding.severity),

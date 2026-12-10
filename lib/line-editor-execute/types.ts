@@ -29,6 +29,7 @@ export interface LineEditorExecuteFindingView {
   severity: string | null;
   observation: string;
   recommendation: string | null;
+  suggested_alternatives: string[];
   success_criterion: string | null;
   priority_rank: number | null;
 }

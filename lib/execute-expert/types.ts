@@ -262,6 +262,7 @@ export interface LineEditorFindingReadModel {
   confidence: string;
   observation: string;
   recommendation: string;
+  suggested_alternatives: string[];
   success_criterion: string | null;
   priority_rank: number;
   source_issue_id: string | null;

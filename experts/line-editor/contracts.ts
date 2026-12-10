@@ -117,6 +117,11 @@ export interface LineEditorFinding {
   manuscript_evidence: LineEditorEvidenceRecord[];
   recommendation: string;
   recommendation_type: LineRecommendationType;
+  /**
+   * Concrete rewrite / fix options for the identified issue (not diagnosis alone).
+   * At least one non-empty alternative is required on every finding.
+   */
+  suggested_alternatives: string[];
   success_criterion: string | null;
   priority_rank: number;
   source_issue_id: string | null;

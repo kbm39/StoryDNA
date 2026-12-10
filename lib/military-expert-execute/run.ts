@@ -17,6 +17,7 @@ import {
   type MilitaryExpertReview,
 } from "@/experts/military-expert/contracts.ts";
 import { isMilitaryExpertLiveExecutionAllowed } from "@/experts/military-expert/live-flags.ts";
+import { listMilitaryExpertChapterHeadings } from "@/experts/military-expert/live-hard-cap.ts";
 import { executeExpert } from "@/lib/execute-expert/execute.ts";
 import type { ExecuteExpertResult } from "@/lib/execute-expert/types.ts";
 import { isAllowedSecFetchSite } from "@/lib/line-editor-dry-draft/sec-fetch.ts";
@@ -96,6 +97,7 @@ function parseReviewScope(
 function parseChapterIndices(
   value: unknown,
   scope: MilitaryExpertExecuteReviewScope,
+  options?: { hasChapterHeadings?: boolean },
 ):
   | { ok: true; indices: number[] | undefined }
   | {
@@ -103,8 +105,12 @@ function parseChapterIndices(
       code: "chapter_selection_required" | "chapter_selection_invalid";
       message: string;
     } {
+  const hasChapterHeadings = options?.hasChapterHeadings ?? true;
+  const requirePick =
+    hasChapterHeadings && (scope === "chapter" || scope === "scene");
+
   if (value == null || value === "") {
-    if (scope === "chapter" || scope === "scene") {
+    if (requirePick) {
       return {
         ok: false,
         code: "chapter_selection_required",
@@ -112,6 +118,7 @@ function parseChapterIndices(
           "Select at least one chapter for chapter/scene ReviewScope before running Military Expert.",
       };
     }
+    // No CHAPTER headings (or book scope): fall back to truncated excerpt / first-N.
     return { ok: true, indices: undefined };
   }
   if (!Array.isArray(value)) {
@@ -134,7 +141,7 @@ function parseChapterIndices(
   }
   const unique = [...new Set(indices)].sort((a, b) => a - b);
   if (unique.length === 0) {
-    if (scope === "chapter" || scope === "scene") {
+    if (requirePick) {
       return {
         ok: false,
         code: "chapter_selection_required",
@@ -142,7 +149,6 @@ function parseChapterIndices(
           "Select at least one chapter for chapter/scene ReviewScope before running Military Expert.",
       };
     }
-    // Book may omit picks and fall back to first-N chapters.
     return { ok: true, indices: undefined };
   }
   if (scope === "scene" && unique.length !== 1) {
@@ -232,12 +238,6 @@ export async function runMilitaryExpertExecuteForManuscript(
   }
   const reviewScope = scopeResult.scope;
 
-  const chapterResult = parseChapterIndices(args.chapterIndices, reviewScope);
-  if (!chapterResult.ok) {
-    return fail(chapterResult.code, chapterResult.message);
-  }
-  const chapterIndices = chapterResult.indices;
-
   if (!isMilitaryExpertLiveExecutionAllowed()) {
     return fail(
       "live_disabled",
@@ -260,6 +260,16 @@ export async function runMilitaryExpertExecuteForManuscript(
     });
   const loaded = await loader(manuscriptId);
   if (!isSnapshot(loaded)) return loaded;
+
+  const hasChapterHeadings =
+    listMilitaryExpertChapterHeadings(loaded.manuscript_text).length > 0;
+  const chapterResult = parseChapterIndices(args.chapterIndices, reviewScope, {
+    hasChapterHeadings,
+  });
+  if (!chapterResult.ok) {
+    return fail(chapterResult.code, chapterResult.message);
+  }
+  const chapterIndices = chapterResult.indices;
 
   const runExecute = args.execute ?? executeExpert;
   let result: ExecuteExpertResult;

@@ -329,6 +329,9 @@ export async function executeExpert(
             request.prior_authoritative_manuscript_versions,
           dry_run_scenario: request.dry_run_scenario,
           review_scope: request.review_scope,
+          ...(Array.isArray(request.chapter_indices) && request.chapter_indices.length > 0
+            ? { chapter_indices: request.chapter_indices }
+            : {}),
         },
         options: {
           ...merged,

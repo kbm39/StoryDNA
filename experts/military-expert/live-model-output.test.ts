@@ -165,4 +165,54 @@ describe("Military Expert live JSON extract / truncation repair", () => {
     assert.ok(Array.isArray(review.overall_realism_assessment.preservation_priorities));
     assert.equal(review.review_status, "partial");
   });
+
+  it("soft-fills empty strengths and overall_realism on complete (non-truncated) parse", () => {
+    const review = applyMilitaryExpertSystemOwnedFields(
+      {
+        summary: "Mixed operational credibility with concerns.",
+        strengths: [],
+        findings: [],
+        overall_realism_assessment: {
+          confidence: "medium",
+          // conclusion + primary_* omitted — must not hard-fail live validate
+        },
+        next_step: "Revise rank references.",
+      },
+      {
+        manuscript_id: "ms",
+        manuscript_version_id: "mv",
+        content_hash: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        repaired_truncated: false,
+      },
+    );
+    assert.ok(review.strengths.length > 0);
+    assert.match(review.strengths[0]!, /Operational depiction/i);
+    assert.ok(review.overall_realism_assessment.conclusion.trim());
+    assert.ok(Array.isArray(review.overall_realism_assessment.primary_strengths));
+    assert.ok(review.overall_realism_assessment.primary_strengths.length > 0);
+    assert.equal(review.review_status, "partial");
+  });
+
+  it("soft-fills missing strengths field (not just empty array)", () => {
+    const review = applyMilitaryExpertSystemOwnedFields(
+      {
+        summary: "Credible command scenes with one concern.",
+        findings: [],
+        overall_realism_assessment: {
+          conclusion: "Mixed operational credibility.",
+          confidence: "medium",
+          primary_strengths: ["Command"],
+          primary_concerns: ["Timing"],
+          preservation_priorities: [],
+        },
+        next_step: "Confirm extraction timeline.",
+      },
+      {
+        manuscript_id: "ms",
+        manuscript_version_id: "mv",
+        content_hash: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      },
+    );
+    assert.ok(review.strengths.length > 0);
+  });
 });

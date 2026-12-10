@@ -37,6 +37,8 @@ export interface RunMilitaryExpertExecuteArgs {
   manuscriptId: unknown;
   ack: unknown;
   reviewScope: unknown;
+  /** Optional 0-based CHAPTER heading indices from the Execute UI. */
+  chapterIndices?: unknown;
   secFetchSite?: string | null;
   loadSnapshot?: (
     manuscriptId: string,
@@ -89,6 +91,75 @@ function parseReviewScope(
     };
   }
   return { ok: true, scope };
+}
+
+function parseChapterIndices(
+  value: unknown,
+  scope: MilitaryExpertExecuteReviewScope,
+):
+  | { ok: true; indices: number[] | undefined }
+  | {
+      ok: false;
+      code: "chapter_selection_required" | "chapter_selection_invalid";
+      message: string;
+    } {
+  if (value == null || value === "") {
+    if (scope === "chapter" || scope === "scene") {
+      return {
+        ok: false,
+        code: "chapter_selection_required",
+        message:
+          "Select at least one chapter for chapter/scene ReviewScope before running Military Expert.",
+      };
+    }
+    return { ok: true, indices: undefined };
+  }
+  if (!Array.isArray(value)) {
+    return {
+      ok: false,
+      code: "chapter_selection_invalid",
+      message: "Chapter selection must be an array of chapter indices.",
+    };
+  }
+  const indices: number[] = [];
+  for (const item of value) {
+    if (typeof item !== "number" || !Number.isInteger(item) || item < 0) {
+      return {
+        ok: false,
+        code: "chapter_selection_invalid",
+        message: "Chapter selection indices must be non-negative integers.",
+      };
+    }
+    indices.push(item);
+  }
+  const unique = [...new Set(indices)].sort((a, b) => a - b);
+  if (unique.length === 0) {
+    if (scope === "chapter" || scope === "scene") {
+      return {
+        ok: false,
+        code: "chapter_selection_required",
+        message:
+          "Select at least one chapter for chapter/scene ReviewScope before running Military Expert.",
+      };
+    }
+    // Book may omit picks and fall back to first-N chapters.
+    return { ok: true, indices: undefined };
+  }
+  if (scope === "scene" && unique.length !== 1) {
+    return {
+      ok: false,
+      code: "chapter_selection_invalid",
+      message: "Scene ReviewScope requires exactly one selected chapter.",
+    };
+  }
+  if ((scope === "book" || scope === "chapter") && unique.length > 2) {
+    return {
+      ok: false,
+      code: "chapter_selection_invalid",
+      message: `${scope === "book" ? "Book" : "Chapter"} ReviewScope allows at most 2 chapters under the live hard cap.`,
+    };
+  }
+  return { ok: true, indices: unique };
 }
 
 function findingsFromResult(
@@ -161,6 +232,12 @@ export async function runMilitaryExpertExecuteForManuscript(
   }
   const reviewScope = scopeResult.scope;
 
+  const chapterResult = parseChapterIndices(args.chapterIndices, reviewScope);
+  if (!chapterResult.ok) {
+    return fail(chapterResult.code, chapterResult.message);
+  }
+  const chapterIndices = chapterResult.indices;
+
   if (!isMilitaryExpertLiveExecutionAllowed()) {
     return fail(
       "live_disabled",
@@ -200,6 +277,9 @@ export async function runMilitaryExpertExecuteForManuscript(
         series_order: loaded.series_order,
         prior_authoritative_manuscript_versions: [],
         review_scope: reviewScope,
+        ...(chapterIndices && chapterIndices.length > 0
+          ? { chapter_indices: chapterIndices }
+          : {}),
       },
       {
         pinned: {

@@ -1,7 +1,11 @@
 "use client";
 
-import { useState, useTransition } from "react";
-import { executeMilitaryExpertAction } from "@/app/actions/military-expert-execute.ts";
+import { useEffect, useState, useTransition } from "react";
+import {
+  executeMilitaryExpertAction,
+  listMilitaryExpertChaptersAction,
+  type MilitaryExpertChapterOption,
+} from "@/app/actions/military-expert-execute.ts";
 import {
   MILITARY_EXPERT_EXECUTE_ACK,
   MILITARY_EXPERT_EXECUTE_DEFAULT_REVIEW_SCOPE,
@@ -12,10 +16,14 @@ import {
 import type { MilitaryExpertExecuteUiResult } from "@/lib/military-expert-execute/types.ts";
 
 const SCOPE_HELP: Record<MilitaryExpertExecuteReviewScope, string> = {
-  book: "Up to 2 CHAPTER headings (or truncated excerpt), hard-capped ≤ $2.",
-  chapter: "First CHAPTER heading (or truncated excerpt), hard-capped ≤ $2.",
-  scene: "Shorter scene-sized excerpt, hard-capped ≤ $2.",
+  book: "Up to 2 CHAPTER headings (or truncated excerpt), hard-capped ≤ $2. Pick chapters or use the first two.",
+  chapter: "Choose one or two CHAPTER headings to review, hard-capped ≤ $2.",
+  scene: "Choose one CHAPTER; a shorter scene-sized excerpt is used, hard-capped ≤ $2.",
 };
+
+function maxSelectableChapters(scope: MilitaryExpertExecuteReviewScope): number {
+  return scope === "scene" ? 1 : 2;
+}
 
 export default function ExecuteMilitaryExpertPanel({
   manuscriptId,
@@ -26,8 +34,69 @@ export default function ExecuteMilitaryExpertPanel({
     MILITARY_EXPERT_EXECUTE_DEFAULT_REVIEW_SCOPE,
   );
   const [ackChecked, setAckChecked] = useState(false);
+  const [chapters, setChapters] = useState<MilitaryExpertChapterOption[]>([]);
+  const [chaptersError, setChaptersError] = useState<string | null>(null);
+  const [chaptersLoading, setChaptersLoading] = useState(true);
+  const [selectedChapterIndices, setSelectedChapterIndices] = useState<number[]>([]);
   const [result, setResult] = useState<MilitaryExpertExecuteUiResult | null>(null);
   const [pending, startTransition] = useTransition();
+
+  useEffect(() => {
+    let cancelled = false;
+    setChaptersLoading(true);
+    void listMilitaryExpertChaptersAction(manuscriptId).then((response) => {
+      if (cancelled) return;
+      setChaptersLoading(false);
+      if (!response.ok) {
+        setChapters([]);
+        setChaptersError(response.error_message);
+        return;
+      }
+      setChapters(response.chapters);
+      setChaptersError(null);
+      // Default: first chapter for chapter/scene; first two for book when available.
+      if (response.chapters.length > 0) {
+        setSelectedChapterIndices(
+          response.chapters.slice(0, 1).map((chapter) => chapter.index),
+        );
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [manuscriptId]);
+
+  function onScopeChange(scope: MilitaryExpertExecuteReviewScope) {
+    setReviewScope(scope);
+    if (chapters.length === 0) {
+      setSelectedChapterIndices([]);
+      return;
+    }
+    const max = maxSelectableChapters(scope);
+    setSelectedChapterIndices((prev) => {
+      if (prev.length === 0) {
+        return chapters.slice(0, Math.min(max, chapters.length)).map((c) => c.index);
+      }
+      return prev.slice(0, max);
+    });
+  }
+
+  function toggleChapter(index: number) {
+    if (!reviewScope) return;
+    const max = maxSelectableChapters(reviewScope);
+    setSelectedChapterIndices((prev) => {
+      if (reviewScope === "scene") {
+        return [index];
+      }
+      if (prev.includes(index)) {
+        return prev.filter((item) => item !== index);
+      }
+      if (prev.length >= max) {
+        return [...prev.slice(1), index];
+      }
+      return [...prev, index].sort((a, b) => a - b);
+    });
+  }
 
   function run() {
     startTransition(async () => {
@@ -35,12 +104,24 @@ export default function ExecuteMilitaryExpertPanel({
         manuscriptId,
         reviewScope,
         ackChecked ? MILITARY_EXPERT_EXECUTE_ACK : "",
+        selectedChapterIndices,
       );
       setResult(next);
     });
   }
 
-  const canRun = Boolean(reviewScope) && ackChecked && !pending;
+  const chapterSelectionOk =
+    chapters.length === 0 ||
+    reviewScope === "book" ||
+    (reviewScope === "scene" && selectedChapterIndices.length === 1) ||
+    (reviewScope === "chapter" && selectedChapterIndices.length > 0);
+
+  const canRun =
+    Boolean(reviewScope) &&
+    ackChecked &&
+    !pending &&
+    !chaptersLoading &&
+    chapterSelectionOk;
 
   return (
     <div
@@ -54,8 +135,8 @@ export default function ExecuteMilitaryExpertPanel({
           </h3>
           <p className="mt-1 text-xs text-black/55 dark:text-white/55">
             Military Expert runs through Execute Expert — not Literary Agent Publishing Workflow.
-            Choose a ReviewScope, acknowledge spend, then run. Results are non-authoritative
-            drafts (≤ ${MILITARY_EXPERT_EXECUTE_HARD_CAP_USD}).
+            Choose a ReviewScope, pick chapters when available, acknowledge spend, then run.
+            Results are non-authoritative drafts (≤ ${MILITARY_EXPERT_EXECUTE_HARD_CAP_USD}).
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -84,7 +165,7 @@ export default function ExecuteMilitaryExpertPanel({
                 value={scope}
                 checked={reviewScope === scope}
                 disabled={pending}
-                onChange={() => setReviewScope(scope)}
+                onChange={() => onScopeChange(scope)}
                 className="accent-accent"
               />
               {scope}
@@ -99,6 +180,55 @@ export default function ExecuteMilitaryExpertPanel({
           <p className="mt-1.5 text-xs text-amber-800 dark:text-amber-200">
             Select a ReviewScope to enable Execute Military Expert.
           </p>
+        )}
+      </fieldset>
+
+      <fieldset className="mt-3">
+        <legend className="text-xs font-medium text-black/70 dark:text-white/70">
+          Chapters{" "}
+          <span className="font-normal text-black/45 dark:text-white/45">
+            {reviewScope === "scene"
+              ? "(pick one)"
+              : reviewScope === "book"
+                ? "(optional, up to 2)"
+                : "(required, up to 2)"}
+          </span>
+        </legend>
+        {chaptersLoading ? (
+          <p className="mt-2 text-xs text-black/50 dark:text-white/50">Loading chapters…</p>
+        ) : chaptersError ? (
+          <p className="mt-2 text-xs text-amber-800 dark:text-amber-200">{chaptersError}</p>
+        ) : chapters.length === 0 ? (
+          <p className="mt-2 text-xs text-black/50 dark:text-white/50">
+            No CHAPTER headings detected — Execute will use a truncated manuscript excerpt.
+          </p>
+        ) : (
+          <div className="mt-2 max-h-40 space-y-1.5 overflow-y-auto pr-1">
+            {chapters.map((chapter) => {
+              const checked = selectedChapterIndices.includes(chapter.index);
+              const inputType = reviewScope === "scene" ? "radio" : "checkbox";
+              return (
+                <label
+                  key={chapter.index}
+                  className="flex cursor-pointer items-center gap-2 text-sm text-black/80 dark:text-white/80"
+                >
+                  <input
+                    type={inputType}
+                    name={
+                      reviewScope === "scene"
+                        ? "military-expert-scene-chapter"
+                        : undefined
+                    }
+                    checked={checked}
+                    disabled={pending}
+                    onChange={() => toggleChapter(chapter.index)}
+                    className="accent-accent"
+                  />
+                  <span className="truncate">{chapter.title}</span>
+                </label>
+              );
+            })}
+          </div>
         )}
       </fieldset>
 

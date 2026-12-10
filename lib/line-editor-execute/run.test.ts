@@ -171,4 +171,28 @@ describe("runLineEditorExecuteForManuscript", () => {
     assert.equal(result.ok, false);
     if (!result.ok) assert.equal(result.error_code, "cross_site_forbidden");
   });
+
+  it("returns a panel error when executeExpert throws (provider/stream failure)", async () => {
+    const previous = process.env.ANTHROPIC_API_KEY;
+    process.env.ANTHROPIC_API_KEY = "sk-test-present";
+    try {
+      const result = await runLineEditorExecuteForManuscript({
+        manuscriptId: FIXTURE_MANUSCRIPT_ID,
+        ack: LINE_EDITOR_EXECUTE_ACK,
+        reviewScope: "chapter",
+        loadSnapshot: async () => SNAPSHOT,
+        execute: async () => {
+          throw new Error("Anthropic stream aborted mid-response");
+        },
+      });
+      assert.equal(result.ok, false);
+      if (!result.ok) {
+        assert.equal(result.error_code, "execute_failed");
+        assert.match(result.error_message, /Anthropic stream aborted/);
+      }
+    } finally {
+      if (previous === undefined) delete process.env.ANTHROPIC_API_KEY;
+      else process.env.ANTHROPIC_API_KEY = previous;
+    }
+  });
 });

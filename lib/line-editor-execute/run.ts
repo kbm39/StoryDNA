@@ -185,29 +185,40 @@ export async function runLineEditorExecuteForManuscript(
   if (!isSnapshot(loaded)) return loaded;
 
   const runExecute = args.execute ?? executeExpert;
-  const result = await runExecute(
-    {
-      expert_key: LINE_EDITOR_KEY,
-      expert_version_id: LINE_EDITOR_EXECUTE_EXPERT_VERSION_ID,
-      manuscript_id: loaded.manuscript_id,
-      manuscript_version_id: loaded.manuscript_version_id,
-      content_hash: loaded.content_hash,
-      mode: "live",
-      manuscript_text: loaded.manuscript_text,
-      series_id: loaded.series_id,
-      series_order: loaded.series_order,
-      prior_authoritative_manuscript_versions: [],
-      review_scope: reviewScope,
-      intake_brief: loaded.intake_brief ?? undefined,
-    },
-    {
-      pinned: {
+  let result: ExecuteExpertResult;
+  try {
+    result = await runExecute(
+      {
+        expert_key: LINE_EDITOR_KEY,
+        expert_version_id: LINE_EDITOR_EXECUTE_EXPERT_VERSION_ID,
         manuscript_id: loaded.manuscript_id,
         manuscript_version_id: loaded.manuscript_version_id,
         content_hash: loaded.content_hash,
+        mode: "live",
+        manuscript_text: loaded.manuscript_text,
+        series_id: loaded.series_id,
+        series_order: loaded.series_order,
+        prior_authoritative_manuscript_versions: [],
+        review_scope: reviewScope,
+        intake_brief: loaded.intake_brief ?? undefined,
       },
-    },
-  );
+      {
+        pinned: {
+          manuscript_id: loaded.manuscript_id,
+          manuscript_version_id: loaded.manuscript_version_id,
+          content_hash: loaded.content_hash,
+        },
+      },
+    );
+  } catch (error) {
+    // Provider/stream throws must stay in-panel — never reject the server action.
+    return fail(
+      "execute_failed",
+      error instanceof Error
+        ? error.message
+        : "Line Editor Execute Expert failed unexpectedly.",
+    );
+  }
 
   if (!result.ok) {
     const message =

@@ -26,11 +26,11 @@ export default function LineEditorComingSoonPanel({
       </div>
       <p className="mb-3 text-sm text-black/55 dark:text-white/55">
         Prioritized prose items routed from the Literary Agent review. Line Editor is certified and
-        selectable on Expert Team, but Expert Team Run does not start it — only Literary Agent
-        Publishing Workflow launches from that button. Live Execute Expert exists in the library
-        (hard-capped, non-authoritative) and is not surfaced here as a review column yet.
+        selectable on Expert Team. Run Literary Agent does not start it — check Line Editor above
+        and use Execute Line Editor (ReviewScope required, hard-capped ≤ $2, non-authoritative).
+        This intake panel is read-only context for that path.
         {dryDraftUiAllowed
-          ? " Local hard-capped dry drafts below are non-authoritative and are not saved as reviews."
+          ? " Local hard-capped dry drafts below are separate from Execute Expert and are not saved as reviews."
           : " Offline hard-capped dry drafts (`npm run draft:line-editor`) are non-authoritative CLI artifacts only."}
       </p>
       <p className="mb-4 text-xs text-black/45 dark:text-white/45">

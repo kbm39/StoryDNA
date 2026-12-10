@@ -23,6 +23,7 @@ import {
   createDefaultExpertSelection,
   hasLaunchableSelection,
   hasNonLiteraryAgentLaunchableSelection,
+  isLineEditorSelected,
   isLiteraryAgentSelected,
   listComingSoonExpertKeys,
   listSelectableExpertKeys,
@@ -169,15 +170,19 @@ describe("expert catalog", () => {
     assert.equal(shouldStartLiteraryAgentWorkflow(new Set(["developmental_editor"])), false);
   });
 
+  it("19c. Line Editor selection is detected for Execute Expert UI", () => {
+    assert.equal(isLineEditorSelected(createDefaultExpertSelection()), false);
+    assert.equal(isLineEditorSelected(new Set(["line_editor"])), true);
+    assert.equal(isLineEditorSelected(new Set(["literary_agent", "line_editor"])), true);
+  });
+
   it("20. existing Literary Agent production action remains the launch path", () => {
     const source = read("app/manuscripts/[id]/RunAgentReviewButton.tsx");
     assert.match(source, /await startLiteraryAgentPublishingWorkflow\(manuscriptId\)/);
     assert.match(source, /Run Literary Agent/);
     assert.match(source, /otherExpertsSelected/);
-    assert.match(
-      source,
-      /Starts Literary Agent Publishing Workflow only\. Other selected experts are not launched/,
-    );
+    assert.match(source, /lineEditorSelected/);
+    assert.match(source, /Execute Line Editor/);
     assert.doesNotMatch(source, /runFreshEditorialGeneration/);
     assert.doesNotMatch(source, /runExpertReview/);
     assert.doesNotMatch(source, /executeExpert/);
@@ -263,8 +268,23 @@ describe("expert catalog", () => {
     assert.match(section, /shouldStartLiteraryAgentWorkflow/);
     assert.match(section, /literaryAgentSelected/);
     assert.match(section, /otherExpertsSelected/);
+    assert.match(section, /isLineEditorSelected/);
+    assert.match(section, /ExecuteLineEditorPanel/);
     assert.doesNotMatch(section, /runFreshEditorialGeneration/);
     assert.doesNotMatch(section, /executeExpert/);
+  });
+
+  it("28b. Line Editor Execute Expert UI is wired separately from Run", () => {
+    const panel = read("app/manuscripts/[id]/ExecuteLineEditorPanel.tsx");
+    const action = read("app/actions/line-editor-execute.ts");
+    const runner = read("lib/line-editor-execute/run.ts");
+    assert.match(panel, /executeLineEditorAction/);
+    assert.match(panel, /ReviewScope/);
+    assert.match(panel, /LINE_EDITOR_EXECUTE_ACK/);
+    assert.match(action, /runLineEditorExecuteForManuscript/);
+    assert.match(runner, /executeExpert/);
+    assert.match(runner, /review_scope/);
+    assert.match(runner, /mode: "live"/);
   });
 
   it("29. executionAllowed remains false repository-wide", () => {

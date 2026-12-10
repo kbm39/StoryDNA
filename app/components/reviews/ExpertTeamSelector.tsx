@@ -157,9 +157,10 @@ export default function ExpertTeamSelector({
         Expert Team
       </h2>
       <p className="mt-2 max-w-3xl text-sm leading-relaxed text-black/70 dark:text-white/70">
-        Choose experts for this manuscript. Available experts may be selected now. Run starts
-        Literary Agent Publishing Workflow only — selecting Archivist, Developmental Editor, or
-        Line Editor does not launch those experts from this page yet.
+        Choose experts for this manuscript. Available experts may be selected now. Run Literary
+        Agent starts Publishing Workflow only. Selecting Line Editor opens Execute Line Editor
+        (ReviewScope + hard-capped Execute Expert) — it does not launch from the Literary Agent
+        button.
       </p>
 
       <div className="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
@@ -174,8 +175,9 @@ export default function ExpertTeamSelector({
       </div>
 
       <p className="mt-5 rounded-lg border border-black/10 bg-black/[0.02] px-4 py-3 text-sm text-black/65 dark:border-white/10 dark:bg-white/[0.03] dark:text-white/65">
-        Multi-expert Run and Editor-in-Chief synthesis are not enabled yet. After a Literary Agent
-        review completes, Developmental Editor intake appears below from the handoff plan.
+        Multi-expert Run and Editor-in-Chief synthesis are not enabled yet. Line Editor uses
+        Execute Expert when checked. After a Literary Agent review completes, Developmental and
+        Line Editor intake briefs appear below from the handoff plan.
       </p>
     </section>
   );

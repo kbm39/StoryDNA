@@ -237,6 +237,9 @@ export async function executeExpert(
           prior_authoritative_manuscript_versions:
             request.prior_authoritative_manuscript_versions,
           dry_run_scenario: request.dry_run_scenario,
+          ...(request.intake_brief
+            ? { intake_brief: request.intake_brief as never }
+            : {}),
         },
         options: {
           ...merged,
@@ -276,6 +279,9 @@ export async function executeExpert(
             request.prior_authoritative_manuscript_versions,
           dry_run_scenario: request.dry_run_scenario,
           review_scope: request.review_scope,
+          ...(request.intake_brief
+            ? { intake_brief: request.intake_brief as never }
+            : {}),
         },
         options: {
           ...merged,

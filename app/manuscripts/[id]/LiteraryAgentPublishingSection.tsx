@@ -11,8 +11,10 @@ import {
   createDefaultExpertSelection,
   hasLaunchableSelection,
   hasNonLiteraryAgentLaunchableSelection,
+  isLineEditorSelected,
   shouldStartLiteraryAgentWorkflow,
 } from "@/lib/expert-team-selection.ts";
+import ExecuteLineEditorPanel from "./ExecuteLineEditorPanel";
 import RunAgentReviewButton from "./RunAgentReviewButton";
 import PublishingWorkflowCard from "./PublishingWorkflowCard";
 
@@ -60,10 +62,14 @@ export default function LiteraryAgentPublishingSection({
         literaryAgentSelected={shouldStartLiteraryAgentWorkflow(selectedExperts)}
         hasLaunchableSelection={hasLaunchableSelection(selectedExperts)}
         otherExpertsSelected={hasNonLiteraryAgentLaunchableSelection(selectedExperts)}
+        lineEditorSelected={isLineEditorSelected(selectedExperts)}
         onWorkflowStarted={() => {
           router.refresh();
         }}
       />
+      {isLineEditorSelected(selectedExperts) ? (
+        <ExecuteLineEditorPanel manuscriptId={manuscriptId} />
+      ) : null}
     </>
   );
 }

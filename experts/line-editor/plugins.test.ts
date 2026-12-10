@@ -59,6 +59,37 @@ describe("Line Editor plugins", () => {
     );
   });
 
+  it("requires suggested_alternatives on findings and seeds them during repair", () => {
+    const definitionHash = lineEditorRuntimeDefinition().runtime_versions.definition_hash;
+    const withoutAlternatives = buildValidLineEditorReview({
+      definition_hash: definitionHash,
+      findings: [
+        {
+          ...buildValidLineEditorReview().findings[0]!,
+          suggested_alternatives: [],
+        },
+      ],
+    });
+    const rejected = validateLineEditorReview(withoutAlternatives, {
+      expectedDefinitionHash: definitionHash,
+    });
+    assert.equal(rejected.ok, false);
+    assert.ok(
+      rejected.errors.some((error) => /suggested_alternatives/i.test(error)),
+      rejected.errors.join("; "),
+    );
+
+    const repaired = repairLineEditorReview(withoutAlternatives, {
+      expectedDefinitionHash: definitionHash,
+    });
+    assert.equal(repaired.decision, "deterministic_cleanup_allowed");
+    assert.equal(repaired.validation.ok, true);
+    assert.ok((repaired.review.findings[0]?.suggested_alternatives.length ?? 0) >= 1);
+    assert.ok(
+      repaired.repairs_applied.includes("seeded_suggested_alternatives_from_recommendation"),
+    );
+  });
+
   it("allows ordinary revision-pass language without treating it as acquisition", () => {
     const definitionHash = lineEditorRuntimeDefinition().runtime_versions.definition_hash;
     const review = buildValidLineEditorReview({
@@ -114,6 +145,12 @@ describe("Line Editor plugins", () => {
     assert.equal(published.review.findings.length, 2);
     assert.equal(published.review.intake_brief_entry_count, 2);
     assert.equal(published.review.provenance.source, "literary_agent_handoff");
+    for (const finding of published.review.findings) {
+      assert.ok(
+        finding.suggested_alternatives.length >= 1,
+        `${finding.finding_id} missing suggested_alternatives`,
+      );
+    }
   });
 
   it("rejects draft publish when definition_hash does not match the runtime pin", () => {

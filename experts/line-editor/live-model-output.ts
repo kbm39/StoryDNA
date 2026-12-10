@@ -82,6 +82,8 @@ export function buildLineEditorLiveSystemPrompt(): string {
     "Do not assign commercial grades or acquisition decisions.",
     "authoritative must be false or omitted (StoryDNA forces non-authoritative).",
     "Every material finding needs manuscript_evidence with a short excerpt and locator when possible.",
+    "Every finding MUST include suggested_alternatives: a non-empty string array of concrete rewrites or fixes (actual replacement wording or precise edit steps), not diagnosis alone.",
+    "Prefer 1–3 suggested_alternatives per finding. Keep each alternative short and usable.",
     `Required top-level keys: ${LINE_EDITOR_MODEL_OUTPUT_KEYS.join(", ")}.`,
   ].join("\n");
 }
@@ -100,6 +102,11 @@ export function buildLineEditorLiveUserPrompt(args: {
 Editorial sections for guidance (do not emit markdown — emit JSON findings):
 ${sections}
 
+Each finding object should include:
+finding_id, issue_type, title, observation, severity, confidence, manuscript_evidence[],
+recommendation, recommendation_type, suggested_alternatives[] (required; concrete rewrites/fixes),
+success_criterion, priority_rank, source_issue_id, author_challenge_allowed=true.
+
 INTAKE BRIEF (${args.brief.entry_count} items)${
     args.brief.memo_recommendation
       ? ` · memo decision: ${args.brief.memo_recommendation}`
@@ -109,6 +116,7 @@ INTAKE BRIEF (${args.brief.entry_count} items)${
 ${intake || "(no intake items — assess prose, dialogue, and clarity from the excerpt)"}
 
 Stay inside line-editing scope. Do NOT perform developmental structural rewriting.
+Do not stop at diagnosis — every finding needs usable suggested_alternatives.
 
 MANUSCRIPT EXCERPT${args.title ? ` — ${args.title}` : ""}:
 

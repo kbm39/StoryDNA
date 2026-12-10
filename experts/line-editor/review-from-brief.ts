@@ -53,6 +53,46 @@ function mapRecommendationType(
   return "guidance_only";
 }
 
+function alternativesFromBriefEntry(entry: LineBrief["entries"][number]): string[] {
+  const criterion = entry.success_criterion?.trim();
+  const issue = entry.text.trim();
+  const alternatives: string[] = [];
+
+  if (criterion) {
+    alternatives.push(`Rewrite toward: ${criterion}`);
+  }
+
+  switch (entry.issue_type) {
+    case "dialogue":
+    case "voice":
+      alternatives.push(
+        "Give each speaker a distinct rhythm or diction under pressure (cut mirrored replies).",
+      );
+      break;
+    case "word_economy":
+    case "repetition":
+      alternatives.push("Cut the repeated label or filter and keep the strongest concrete image.");
+      break;
+    case "clarity":
+    case "rhythm":
+      alternatives.push("Split or reorder the sentence so the subject and action land first.");
+      break;
+    case "show_versus_tell":
+      alternatives.push("Replace the summary with one sensory action that carries the same beat.");
+      break;
+    case "prose":
+    default:
+      alternatives.push(
+        issue
+          ? `Try a lighter rewrite that preserves voice while fixing: ${issue.slice(0, 120)}`
+          : "Try the lightest rewrite that restores precision without flattening voice.",
+      );
+      break;
+  }
+
+  return [...new Set(alternatives.filter(Boolean))];
+}
+
 function findingFromBriefEntry(entry: LineBrief["entries"][number]): LineEditorFinding {
   const severity = mapSeverity(entry.severity);
   const title = entry.text.trim().slice(0, 120) || `Intake item ${entry.issue_id}`;
@@ -63,6 +103,9 @@ function findingFromBriefEntry(entry: LineBrief["entries"][number]): LineEditorF
   const successCriterion =
     entry.success_criterion?.trim() ||
     "The revised line keeps voice intact while clarifying the beat.";
+  const recommendation = entry.success_criterion?.trim()
+    ? `Revise until: ${entry.success_criterion.trim()}`
+    : "Clarify the line with the lightest edit that restores voice and precision.";
 
   return {
     finding_id: `handoff:${entry.issue_id}`,
@@ -78,10 +121,9 @@ function findingFromBriefEntry(entry: LineBrief["entries"][number]): LineEditorF
         verification_note: "Derived from Literary Agent handoff intake; passage not re-verified.",
       },
     ],
-    recommendation: entry.success_criterion?.trim()
-      ? `Revise until: ${entry.success_criterion.trim()}`
-      : "Clarify the line with the lightest edit that restores voice and precision.",
+    recommendation,
     recommendation_type: mapRecommendationType(entry.issue_type),
+    suggested_alternatives: alternativesFromBriefEntry(entry),
     success_criterion: successCriterion,
     priority_rank: entry.priority_rank,
     source_issue_id: entry.issue_id,

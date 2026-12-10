@@ -1,7 +1,8 @@
 /**
  * Deterministic Line Editor repair — no provider / paid repair execution.
  *
- * Safe cleanups only: trim, stable ids, excerpt truncation, severity aliases.
+ * Safe cleanups only: trim, stable ids, excerpt truncation, severity aliases,
+ * and seeding suggested_alternatives from recommendation when missing.
  * Structural or commercial-language failures are rejected (no model repair path).
  */
 
@@ -30,6 +31,14 @@ function softCleanup(review: LineEditorReview): {
 
   if (JSON.stringify(normalized.findings) !== JSON.stringify(review.findings ?? [])) {
     repairs_applied.push("normalized_findings");
+  }
+  const seededAlternatives = (normalized.findings ?? []).some((finding, index) => {
+    const before = review.findings?.[index]?.suggested_alternatives ?? [];
+    const after = finding.suggested_alternatives ?? [];
+    return before.length === 0 && after.length > 0;
+  });
+  if (seededAlternatives) {
+    repairs_applied.push("seeded_suggested_alternatives_from_recommendation");
   }
   if (normalized.summary !== (review.summary ?? "").trim()) {
     repairs_applied.push("trimmed_summary");

@@ -63,6 +63,17 @@ function validateFinding(finding: LineEditorFinding, index: number, errors: stri
   if (!finding.observation?.trim()) errors.push(`${prefix}: observation is required`);
   if (!finding.recommendation?.trim()) errors.push(`${prefix}: recommendation is required`);
 
+  const alternatives = finding.suggested_alternatives ?? [];
+  if (!Array.isArray(alternatives) || alternatives.length === 0) {
+    errors.push(`${prefix}: suggested_alternatives must include at least one concrete rewrite or fix`);
+  } else {
+    for (const [altIndex, alternative] of alternatives.entries()) {
+      if (typeof alternative !== "string" || !alternative.trim()) {
+        errors.push(`${prefix}.suggested_alternatives[${altIndex}]: must be a non-empty string`);
+      }
+    }
+  }
+
   if (finding.author_challenge_allowed !== true) {
     errors.push(`${prefix}: author_challenge_allowed must be true`);
   }
@@ -92,7 +103,12 @@ function validateFinding(finding: LineEditorFinding, index: number, errors: stri
     }
   }
 
-  const combined = [finding.title, finding.observation, finding.recommendation].join(" ");
+  const combined = [
+    finding.title,
+    finding.observation,
+    finding.recommendation,
+    ...(finding.suggested_alternatives ?? []),
+  ].join(" ");
   if (LETTER_GRADE_PATTERN.test(combined)) {
     errors.push(`${prefix}: letter grade language is not permitted`);
   }

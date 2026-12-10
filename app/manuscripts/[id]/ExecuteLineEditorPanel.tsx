@@ -216,6 +216,18 @@ export default function ExecuteLineEditorPanel({
                       {finding.recommendation}
                     </p>
                   )}
+                  {finding.suggested_alternatives.length > 0 && (
+                    <div className="mt-2">
+                      <p className="text-[11px] font-semibold uppercase tracking-wide text-black/50 dark:text-white/50">
+                        Suggested alternatives
+                      </p>
+                      <ul className="mt-1 list-disc space-y-1 pl-5 text-black/75 dark:text-white/75">
+                        {finding.suggested_alternatives.map((alternative) => (
+                          <li key={alternative}>{alternative}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
                 </li>
               ))}
             </ol>

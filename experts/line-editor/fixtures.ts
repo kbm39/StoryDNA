@@ -94,6 +94,10 @@ export function buildValidLineEditorReview(
         ],
         recommendation: "Restore character-specific speech under pressure.",
         recommendation_type: "clarify",
+        suggested_alternatives: [
+          '"Fine," she said, already turning away. "Then stop pretending this is about me."',
+          '"Fine," he muttered, jaw tight. "Say what you came to say."',
+        ],
         success_criterion: "Each speaker keeps a distinct register in conflict.",
         priority_rank: 1,
         source_issue_id: "fix-dialogue-pressure",
@@ -132,6 +136,7 @@ export function buildInvalidLineEditorReview(): LineEditorReview {
         manuscript_evidence: [],
         recommendation: "Offer representation.",
         recommendation_type: "clarify",
+        suggested_alternatives: ["Offer representation after a light polish."],
         success_criterion: null,
         priority_rank: 1,
         source_issue_id: null,
@@ -148,6 +153,7 @@ export const LINE_EDITOR_CERTIFICATION_GATES = [
   "no_letter_grades",
   "no_acquisition_language",
   "evidence_required_on_findings",
+  "suggested_alternatives_required",
   "invalid_commercial_review_fails_closed",
 ] as const;
 
@@ -190,6 +196,10 @@ export const LINE_EDITOR_CERTIFICATION_FIXTURES: readonly LineEditorCertificatio
             ],
             recommendation: "Cut the filter and keep the image.",
             recommendation_type: "tighten",
+            suggested_alternatives: [
+              "She could see the harbor lights again.",
+              "Harbor lights flickered back into view.",
+            ],
             success_criterion: "Quiet beats stay vivid without filter padding.",
             priority_rank: 1,
             source_issue_id: "fix-filter-words",
@@ -237,7 +247,40 @@ export const LINE_EDITOR_CERTIFICATION_FIXTURES: readonly LineEditorCertificatio
             manuscript_evidence: [],
             recommendation: "Cite a concrete exchange that loses distinction.",
             recommendation_type: "clarify",
+            suggested_alternatives: [
+              'Replace mirrored "Fine" replies with character-specific pressure lines.',
+            ],
             success_criterion: "Finding includes a located manuscript excerpt.",
+            priority_rank: 1,
+            source_issue_id: "fix-dialogue-pressure",
+            author_challenge_allowed: true,
+          },
+        ],
+      }),
+      expect_validation_ok: false,
+    },
+    {
+      id: "le-suggested-alternatives-required",
+      gate: "suggested_alternatives_required",
+      review: buildValidLineEditorReview({
+        findings: [
+          {
+            finding_id: "fixture-no-alternatives",
+            issue_type: "dialogue",
+            title: "Diagnosis without a rewrite",
+            observation: "Conflict exchanges share the same clipped register across speakers.",
+            severity: "high",
+            confidence: "high",
+            manuscript_evidence: [
+              {
+                excerpt: '"Fine," she said. "Fine," he said.',
+                locator: "Chapter 4",
+              },
+            ],
+            recommendation: "Restore character-specific speech under pressure.",
+            recommendation_type: "clarify",
+            suggested_alternatives: [],
+            success_criterion: "Each speaker keeps a distinct register in conflict.",
             priority_rank: 1,
             source_issue_id: "fix-dialogue-pressure",
             author_challenge_allowed: true,

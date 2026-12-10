@@ -107,6 +107,7 @@ RULES:
 - Stay inside line-editing scope (clarity, rhythm, dialogue, voice, word economy, show-versus-tell).
 - Do NOT assign commercial grades or acquisition decisions.
 - Do NOT perform developmental structural rewriting.
+- For every issue you identify, include one or more concrete suggested alternatives (rewrites or fixes), not diagnosis alone.
 - Prioritize the intake items below; cite the excerpt when possible.
 - Output markdown with these sections in order:
 

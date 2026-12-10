@@ -32,10 +32,11 @@ export const LINE_EDITOR: ReviewerDefinition = {
     voiceNotes: "Frame feedback as options with clear success criteria; cite manuscript evidence.",
   },
   communicationPhilosophy: [
-    "Evidence → reasoning → observation → recommendation.",
+    "Evidence → reasoning → observation → recommendation → concrete alternatives.",
     "Distinguish craft convention from authorial voice.",
     "Acknowledge strengths before weaknesses.",
     "Frame feedback as options, not mandates.",
+    "Every issue must include one or more concrete suggested alternatives (rewrites or fixes), not diagnosis alone.",
   ],
   revisionPermissions: {
     mayRevise: ["rewrite", "tighten", "expand", "comment_only"],
@@ -174,6 +175,7 @@ export const LINE_EDITOR: ReviewerDefinition = {
       "Stay within line-editing scope.",
       "Cite manuscript evidence for material findings.",
       "Do not produce acquisition decisions.",
+      "For every finding, include suggested_alternatives with at least one concrete rewrite or fix the author can try.",
     ],
   },
   recommendation: {

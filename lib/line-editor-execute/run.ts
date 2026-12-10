@@ -104,15 +104,22 @@ function findingsFromResult(
         severity?: string | null;
         observation?: string;
         recommendation?: string | null;
+        suggested_alternatives?: string[] | null;
         success_criterion?: string | null;
         priority_rank?: number | null;
       };
+      const alternatives = Array.isArray(f.suggested_alternatives)
+        ? f.suggested_alternatives.filter(
+            (item): item is string => typeof item === "string" && item.trim().length > 0,
+          )
+        : [];
       return {
         id: f.finding_id ?? f.id ?? "finding",
         issue_type: f.issue_type ?? "other",
         severity: f.severity ?? null,
         observation: f.observation ?? "",
         recommendation: f.recommendation ?? null,
+        suggested_alternatives: alternatives,
         success_criterion: f.success_criterion ?? null,
         priority_rank: f.priority_rank ?? null,
       };
@@ -121,16 +128,26 @@ function findingsFromResult(
 
   const readFindings = result.read_model?.findings;
   if (!readFindings) return [];
-  return readFindings.map((f) => ({
-    id: f.id,
-    issue_type: String((f as { issue_type?: string }).issue_type ?? "other"),
-    severity: (f as { severity?: string | null }).severity ?? null,
-    observation: String((f as { observation?: string }).observation ?? ""),
-    recommendation: (f as { recommendation?: string | null }).recommendation ?? null,
-    success_criterion:
-      (f as { success_criterion?: string | null }).success_criterion ?? null,
-    priority_rank: (f as { priority_rank?: number | null }).priority_rank ?? null,
-  }));
+  return readFindings.map((f) => {
+    const rawAlternatives = (f as { suggested_alternatives?: string[] | null })
+      .suggested_alternatives;
+    const alternatives = Array.isArray(rawAlternatives)
+      ? rawAlternatives.filter(
+          (item): item is string => typeof item === "string" && item.trim().length > 0,
+        )
+      : [];
+    return {
+      id: f.id,
+      issue_type: String((f as { issue_type?: string }).issue_type ?? "other"),
+      severity: (f as { severity?: string | null }).severity ?? null,
+      observation: String((f as { observation?: string }).observation ?? ""),
+      recommendation: (f as { recommendation?: string | null }).recommendation ?? null,
+      suggested_alternatives: alternatives,
+      success_criterion:
+        (f as { success_criterion?: string | null }).success_criterion ?? null,
+      priority_rank: (f as { priority_rank?: number | null }).priority_rank ?? null,
+    };
+  });
 }
 
 export async function runLineEditorExecuteForManuscript(

@@ -1,5 +1,6 @@
 /**
- * Military Expert draft ExpertRuntimeDefinition — not production-wired.
+ * Military Expert certified ExpertRuntimeDefinition — Expert Team selectable.
+ * Live Execute Expert is hard-capped (≤$2) and non-authoritative.
  */
 
 import {
@@ -26,14 +27,14 @@ import {
   MILITARY_EXPERT_VERSION,
 } from "./contracts.ts";
 
-export const MILITARY_EXPERT_GENERATION_PROFILE_ID = "military_review_v1_draft" as const;
-export const MILITARY_EXPERT_PROMPT_VERSION = "military_expert_prompt@v1-draft" as const;
-export const MILITARY_EXPERT_VALIDATOR_VERSION = "military_expert_validators@v1-draft" as const;
-export const MILITARY_EXPERT_REPAIR_VERSION = "military_expert_repair@v1-draft" as const;
-export const MILITARY_EXPERT_NORMALIZATION_VERSION = "military_expert_normalization@v1-draft" as const;
-export const MILITARY_EXPERT_PASSAGE_VERIFICATION_VERSION = "military_expert_passage@v1-draft" as const;
-export const MILITARY_EXPERT_PUBLISHING_VERSION = "publish_military_expert_review_draft@v1" as const;
-export const MILITARY_EXPERT_EXPORT_VERSION = "military_expert_export@v1-draft" as const;
+export const MILITARY_EXPERT_GENERATION_PROFILE_ID = "military_review_v1_certified" as const;
+export const MILITARY_EXPERT_PROMPT_VERSION = "military_expert_prompt@v1-certified" as const;
+export const MILITARY_EXPERT_VALIDATOR_VERSION = "military_expert_validators@v1-certified" as const;
+export const MILITARY_EXPERT_REPAIR_VERSION = "military_expert_repair@v1-certified" as const;
+export const MILITARY_EXPERT_NORMALIZATION_VERSION = "military_expert_normalization@v1-certified" as const;
+export const MILITARY_EXPERT_PASSAGE_VERIFICATION_VERSION = "military_expert_passage@v1-certified" as const;
+export const MILITARY_EXPERT_PUBLISHING_VERSION = "publish_military_expert_review_draft@v1-certified" as const;
+export const MILITARY_EXPERT_EXPORT_VERSION = "military_expert_export@v1-certified" as const;
 export const MILITARY_EXPERT_RUBRIC_VERSION = "none" as const;
 export const MILITARY_EXPERT_CONTRARY_EVIDENCE_VERSION = "disabled" as const;
 
@@ -48,7 +49,7 @@ function buildMilitaryExpertRuntimeDefinitionBase(): Omit<ExpertRuntimeDefinitio
     department: "Research",
     role: identity.role,
     purpose: identity.purpose,
-    enabled: false,
+    enabled: true,
 
     capabilities: ["military", "continuity"],
 
@@ -145,7 +146,8 @@ function buildMilitaryExpertRuntimeDefinitionBase(): Omit<ExpertRuntimeDefinitio
       candidateSchemaRef: "storydna/military_expert_candidate@v1",
     },
 
-    next_best_action: "Military Expert reviews are not yet available in production.",
+    next_best_action:
+      "Review Military Expert draft findings for operational realism.",
 
     action_item_mapping: {
       issueToActionItem: true,

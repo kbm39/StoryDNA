@@ -71,9 +71,9 @@ import { runMilitaryExpertDeterministicParity } from "@/lib/expert-review-engine
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../..");
 const EXPECTED_ME_CONSTITUTION_HASH =
-  "95fe3cde05a5b045ccaea21c7acd194d1429b3c481b21741b4e465d174ccf7a0";
+  "f9fa68c5d200508ef58325cea95569b7a72221150f896bbcc2d9a41791a83e3d";
 const EXPECTED_ME_RUNTIME_HASH =
-  "4c7c1312769325e2a2600c682cf9fd42ac73ab3332f72b3bdd3634aff4a7a3f9";
+  "cb45eebfae5a3c901aa4d78e11ccf5c7cb0903dee8d97f0046b3f259c2d778b4";
 const EXPECTED_LA_RUNTIME_HASH =
   "bb022e5dce030d053c13b7720c92f253fbc70d3e09eb9c474d3616e33eab813b";
 const EXPECTED_LA_CONSTITUTION_HASH =
@@ -424,23 +424,24 @@ describe("Military Expert PR 2 generation contract", () => {
     assert.equal(result.ok, true);
   });
 
-  it("53. UI remains Coming Soon", () => {
+  it("53. UI is Available / Certified", () => {
     const entry = getExpertCatalogEntry("military_expert");
-    assert.equal(entry!.availability, "coming_soon");
+    assert.equal(entry!.availability, "available");
+    assert.equal(entry!.certificationStatus, "certified");
   });
 
-  it("54. checkbox remains disabled", () => {
-    assert.equal(getExpertCatalogEntry("military_expert")!.selectionEnabled, false);
+  it("54. checkbox is selectable", () => {
+    assert.equal(getExpertCatalogEntry("military_expert")!.selectionEnabled, true);
   });
 
-  it("55. runtime remains draft/not certified/disabled", () => {
+  it("55. runtime is certified and enabled", () => {
     const runtime = militaryExpertRuntimeDefinition();
-    assert.equal(runtime.enabled, false);
-    assert.equal(runtime.expert_version, "v1.0.0-draft");
+    assert.equal(runtime.enabled, true);
+    assert.equal(runtime.expert_version, "v1.0.0-certified");
   });
 
-  it("56. no certified tag", () => {
-    assert.notEqual(militaryExpertRuntimeDefinition().expert_version, "v1.0.0-certified");
+  it("56. certified tag present", () => {
+    assert.equal(militaryExpertRuntimeDefinition().expert_version, "v1.0.0-certified");
   });
 
   it("57. runExpertReview remains plan-only", async () => {

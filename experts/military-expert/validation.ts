@@ -11,6 +11,7 @@ import {
   MILITARY_EXPERT_NEGATIVE_REALISM_STATUSES,
   MILITARY_EXPERT_REALISM_STATUSES,
   MILITARY_EXPERT_RECOMMENDATION_TYPES,
+  MILITARY_EXPERT_REVIEW_SCHEMA,
   MILITARY_EXPERT_SEVERITY_LEVELS,
   MILITARY_EXPERT_VERSION,
   type MilitaryExpertFinding,
@@ -158,12 +159,28 @@ export function validateMilitaryExpertReview(
 ): MilitaryExpertValidationResult {
   const errors: string[] = [];
 
+  if (review.schema !== MILITARY_EXPERT_REVIEW_SCHEMA) {
+    errors.push(`schema must be ${MILITARY_EXPERT_REVIEW_SCHEMA}`);
+  }
+
   if (review.expert_key !== MILITARY_EXPERT_KEY) {
     errors.push(`expert_key must be ${MILITARY_EXPERT_KEY}`);
   }
 
   if (review.expert_version !== MILITARY_EXPERT_VERSION) {
     errors.push(`expert_version must be ${MILITARY_EXPERT_VERSION}`);
+  }
+
+  if (review.authoritative !== false) {
+    errors.push("authoritative must be false for Military Expert draft reviews");
+  }
+
+  if (!review.manuscript_id?.trim()) errors.push("manuscript_id is required");
+  if (!review.manuscript_version_id?.trim()) {
+    errors.push("manuscript_version_id is required");
+  }
+  if (!/^[0-9a-f]{64}$/.test(review.content_hash ?? "")) {
+    errors.push("content_hash must be a 64-character lowercase hex sha256");
   }
 
   if (options?.expectedDefinitionHash && review.definition_hash !== options.expectedDefinitionHash) {

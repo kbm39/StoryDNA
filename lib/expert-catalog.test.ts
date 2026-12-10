@@ -25,6 +25,7 @@ import {
   hasNonLiteraryAgentLaunchableSelection,
   isLineEditorSelected,
   isLiteraryAgentSelected,
+  isMilitaryExpertSelected,
   listComingSoonExpertKeys,
   listSelectableExpertKeys,
   shouldStartLiteraryAgentWorkflow,
@@ -102,11 +103,8 @@ describe("expert catalog", () => {
 
   it("12. remaining uncertified experts show Coming Soon", () => {
     const comingSoon = listComingSoonExpertKeys();
-    assert.equal(comingSoon.length, 3);
-    assert.deepEqual(
-      comingSoon.sort(),
-      ["librarian", "military_expert", "psychologist"].sort(),
-    );
+    assert.equal(comingSoon.length, 2);
+    assert.deepEqual(comingSoon.sort(), ["librarian", "psychologist"].sort());
     for (const key of comingSoon) {
       const entry = EXPERT_CATALOG_ENTRIES.find((e) => e.key === key)!;
       assert.equal(entry.statusLabel, "Coming Soon");
@@ -158,6 +156,7 @@ describe("expert catalog", () => {
     assert.equal(hasLaunchableSelection(new Set(["archivist"])), true);
     assert.equal(hasLaunchableSelection(new Set(["developmental_editor"])), true);
     assert.equal(hasLaunchableSelection(new Set(["line_editor"])), true);
+    assert.equal(hasLaunchableSelection(new Set(["military_expert"])), true);
   });
 
   it("19b. non-LA selection is detected without implying UI launch", () => {
@@ -174,6 +173,15 @@ describe("expert catalog", () => {
     assert.equal(isLineEditorSelected(createDefaultExpertSelection()), false);
     assert.equal(isLineEditorSelected(new Set(["line_editor"])), true);
     assert.equal(isLineEditorSelected(new Set(["literary_agent", "line_editor"])), true);
+  });
+
+  it("19d. Military Expert selection is detected for Execute Expert UI", () => {
+    assert.equal(isMilitaryExpertSelected(createDefaultExpertSelection()), false);
+    assert.equal(isMilitaryExpertSelected(new Set(["military_expert"])), true);
+    assert.equal(
+      isMilitaryExpertSelected(new Set(["literary_agent", "military_expert"])),
+      true,
+    );
   });
 
   it("20. existing Literary Agent production action remains the launch path", () => {
@@ -270,6 +278,8 @@ describe("expert catalog", () => {
     assert.match(section, /otherExpertsSelected/);
     assert.match(section, /isLineEditorSelected/);
     assert.match(section, /ExecuteLineEditorPanel/);
+    assert.match(section, /isMilitaryExpertSelected/);
+    assert.match(section, /ExecuteMilitaryExpertPanel/);
     assert.doesNotMatch(section, /runFreshEditorialGeneration/);
     assert.doesNotMatch(section, /executeExpert/);
   });
@@ -282,6 +292,21 @@ describe("expert catalog", () => {
     assert.match(panel, /ReviewScope/);
     assert.match(panel, /LINE_EDITOR_EXECUTE_ACK/);
     assert.match(action, /runLineEditorExecuteForManuscript/);
+    assert.match(runner, /executeExpert/);
+    assert.match(runner, /review_scope/);
+    assert.match(runner, /mode: "live"/);
+  });
+
+  it("28c. Military Expert Execute Expert UI is wired separately from Run", () => {
+    const panel = read("app/manuscripts/[id]/ExecuteMilitaryExpertPanel.tsx");
+    const action = read("app/actions/military-expert-execute.ts");
+    const runner = read("lib/military-expert-execute/run.ts");
+    assert.match(panel, /executeMilitaryExpertAction/);
+    assert.match(panel, /ReviewScope/);
+    assert.match(panel, /MILITARY_EXPERT_EXECUTE_ACK/);
+    assert.match(panel, /realism_status/);
+    assert.match(panel, /operational_impact/);
+    assert.match(action, /runMilitaryExpertExecuteForManuscript/);
     assert.match(runner, /executeExpert/);
     assert.match(runner, /review_scope/);
     assert.match(runner, /mode: "live"/);
@@ -306,12 +331,13 @@ describe("expert catalog", () => {
     assert.doesNotMatch(catalog, /0024/);
     assert.doesNotMatch(selection, /EXPERT_LITERARY_AGENT_REPLAY_ENABLED/);
     assert.doesNotMatch(catalog, /runExpertReview/);
-    assert.equal(listSelectableExpertKeys().length, 4);
+    assert.equal(listSelectableExpertKeys().length, 5);
     assert.deepEqual(listSelectableExpertKeys(), [
       "literary_agent",
       "archivist",
       "developmental_editor",
       "line_editor",
+      "military_expert",
     ]);
   });
 });
@@ -323,7 +349,8 @@ describe("expert catalog truthfulness", () => {
         entry.key === "literary_agent" ||
         entry.key === "archivist" ||
         entry.key === "developmental_editor" ||
-        entry.key === "line_editor"
+        entry.key === "line_editor" ||
+        entry.key === "military_expert"
       ) {
         continue;
       }

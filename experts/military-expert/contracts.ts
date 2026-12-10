@@ -1,12 +1,17 @@
 /**
- * Military Expert review output contract (StoryDNA PR 1 — draft, not runtime-wired).
+ * Military Expert review output contract (Slice — certified / Expert Team selectable).
+ * Live Execute Expert is hard-capped (≤$2) and non-authoritative.
  */
 
 export const MILITARY_EXPERT_KEY = "military_expert" as const;
 
-export const MILITARY_EXPERT_VERSION = "v1.0.0-draft" as const;
+export const MILITARY_EXPERT_DISPLAY_NAME = "Military Expert" as const;
 
-export const MILITARY_EXPERT_DEFINITION_VERSION = "military_expert_review@v1-draft" as const;
+export const MILITARY_EXPERT_VERSION = "v1.0.0-certified" as const;
+
+export const MILITARY_EXPERT_DEFINITION_VERSION = "military_expert_review@v1-certified" as const;
+
+export const MILITARY_EXPERT_REVIEW_SCHEMA = "military_review@v1-certified" as const;
 
 export const MILITARY_EXPERT_CATEGORIES = [
   "command_and_organization",
@@ -183,12 +188,17 @@ export interface MilitaryExpertProvenance {
 }
 
 export interface MilitaryExpertReview {
+  schema: typeof MILITARY_EXPERT_REVIEW_SCHEMA;
   expert_key: typeof MILITARY_EXPERT_KEY;
   expert_version: typeof MILITARY_EXPERT_VERSION;
   definition_hash: string;
+  manuscript_id: string;
   manuscript_version_id: string;
+  content_hash: string;
   review_scope: MilitaryExpertReviewScope;
   review_status: MilitaryExpertReviewStatus;
+  /** Draft Execute Expert path never produces authoritative reviews. */
+  authoritative: false;
   summary: string;
   strengths: string[];
   findings: MilitaryExpertFinding[];
@@ -210,4 +220,11 @@ export interface MilitaryExpertReview {
 export interface MilitaryExpertValidationResult {
   ok: boolean;
   errors: string[];
+}
+
+export interface MilitaryExpertPublishedDraft {
+  ok: true;
+  rpc_name: "publish_military_expert_review_draft";
+  authoritative: false;
+  review: MilitaryExpertReview;
 }

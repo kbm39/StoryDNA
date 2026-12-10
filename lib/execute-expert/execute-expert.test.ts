@@ -80,9 +80,15 @@ describe("generic Execute Expert", () => {
     assert.equal(result.published, false);
   });
 
-  it("does not wire Military Expert or other unwired specialists", async () => {
+  it("wires Military Expert dry_run and leaves other specialists unwired", async () => {
+    const military = await executeExpert(
+      request({ expert_key: "military_expert", mode: "dry_run" }),
+    );
+    assert.equal(military.ok, true);
+    assert.equal(military.workflow_type, "military_expert_review");
+    assert.equal(military.published, false);
+
     for (const expert_key of [
-      "military_expert",
       "proofreader",
       "police_expert",
       "organized_crime_expert",

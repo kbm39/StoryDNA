@@ -214,13 +214,13 @@ describe("Military Expert smoke v3 output contract", () => {
       );
     });
 
-    it("keeps Military Expert disabled and uncertified", () => {
+    it("keeps Military Expert certified and selectable", () => {
       const runtime = militaryExpertRuntimeDefinition();
-      assert.equal(runtime.enabled, false);
-      assert.equal(runtime.expert_version, "v1.0.0-draft");
+      assert.equal(runtime.enabled, true);
+      assert.equal(runtime.expert_version, "v1.0.0-certified");
       const entry = getExpertCatalogEntry("military_expert");
-      assert.equal(entry?.selectionEnabled, false);
-      assert.equal(entry?.availability, "coming_soon");
+      assert.equal(entry?.selectionEnabled, true);
+      assert.equal(entry?.availability, "available");
     });
   });
 

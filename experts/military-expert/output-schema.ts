@@ -261,7 +261,8 @@ function parseEvidenceRecord(
   };
 }
 
-function hasContraryEvidenceHandling(finding: {
+/** Shared with review validation so live publish cannot bypass generation-payload rules. */
+export function hasContraryEvidenceHandling(finding: {
   contrary_evidence?: MilitaryExpertEvidenceRecord[];
   uncertainty_note?: string;
 }): boolean {

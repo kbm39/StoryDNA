@@ -70,6 +70,7 @@ export function buildMilitaryExpertLiveSystemPrompt(): string {
     "Do not assign commercial grades or acquisition decisions.",
     "authoritative must be false or omitted (StoryDNA forces non-authoritative).",
     "Every material finding needs manuscript_evidence with a short excerpt and locator when possible.",
+    "Every negative finding MUST include contrary_evidence (evidence objects, or [] with an explicit no-contrary uncertainty_note).",
     `Required top-level keys: ${MILITARY_EXPERT_MODEL_OUTPUT_KEYS.join(", ")}.`,
   ].join("\n");
 }

@@ -18,7 +18,10 @@ import {
   type MilitaryExpertReview,
   type MilitaryExpertValidationResult,
 } from "./contracts.ts";
-import { validateMilitaryExpertSummaryBalance } from "./output-schema.ts";
+import {
+  hasContraryEvidenceHandling,
+  validateMilitaryExpertSummaryBalance,
+} from "./output-schema.ts";
 
 const LETTER_GRADE_PATTERN = /\b(?:grade\s*[A-F][+-]?|[A-F]\s*grade|letter\s*grade)\b/i;
 
@@ -100,6 +103,22 @@ function validateFinding(finding: MilitaryExpertFinding, index: number, errors: 
     }
     if (!finding.preservation_note?.trim()) {
       errors.push(`${prefix}: negative finding requires preservation_note`);
+    }
+    if (!("contrary_evidence" in finding) || finding.contrary_evidence === undefined) {
+      errors.push(
+        `${prefix}.contrary_evidence: field is required on negative findings (use [] when none exists)`,
+      );
+    } else if (!Array.isArray(finding.contrary_evidence)) {
+      errors.push(`${prefix}.contrary_evidence: must be an array`);
+    } else if (
+      !hasContraryEvidenceHandling({
+        contrary_evidence: finding.contrary_evidence,
+        uncertainty_note: finding.uncertainty_note,
+      })
+    ) {
+      errors.push(
+        `${prefix}: negative finding requires contrary-evidence handling (valid contrary_evidence objects or [] with explicit uncertainty_note)`,
+      );
     }
   }
 

@@ -232,6 +232,19 @@ describe("Military Expert PR 1", () => {
     assert.equal(result.ok, false);
   });
 
+  it("22b. negative finding without contrary-evidence handling rejected", () => {
+    const { contrary_evidence: _omit, uncertainty_note: _omitNote, ...rest } =
+      FIXTURE_INCORRECT_RANK_AUTHORITY;
+    const finding = rest as MilitaryExpertFinding;
+    const result = validateMilitaryExpertReview(
+      withFinding(buildValidMilitaryExpertReview(), finding),
+    );
+    assert.equal(result.ok, false);
+    assert.ok(
+      result.errors.some((error) => /contrary_evidence|contrary-evidence/.test(error)),
+    );
+  });
+
   it("23. insufficient evidence cannot deduct", () => {
     const finding = {
       ...FIXTURE_INCORRECT_RANK_AUTHORITY,

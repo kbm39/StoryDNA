@@ -9,6 +9,7 @@ import {
   type MilitaryExpertFinding,
   type MilitaryExpertReview,
 } from "./contracts.ts";
+import { MILITARY_EXPERT_NO_CONTRARY_EVIDENCE_UNCERTAINTY_EXAMPLE } from "./output-schema.ts";
 import {
   MILITARY_EXPERT_NORMALIZATION_VERSION,
   MILITARY_EXPERT_VALIDATOR_VERSION,
@@ -68,6 +69,9 @@ function baseFinding(overrides: Partial<MilitaryExpertFinding>): MilitaryExpertF
     recommendation: "Adjust rank/title to match branch conventions.",
     recommendation_type: "correct",
     preservation_note: "Keep the decisive briefing tone.",
+    // Negative findings require contrary-evidence handling (same as generation payload).
+    contrary_evidence: [],
+    uncertainty_note: MILITARY_EXPERT_NO_CONTRARY_EVIDENCE_UNCERTAINTY_EXAMPLE,
     author_challenge_allowed: true,
     ...overrides,
   };

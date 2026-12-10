@@ -48,6 +48,10 @@ export function isLiteraryAgentSelected(selected: SelectedExpertKeys): boolean {
   return selected.has("literary_agent");
 }
 
+export function isLineEditorSelected(selected: SelectedExpertKeys): boolean {
+  return selected.has("line_editor") && canToggleExpertSelection(getCatalogEntry("line_editor"));
+}
+
 const LAUNCHABLE_EXPERT_KEYS = [
   "literary_agent",
   "archivist",

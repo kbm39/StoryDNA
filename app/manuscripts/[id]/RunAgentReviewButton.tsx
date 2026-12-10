@@ -15,7 +15,7 @@ const BLOCKED_MSG = (count: number) =>
   } already been recorded in Suggested Edits. Regenerating would invalidate those decisions. Complete or clear the author-review workflow first.`;
 
 const OTHER_EXPERTS_NOT_LAUNCHED =
-  "Archivist, Developmental Editor, and Line Editor can be selected, but this button starts Literary Agent Publishing Workflow only — it does not run those experts yet.";
+  "This button starts Literary Agent Publishing Workflow only. Use Execute Line Editor below when Line Editor is selected.";
 
 /** Starts a durable Publishing Workflow for Literary Agent review (non-blocking). */
 export default function RunAgentReviewButton({
@@ -27,6 +27,7 @@ export default function RunAgentReviewButton({
   literaryAgentSelected = true,
   hasLaunchableSelection = literaryAgentSelected,
   otherExpertsSelected = false,
+  lineEditorSelected = false,
   onWorkflowStarted,
 }: {
   manuscriptId: string;
@@ -38,6 +39,8 @@ export default function RunAgentReviewButton({
   hasLaunchableSelection?: boolean;
   /** True when Archivist / DE / LE are also selected (not launched by this button). */
   otherExpertsSelected?: boolean;
+  /** True when Line Editor is selected — Execute Expert panel is the LE path. */
+  lineEditorSelected?: boolean;
   onWorkflowStarted?: (workflowId: string) => void;
 }) {
   const [pending, start] = useTransition();
@@ -97,12 +100,15 @@ export default function RunAgentReviewButton({
   } else if (!hasLaunchableSelection) {
     helperText = "Select Literary Agent to start a Publishing Workflow review.";
   } else if (!literaryAgentSelected) {
-    helperText = OTHER_EXPERTS_NOT_LAUNCHED;
+    helperText = lineEditorSelected
+      ? "Line Editor is selected — use Execute Line Editor below. This button only launches Literary Agent."
+      : OTHER_EXPERTS_NOT_LAUNCHED;
   } else if (hasActiveWorkflow) {
     helperText = "A Literary Agent Publishing Workflow is already running for this manuscript version.";
   } else if (otherExpertsSelected) {
-    helperText =
-      "Starts Literary Agent Publishing Workflow only. Other selected experts are not launched from this button yet.";
+    helperText = lineEditorSelected
+      ? "Starts Literary Agent Publishing Workflow only. Line Editor runs separately via Execute Line Editor below."
+      : "Starts Literary Agent Publishing Workflow only. Other selected experts are not launched from this button yet.";
   } else if (willReplacePrior) {
     helperText =
       "Starts a Publishing Workflow, checks for author responses, then prepares your Literary Agent review in the background.";
@@ -125,7 +131,9 @@ export default function RunAgentReviewButton({
             : !hasLaunchableSelection
               ? "Select Literary Agent"
               : !literaryAgentSelected
-                ? "Select Literary Agent to launch"
+                ? lineEditorSelected
+                  ? "Use Execute Line Editor below"
+                  : "Select Literary Agent to launch"
                 : hasReview
                   ? "Re-run Literary Agent"
                   : "Run Literary Agent"}

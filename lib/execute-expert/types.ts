@@ -104,6 +104,11 @@ export interface ExecuteExpertRequest {
    * Ignored by other experts / dry-run.
    */
   review_scope?: ReviewScope;
+  /**
+   * Optional LA→Editor intake brief for Developmental / Line Editor live.
+   * Expert-specific shape; ignored by dry-run adapters and other experts.
+   */
+  intake_brief?: unknown;
 }
 
 export interface PinnedManuscriptIdentity {

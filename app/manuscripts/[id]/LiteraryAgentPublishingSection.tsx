@@ -11,10 +11,12 @@ import {
   createDefaultExpertSelection,
   hasLaunchableSelection,
   hasNonLiteraryAgentLaunchableSelection,
+  isLibrarianSelected,
   isLineEditorSelected,
   isMilitaryExpertSelected,
   shouldStartLiteraryAgentWorkflow,
 } from "@/lib/expert-team-selection.ts";
+import ExecuteLibrarianPanel from "./ExecuteLibrarianPanel";
 import ExecuteLineEditorPanel from "./ExecuteLineEditorPanel";
 import ExecuteMilitaryExpertPanel from "./ExecuteMilitaryExpertPanel";
 import RunAgentReviewButton from "./RunAgentReviewButton";
@@ -74,6 +76,9 @@ export default function LiteraryAgentPublishingSection({
       ) : null}
       {isMilitaryExpertSelected(selectedExperts) ? (
         <ExecuteMilitaryExpertPanel manuscriptId={manuscriptId} />
+      ) : null}
+      {isLibrarianSelected(selectedExperts) ? (
+        <ExecuteLibrarianPanel manuscriptId={manuscriptId} />
       ) : null}
     </>
   );

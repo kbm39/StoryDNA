@@ -25,6 +25,8 @@ import { createLineEditorExecuteAdapter } from "@/experts/line-editor/execute-ad
 import { isLineEditorLiveExecutionAllowed } from "@/experts/line-editor/live-flags.ts";
 import { createMilitaryExpertExecuteAdapter } from "@/experts/military-expert/execute-adapter.ts";
 import { isMilitaryExpertLiveExecutionAllowed } from "@/experts/military-expert/live-flags.ts";
+import { createLibrarianExecuteAdapter } from "@/experts/librarian/execute-adapter.ts";
+import { isLibrarianLiveExecutionAllowed } from "@/experts/librarian/live-flags.ts";
 import { createExpertCostLedger } from "./cost.ts";
 import { DuplicateActiveWorkflowError, assertNoDuplicateActiveWorkflow } from "./duplicate.ts";
 import {
@@ -47,6 +49,7 @@ const ADAPTERS: Record<string, () => ExpertExecuteAdapter> = {
   developmental_editor: createDevelopmentalEditorExecuteAdapter,
   line_editor: createLineEditorExecuteAdapter,
   military_expert: createMilitaryExpertExecuteAdapter,
+  librarian: createLibrarianExecuteAdapter,
 };
 
 function fail(
@@ -81,7 +84,9 @@ function fail(
             ? "line_editor_review"
             : request.expert_key === "military_expert"
               ? "military_expert_review"
-              : "",
+              : request.expert_key === "librarian"
+                ? "librarian_review"
+                : "",
     workflow_definition_version: "",
     phases: phasesForExpert(request.expert_key),
     manuscript_id: request.manuscript_id,
@@ -336,6 +341,48 @@ export async function executeExpert(
         options: {
           ...merged,
           expertKey: "military_expert",
+          executionMode: "live",
+          workflowId,
+        },
+      });
+    }
+
+    if (request.expert_key === "librarian" && isLibrarianLiveExecutionAllowed()) {
+      const manuscriptText = request.manuscript_text?.trim() ?? "";
+      if (!manuscriptText) {
+        return fail(request, merged, {
+          code: "invalid_request",
+          status: "failed",
+          diagnostics: ["manuscript_text is required for Librarian live execution"],
+          runtimeMs: Date.now() - started,
+          workflowId,
+        });
+      }
+      const { runLibrarianLiveExecution } = await import(
+        "@/experts/librarian/live-execute.ts"
+      );
+      return runLibrarianLiveExecution({
+        request: {
+          expert_key: "librarian",
+          expert_version_id: request.expert_version_id,
+          manuscript_id: request.manuscript_id,
+          manuscript_version_id: request.manuscript_version_id,
+          content_hash: request.content_hash,
+          mode: "live",
+          manuscript_text: manuscriptText,
+          series_id: request.series_id,
+          series_order: request.series_order,
+          prior_authoritative_manuscript_versions:
+            request.prior_authoritative_manuscript_versions,
+          dry_run_scenario: request.dry_run_scenario,
+          review_scope: request.review_scope,
+          ...(Array.isArray(request.chapter_indices) && request.chapter_indices.length > 0
+            ? { chapter_indices: request.chapter_indices }
+            : {}),
+        },
+        options: {
+          ...merged,
+          expertKey: "librarian",
           executionMode: "live",
           workflowId,
         },

@@ -15,6 +15,7 @@ export type ExecuteExpertMode = (typeof EXECUTE_EXPERT_MODES)[number];
 export const GENERIC_EXPERT_KEYS = [
   "archivist",
   "military_expert",
+  "librarian",
   "developmental_editor",
   "proofreader",
   "line_editor",
@@ -81,11 +82,26 @@ export const MILITARY_EXPERT_WORKFLOW_PHASES = [
 ] as const;
 export type MilitaryExpertWorkflowPhase = (typeof MILITARY_EXPERT_WORKFLOW_PHASES)[number];
 
+export const LIBRARIAN_WORKFLOW_TYPE = "librarian_review" as const;
+
+export const LIBRARIAN_WORKFLOW_PHASES = [
+  "queued",
+  "validating",
+  "preparing",
+  "intake_from_handoff",
+  "normalize",
+  "validate",
+  "publishing",
+  "completed",
+] as const;
+export type LibrarianWorkflowPhase = (typeof LIBRARIAN_WORKFLOW_PHASES)[number];
+
 export type ExpertWorkflowPhase =
   | ArchivistWorkflowPhase
   | DevelopmentalEditorWorkflowPhase
   | LineEditorWorkflowPhase
   | MilitaryExpertWorkflowPhase
+  | LibrarianWorkflowPhase
   | (string & {});
 
 export interface PriorAuthoritativeManuscriptVersion {
@@ -331,11 +347,38 @@ export interface MilitaryExpertDryRunReadModel {
   summary: string;
 }
 
+export interface LibrarianFindingReadModel {
+  id: string;
+  category: string;
+  accuracy_status: string;
+  severity: string;
+  confidence: string;
+  observation: string;
+  recommendation: string;
+  research_impact: string;
+}
+
+export interface LibrarianDryRunReadModel {
+  expert_display_name: "Librarian";
+  expert_key: "librarian";
+  execution_mode: "dry_run";
+  status: ExecuteExpertStatus;
+  cost_usd: 0;
+  cost_status: "exact";
+  authoritative: false;
+  /** True when the in-memory draft publish helper accepted the review. */
+  published_draft: boolean;
+  findings: LibrarianFindingReadModel[];
+  validation_ok: boolean;
+  summary: string;
+}
+
 export type ExecuteExpertReadModel =
   | ArchivistDryRunReadModel
   | DevelopmentalEditorDryRunReadModel
   | LineEditorDryRunReadModel
-  | MilitaryExpertDryRunReadModel;
+  | MilitaryExpertDryRunReadModel
+  | LibrarianDryRunReadModel;
 
 export interface ExecuteExpertResult {
   ok: boolean;

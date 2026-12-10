@@ -9,6 +9,7 @@ import {
 } from "@/lib/expert-review-engine/feature-flags.ts";
 import {
   MILITARY_EXPERT_KEY,
+  MILITARY_EXPERT_REVIEW_SCHEMA,
   MILITARY_EXPERT_VERSION,
   type MilitaryExpertReview,
   type MilitaryExpertReviewScope,
@@ -48,7 +49,7 @@ export type {
 } from "./generation-types.ts";
 
 export const MILITARY_EXPERT_GENERATION_BUILDER_VERSION =
-  "military_expert_generation_contract@v1-draft" as const;
+  "military_expert_generation_contract@v1-certified" as const;
 
 export const MILITARY_EXPERT_RUNTIME_DEFINITION_HASH =
   militaryExpertRuntimeDefinition().runtime_versions.definition_hash;
@@ -124,7 +125,7 @@ export function hashMilitaryExpertParsedReview(review: MilitaryExpertReview): st
   return hashCanonicalOutput(stable);
 }
 
-/** Build a provider-neutral generation request for the draft Military Expert runtime. */
+/** Build a provider-neutral generation request for the certified Military Expert runtime. */
 export function buildMilitaryExpertGenerationRequest(
   input: BuildMilitaryExpertGenerationRequestInput,
 ): MilitaryExpertGenerationRequest {
@@ -182,13 +183,21 @@ function payloadToReview(
   input: MilitaryExpertGenerationContractInput,
   definitionHash: string,
 ): MilitaryExpertReview {
+  const contentHash =
+    /^[0-9a-f]{64}$/.test(input.manuscriptHash)
+      ? input.manuscriptHash
+      : "0000000000000000000000000000000000000000000000000000000000000000";
   return {
+    schema: MILITARY_EXPERT_REVIEW_SCHEMA,
     expert_key: MILITARY_EXPERT_KEY,
     expert_version: MILITARY_EXPERT_VERSION,
     definition_hash: definitionHash,
+    manuscript_id: `ms-${input.manuscriptVersionId}`,
     manuscript_version_id: input.manuscriptVersionId,
+    content_hash: contentHash,
     review_scope: input.reviewScope,
     review_status: "complete",
+    authoritative: false,
     summary: payload.summary,
     strengths: payload.strengths,
     findings: payload.findings,
@@ -249,21 +258,6 @@ export async function runMilitaryExpertGenerationContract(
   }
 
   const runtime = militaryExpertRuntimeDefinition();
-  if (runtime.enabled !== false) {
-    return {
-      ...base,
-      ok: false,
-      requestHash: "",
-      systemPromptHash: "",
-      reviewPromptHash: "",
-      rawResponseHash: null,
-      parsedReviewHash: null,
-      generationStatus: "contract_rejected",
-      repairDecision: "reject_output",
-      durationMs: Math.max(0, (dependencies.now ?? Date.now)() - startedAt),
-      failureReason: "Draft Military Expert runtime must remain disabled",
-    };
-  }
 
   if (runtime.runtime_versions.definition_hash !== MILITARY_EXPERT_RUNTIME_DEFINITION_HASH) {
     return {

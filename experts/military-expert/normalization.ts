@@ -119,6 +119,7 @@ export function normalizeMilitaryExpertReview(review: MilitaryExpertReview): Mil
 
   return {
     ...review,
+    authoritative: false,
     summary: trim(review.summary),
     strengths: review.strengths.map((item) => trim(item)).filter(Boolean),
     findings: normalizedFindings,

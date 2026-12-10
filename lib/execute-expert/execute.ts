@@ -3,8 +3,8 @@
  *
  * Reuses Literary Agent guards (provider-call-guard, keep-alive, AbortSignal)
  * without copying the Literary Agent generation pipeline.
- * Archivist / Developmental Editor / Line Editor live modes route when live-flags pass.
- * Dry-run never reaches a provider.
+ * Archivist / Developmental Editor / Line Editor / Military Expert live modes
+ * route when live-flags pass. Dry-run never reaches a provider.
  */
 
 import { randomUUID } from "node:crypto";
@@ -23,6 +23,8 @@ import { createDevelopmentalEditorExecuteAdapter } from "@/experts/developmental
 import { isDevelopmentalEditorLiveExecutionAllowed } from "@/experts/developmental-editor/live-flags.ts";
 import { createLineEditorExecuteAdapter } from "@/experts/line-editor/execute-adapter.ts";
 import { isLineEditorLiveExecutionAllowed } from "@/experts/line-editor/live-flags.ts";
+import { createMilitaryExpertExecuteAdapter } from "@/experts/military-expert/execute-adapter.ts";
+import { isMilitaryExpertLiveExecutionAllowed } from "@/experts/military-expert/live-flags.ts";
 import { createExpertCostLedger } from "./cost.ts";
 import { DuplicateActiveWorkflowError, assertNoDuplicateActiveWorkflow } from "./duplicate.ts";
 import {
@@ -44,6 +46,7 @@ const ADAPTERS: Record<string, () => ExpertExecuteAdapter> = {
   archivist: createArchivistExecuteAdapter,
   developmental_editor: createDevelopmentalEditorExecuteAdapter,
   line_editor: createLineEditorExecuteAdapter,
+  military_expert: createMilitaryExpertExecuteAdapter,
 };
 
 function fail(
@@ -76,7 +79,9 @@ function fail(
           ? "developmental_editor_review"
           : request.expert_key === "line_editor"
             ? "line_editor_review"
-            : "",
+            : request.expert_key === "military_expert"
+              ? "military_expert_review"
+              : "",
     workflow_definition_version: "",
     phases: phasesForExpert(request.expert_key),
     manuscript_id: request.manuscript_id,
@@ -286,6 +291,48 @@ export async function executeExpert(
         options: {
           ...merged,
           expertKey: "line_editor",
+          executionMode: "live",
+          workflowId,
+        },
+      });
+    }
+
+    if (
+      request.expert_key === "military_expert" &&
+      isMilitaryExpertLiveExecutionAllowed()
+    ) {
+      const manuscriptText = request.manuscript_text?.trim() ?? "";
+      if (!manuscriptText) {
+        return fail(request, merged, {
+          code: "invalid_request",
+          status: "failed",
+          diagnostics: ["manuscript_text is required for Military Expert live execution"],
+          runtimeMs: Date.now() - started,
+          workflowId,
+        });
+      }
+      const { runMilitaryExpertLiveExecution } = await import(
+        "@/experts/military-expert/live-execute.ts"
+      );
+      return runMilitaryExpertLiveExecution({
+        request: {
+          expert_key: "military_expert",
+          expert_version_id: request.expert_version_id,
+          manuscript_id: request.manuscript_id,
+          manuscript_version_id: request.manuscript_version_id,
+          content_hash: request.content_hash,
+          mode: "live",
+          manuscript_text: manuscriptText,
+          series_id: request.series_id,
+          series_order: request.series_order,
+          prior_authoritative_manuscript_versions:
+            request.prior_authoritative_manuscript_versions,
+          dry_run_scenario: request.dry_run_scenario,
+          review_scope: request.review_scope,
+        },
+        options: {
+          ...merged,
+          expertKey: "military_expert",
           executionMode: "live",
           workflowId,
         },

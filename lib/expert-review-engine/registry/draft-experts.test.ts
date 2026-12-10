@@ -13,11 +13,11 @@ import {
 } from "./draft-experts.ts";
 
 describe("draft expert runtime loaders", () => {
-  it("loads and validates Military Expert draft runtime definition", () => {
+  it("loads and validates Military Expert certified runtime definition", () => {
     const definition = loadMilitaryExpertDraftRuntimeDefinition();
     assert.equal(definition.expert_key, "military_expert");
-    assert.equal(definition.enabled, false);
-    assert.equal(definition.expert_version, "v1.0.0-draft");
+    assert.equal(definition.enabled, true);
+    assert.equal(definition.expert_version, "v1.0.0-certified");
   });
 
   it("loads and validates Archivist certified runtime definition", () => {
@@ -45,11 +45,10 @@ describe("draft expert runtime loaders", () => {
     assert.equal(definition.manuscript_scope, "full_manuscript");
   });
 
-  it("registers certified specialists in production bootstrap and keeps Military out", () => {
+  it("registers certified specialists including Military Expert in production bootstrap", () => {
     clearExpertRuntimeRegistryForTests();
     bootstrapExpertRuntimeRegistry();
-    assert.equal(getExpertRuntimeDefinition("military_expert"), null);
-    assert.equal(getExpertRuntimeDefinition("military_expert", { includeDisabled: true }), null);
+    assert.ok(getExpertRuntimeDefinition("military_expert"));
     assert.ok(getExpertRuntimeDefinition("archivist"));
     assert.ok(getExpertRuntimeDefinition("developmental_editor"));
     assert.ok(getExpertRuntimeDefinition("line_editor"));

@@ -2,7 +2,7 @@
  * Generic Execute Expert contract — provider-independent.
  *
  * Literary Agent keeps its specialized path. This layer is the reusable
- * foundation for Archivist, Developmental Editor, and Line Editor.
+ * foundation for Archivist, Developmental Editor, Line Editor, and Military Expert.
  */
 
 import type { ProviderCallHooks } from "@/lib/ai/provider-call-hooks.ts";
@@ -67,10 +67,25 @@ export const LINE_EDITOR_WORKFLOW_PHASES = [
 ] as const;
 export type LineEditorWorkflowPhase = (typeof LINE_EDITOR_WORKFLOW_PHASES)[number];
 
+export const MILITARY_EXPERT_WORKFLOW_TYPE = "military_expert_review" as const;
+
+export const MILITARY_EXPERT_WORKFLOW_PHASES = [
+  "queued",
+  "validating",
+  "preparing",
+  "intake_from_handoff",
+  "normalize",
+  "validate",
+  "publishing",
+  "completed",
+] as const;
+export type MilitaryExpertWorkflowPhase = (typeof MILITARY_EXPERT_WORKFLOW_PHASES)[number];
+
 export type ExpertWorkflowPhase =
   | ArchivistWorkflowPhase
   | DevelopmentalEditorWorkflowPhase
   | LineEditorWorkflowPhase
+  | MilitaryExpertWorkflowPhase
   | (string & {});
 
 export interface PriorAuthoritativeManuscriptVersion {
@@ -285,10 +300,37 @@ export interface LineEditorDryRunReadModel {
   summary: string;
 }
 
+export interface MilitaryExpertFindingReadModel {
+  id: string;
+  category: string;
+  realism_status: string;
+  severity: string;
+  confidence: string;
+  observation: string;
+  recommendation: string;
+  operational_impact: string;
+}
+
+export interface MilitaryExpertDryRunReadModel {
+  expert_display_name: "Military Expert";
+  expert_key: "military_expert";
+  execution_mode: "dry_run";
+  status: ExecuteExpertStatus;
+  cost_usd: 0;
+  cost_status: "exact";
+  authoritative: false;
+  /** True when the in-memory draft publish helper accepted the review. */
+  published_draft: boolean;
+  findings: MilitaryExpertFindingReadModel[];
+  validation_ok: boolean;
+  summary: string;
+}
+
 export type ExecuteExpertReadModel =
   | ArchivistDryRunReadModel
   | DevelopmentalEditorDryRunReadModel
-  | LineEditorDryRunReadModel;
+  | LineEditorDryRunReadModel
+  | MilitaryExpertDryRunReadModel;
 
 export interface ExecuteExpertResult {
   ok: boolean;

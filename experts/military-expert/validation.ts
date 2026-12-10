@@ -11,13 +11,17 @@ import {
   MILITARY_EXPERT_NEGATIVE_REALISM_STATUSES,
   MILITARY_EXPERT_REALISM_STATUSES,
   MILITARY_EXPERT_RECOMMENDATION_TYPES,
+  MILITARY_EXPERT_REVIEW_SCHEMA,
   MILITARY_EXPERT_SEVERITY_LEVELS,
   MILITARY_EXPERT_VERSION,
   type MilitaryExpertFinding,
   type MilitaryExpertReview,
   type MilitaryExpertValidationResult,
 } from "./contracts.ts";
-import { validateMilitaryExpertSummaryBalance } from "./output-schema.ts";
+import {
+  hasContraryEvidenceHandling,
+  validateMilitaryExpertSummaryBalance,
+} from "./output-schema.ts";
 
 const LETTER_GRADE_PATTERN = /\b(?:grade\s*[A-F][+-]?|[A-F]\s*grade|letter\s*grade)\b/i;
 
@@ -100,6 +104,22 @@ function validateFinding(finding: MilitaryExpertFinding, index: number, errors: 
     if (!finding.preservation_note?.trim()) {
       errors.push(`${prefix}: negative finding requires preservation_note`);
     }
+    if (!("contrary_evidence" in finding) || finding.contrary_evidence === undefined) {
+      errors.push(
+        `${prefix}.contrary_evidence: field is required on negative findings (use [] when none exists)`,
+      );
+    } else if (!Array.isArray(finding.contrary_evidence)) {
+      errors.push(`${prefix}.contrary_evidence: must be an array`);
+    } else if (
+      !hasContraryEvidenceHandling({
+        contrary_evidence: finding.contrary_evidence,
+        uncertainty_note: finding.uncertainty_note,
+      })
+    ) {
+      errors.push(
+        `${prefix}: negative finding requires contrary-evidence handling (valid contrary_evidence objects or [] with explicit uncertainty_note)`,
+      );
+    }
   }
 
   if (finding.realism_status === "insufficient_evidence" && (finding.score_impact ?? 0) !== 0) {
@@ -158,12 +178,28 @@ export function validateMilitaryExpertReview(
 ): MilitaryExpertValidationResult {
   const errors: string[] = [];
 
+  if (review.schema !== MILITARY_EXPERT_REVIEW_SCHEMA) {
+    errors.push(`schema must be ${MILITARY_EXPERT_REVIEW_SCHEMA}`);
+  }
+
   if (review.expert_key !== MILITARY_EXPERT_KEY) {
     errors.push(`expert_key must be ${MILITARY_EXPERT_KEY}`);
   }
 
   if (review.expert_version !== MILITARY_EXPERT_VERSION) {
     errors.push(`expert_version must be ${MILITARY_EXPERT_VERSION}`);
+  }
+
+  if (review.authoritative !== false) {
+    errors.push("authoritative must be false for Military Expert draft reviews");
+  }
+
+  if (!review.manuscript_id?.trim()) errors.push("manuscript_id is required");
+  if (!review.manuscript_version_id?.trim()) {
+    errors.push("manuscript_version_id is required");
+  }
+  if (!/^[0-9a-f]{64}$/.test(review.content_hash ?? "")) {
+    errors.push("content_hash must be a 64-character lowercase hex sha256");
   }
 
   if (options?.expectedDefinitionHash && review.definition_hash !== options.expectedDefinitionHash) {

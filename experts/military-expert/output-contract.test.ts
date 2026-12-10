@@ -182,17 +182,18 @@ describe("Military Expert Haiku 4.5 output contract remediation", () => {
   });
 
   describe("regression guards", () => {
-    it("Military Expert catalog entry remains disabled and uncertified", () => {
+    it("Military Expert catalog entry is selectable and certified", () => {
       const entry = getExpertCatalogEntry("military_expert");
       assert.ok(entry);
-      assert.equal(entry!.selectionEnabled, false);
-      assert.equal(entry!.availability, "coming_soon");
+      assert.equal(entry!.selectionEnabled, true);
+      assert.equal(entry!.availability, "available");
+      assert.equal(entry!.certificationStatus, "certified");
     });
 
-    it("runtime remains draft and disabled", () => {
+    it("runtime is certified and enabled", () => {
       const runtime = militaryExpertRuntimeDefinition();
-      assert.equal(runtime.enabled, false);
-      assert.equal(runtime.expert_version, "v1.0.0-draft");
+      assert.equal(runtime.enabled, true);
+      assert.equal(runtime.expert_version, "v1.0.0-certified");
     });
   });
 });

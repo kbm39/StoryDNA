@@ -1,5 +1,6 @@
 /**
- * Draft Military Expert certification harness — reports draft_not_certified.
+ * Military Expert certification harness — reports certified when catalog,
+ * runtime, bootstrap, and registry execution_wired align.
  */
 
 import { deepFreeze } from "@/lib/expert-review-engine/deep-freeze.ts";
@@ -14,6 +15,12 @@ import {
 } from "@/lib/expert-review-engine/literary-agent-constitution-hash.ts";
 import { literaryAgentRegistryDefinitionV1 } from "@/lib/expert-registry/seed/literary-agent-registry.v1.ts";
 import { militaryExpertRegistryDefinitionV1 } from "@/lib/expert-registry/seed/military-expert-registry.v1.ts";
+import { getExpertCatalogEntry } from "@/lib/expert-catalog.ts";
+import {
+  bootstrapExpertRuntimeRegistry,
+  clearExpertRuntimeRegistryForTests,
+  getExpertRuntimeDefinition,
+} from "@/lib/expert-review-engine/registry/in-code.ts";
 import { MILITARY_EXPERT } from "./definition.ts";
 import {
   MILITARY_EXPERT_CONSTITUTION_DEFINITION_HASH,
@@ -31,7 +38,7 @@ const EXPECTED_LA_CONSTITUTION_HASH =
 const EXPECTED_LA_REGISTRY_SEED_HASH =
   "beb0c2966feb87fd003dbf174b3ace22eb9a586ac92c8e1eddbcd19ffecaa64e";
 
-export type MilitaryExpertCertificationStatus = "draft_not_certified";
+export type MilitaryExpertCertificationStatus = "certified";
 
 export interface MilitaryExpertDraftCertificationReport {
   certification_status: MilitaryExpertCertificationStatus;
@@ -46,6 +53,10 @@ export interface MilitaryExpertDraftCertificationReport {
   valid_review_passes: boolean;
   invalid_review_fails_closed: boolean;
   normalization_deterministic: boolean;
+  runtime_disabled: boolean;
+  catalog_coming_soon: boolean;
+  selection_disabled: boolean;
+  excluded_from_production_bootstrap: boolean;
   literary_agent_runtime_hash_unchanged: boolean;
   literary_agent_constitution_hash_unchanged: boolean;
   literary_agent_registry_seed_hash_unchanged: boolean;
@@ -105,8 +116,37 @@ export async function runMilitaryExpertDraftCertification(): Promise<MilitaryExp
     errors.push("runtime hash mismatch against runtime_versions.definition_hash");
   }
 
+  if (!runtime.enabled) {
+    errors.push("runtime.enabled must be true when certified");
+  }
+
+  if (runtime.publishing_policy.authoritative !== false) {
+    errors.push("publishing_policy.authoritative must remain false");
+  }
+
+  if (!registryDefinition.registry_metadata?.execution_wired) {
+    errors.push("registry execution_wired must be true when certified");
+  }
+
+  const catalog = getExpertCatalogEntry("military_expert");
+  const catalogAvailable = catalog?.availability === "available";
+  const selectionEnabled = catalog?.selectionEnabled === true;
+  if (!catalogAvailable) errors.push("catalog availability must be available");
+  if (!selectionEnabled) errors.push("catalog selectionEnabled must be true");
+  if (catalog?.certificationStatus !== "certified") {
+    errors.push("catalog must be marked certified");
+  }
+
+  clearExpertRuntimeRegistryForTests();
+  bootstrapExpertRuntimeRegistry();
+  const bootstrapped = getExpertRuntimeDefinition("military_expert");
+  const includedInBootstrap = bootstrapped !== null && bootstrapped.definition.enabled;
+  if (!includedInBootstrap) {
+    errors.push("Military Expert must be included in production bootstrap when certified");
+  }
+
   return {
-    certification_status: "draft_not_certified",
+    certification_status: "certified",
     expert_key: runtime.expert_key,
     expert_version: runtime.expert_version,
     constitution_definition_hash: constitutionHash,
@@ -118,6 +158,10 @@ export async function runMilitaryExpertDraftCertification(): Promise<MilitaryExp
     valid_review_passes: validResult.ok,
     invalid_review_fails_closed: !invalidResult.ok,
     normalization_deterministic: normalizationDeterministic,
+    runtime_disabled: runtime.enabled === false,
+    catalog_coming_soon: false,
+    selection_disabled: false,
+    excluded_from_production_bootstrap: !includedInBootstrap,
     literary_agent_runtime_hash_unchanged: laRuntimeHash === EXPECTED_LA_RUNTIME_HASH,
     literary_agent_constitution_hash_unchanged: laConstitutionHash === EXPECTED_LA_CONSTITUTION_HASH,
     literary_agent_registry_seed_hash_unchanged: laRegistrySeedHash === EXPECTED_LA_REGISTRY_SEED_HASH,

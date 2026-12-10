@@ -2,9 +2,11 @@ import {
   ARCHIVIST_WORKFLOW_PHASES,
   DEVELOPMENTAL_EDITOR_WORKFLOW_PHASES,
   LINE_EDITOR_WORKFLOW_PHASES,
+  MILITARY_EXPERT_WORKFLOW_PHASES,
   type ArchivistWorkflowPhase,
   type DevelopmentalEditorWorkflowPhase,
   type LineEditorWorkflowPhase,
+  type MilitaryExpertWorkflowPhase,
 } from "./types.ts";
 
 /** Author-facing Archivist phase labels — distinct from Literary Agent INTERNAL_PHASES. */
@@ -45,6 +47,17 @@ export const LINE_EDITOR_PHASE_LABELS: Record<LineEditorWorkflowPhase, string> =
   completed: "Complete",
 };
 
+export const MILITARY_EXPERT_PHASE_LABELS: Record<MilitaryExpertWorkflowPhase, string> = {
+  queued: "Queued",
+  validating: "Checking manuscript identity",
+  preparing: "Preparing military realism review",
+  intake_from_handoff: "Preparing manuscript excerpt",
+  normalize: "Normalizing draft findings",
+  validate: "Validating draft review",
+  publishing: "Preparing non-authoritative draft",
+  completed: "Complete",
+};
+
 export function archivistPhaseLabel(phase: ArchivistWorkflowPhase): string {
   return ARCHIVIST_PHASE_LABELS[phase];
 }
@@ -59,9 +72,14 @@ export function lineEditorPhaseLabel(phase: LineEditorWorkflowPhase): string {
   return LINE_EDITOR_PHASE_LABELS[phase];
 }
 
+export function militaryExpertPhaseLabel(phase: MilitaryExpertWorkflowPhase): string {
+  return MILITARY_EXPERT_PHASE_LABELS[phase];
+}
+
 export function phasesForExpert(expertKey: string): readonly string[] {
   if (expertKey === "archivist") return ARCHIVIST_WORKFLOW_PHASES;
   if (expertKey === "developmental_editor") return DEVELOPMENTAL_EDITOR_WORKFLOW_PHASES;
   if (expertKey === "line_editor") return LINE_EDITOR_WORKFLOW_PHASES;
+  if (expertKey === "military_expert") return MILITARY_EXPERT_WORKFLOW_PHASES;
   return [];
 }

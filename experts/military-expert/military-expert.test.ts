@@ -75,23 +75,25 @@ describe("Military Expert PR 1", () => {
     assert.equal(militaryExpertRuntimeDefinition().expert_version, MILITARY_EXPERT_VERSION);
   });
 
-  it("2. draft status", () => {
+  it("2. certified registry status", () => {
     const registry = militaryExpertRegistryDefinitionV1();
-    assert.equal(registry.versioning.lifecycle_status, "draft");
-    assert.equal(registry.versioning.version, "v1.0.0-draft");
+    assert.equal(registry.versioning.lifecycle_status, "active");
+    assert.equal(registry.versioning.version, "v1.0.0-certified");
+    assert.equal(registry.registry_metadata?.execution_wired, true);
   });
 
-  it("3. not certified", () => {
+  it("3. certified and enabled", () => {
     const runtime = militaryExpertRuntimeDefinition();
-    assert.equal(runtime.enabled, false);
-    assert.notEqual(runtime.expert_version, "v1.0.0-certified");
+    assert.equal(runtime.enabled, true);
+    assert.equal(runtime.expert_version, "v1.0.0-certified");
   });
 
-  it("4. not production available", () => {
+  it("4. production bootstrap registers Military Expert", () => {
     clearExpertRuntimeRegistryForTests();
     bootstrapExpertRuntimeRegistry();
-    assert.equal(getExpertRuntimeDefinition("military_expert"), null);
-    assert.equal(getExpertRuntimeDefinition("military_expert", { includeDisabled: true }), null);
+    const entry = getExpertRuntimeDefinition("military_expert");
+    assert.ok(entry);
+    assert.equal(entry?.definition.enabled, true);
   });
 
   it("5. registry loads definition", () => {
@@ -228,6 +230,19 @@ describe("Military Expert PR 1", () => {
     const finding = { ...FIXTURE_INCORRECT_RANK_AUTHORITY, preservation_note: "" };
     const result = validateMilitaryExpertReview(withFinding(buildValidMilitaryExpertReview(), finding));
     assert.equal(result.ok, false);
+  });
+
+  it("22b. negative finding without contrary-evidence handling rejected", () => {
+    const { contrary_evidence: _omit, uncertainty_note: _omitNote, ...rest } =
+      FIXTURE_INCORRECT_RANK_AUTHORITY;
+    const finding = rest as MilitaryExpertFinding;
+    const result = validateMilitaryExpertReview(
+      withFinding(buildValidMilitaryExpertReview(), finding),
+    );
+    assert.equal(result.ok, false);
+    assert.ok(
+      result.errors.some((error) => /contrary_evidence|contrary-evidence/.test(error)),
+    );
   });
 
   it("23. insufficient evidence cannot deduct", () => {
@@ -387,9 +402,9 @@ describe("Military Expert PR 1", () => {
     assert.equal(validateMilitaryExpertReview(buildInvalidMilitaryExpertReview()).ok, false);
   });
 
-  it("41. certification harness reports draft_not_certified", async () => {
+  it("41. certification harness reports certified", async () => {
     const report = await runMilitaryExpertDraftCertification();
-    assert.equal(report.certification_status, "draft_not_certified");
+    assert.equal(report.certification_status, "certified");
     assert.equal(report.errors.length, 0);
   });
 
@@ -485,21 +500,22 @@ describe("Military Expert PR 1", () => {
     assert.match(runtime.publishing_policy.rpcName, /draft/);
   });
 
-  it("53. no production caller import", () => {
-    assert.doesNotMatch(read("lib/expert-review-engine/registry/in-code.ts"), /military-expert/);
+  it("53. production bootstrap imports Military Expert; LA generation does not", () => {
+    assert.match(read("lib/expert-review-engine/registry/in-code.ts"), /military-expert/);
     assert.doesNotMatch(read("lib/editorial-generation/run-fresh-editorial-generation.ts"), /military-expert/);
   });
 
-  it("54. UI catalog still marks Military Expert Coming Soon", () => {
+  it("54. UI catalog marks Military Expert Available / Certified", () => {
     const entry = getExpertCatalogEntry("military_expert");
     assert.ok(entry);
-    assert.equal(entry!.availability, "coming_soon");
-    assert.equal(entry!.statusLabel, "Coming Soon");
+    assert.equal(entry!.availability, "available");
+    assert.equal(entry!.statusLabel, "Available");
+    assert.equal(entry!.certificationStatus, "certified");
   });
 
-  it("55. Military Expert checkbox remains disabled", () => {
+  it("55. Military Expert checkbox is selectable", () => {
     const entry = getExpertCatalogEntry("military_expert");
-    assert.equal(entry!.selectionEnabled, false);
+    assert.equal(entry!.selectionEnabled, true);
   });
 
   it("56. runExpertReview remains plan-only", async () => {
@@ -539,12 +555,12 @@ describe("Military Expert PR 1", () => {
 
   it("59. generation contract flag default off", () => {
     const runtime = militaryExpertRuntimeDefinition();
-    assert.equal(runtime.enabled, false);
+    assert.equal(runtime.enabled, true);
     assert.match(read("lib/expert-review-engine/feature-flags.ts"), /EXPERT_MILITARY_GENERATION_CONTRACT_ENABLED/);
   });
 
-  it("60. no certified tag created", () => {
-    assert.notEqual(militaryExpertRuntimeDefinition().expert_version, "v1.0.0-certified");
+  it("60. certified tag present with real prompts", () => {
+    assert.equal(militaryExpertRuntimeDefinition().expert_version, "v1.0.0-certified");
     const systemPrompt = buildSystemPrompt(MILITARY_EXPERT);
     assert.doesNotMatch(systemPrompt, /DRAFT_STUB/);
     assert.match(systemPrompt, /MILITARY EXPERT CHARTER/);

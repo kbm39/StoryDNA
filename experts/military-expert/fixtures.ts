@@ -4,18 +4,33 @@
 
 import {
   MILITARY_EXPERT_KEY,
+  MILITARY_EXPERT_REVIEW_SCHEMA,
   MILITARY_EXPERT_VERSION,
   type MilitaryExpertFinding,
   type MilitaryExpertReview,
 } from "./contracts.ts";
+import { MILITARY_EXPERT_NO_CONTRARY_EVIDENCE_UNCERTAINTY_EXAMPLE } from "./output-schema.ts";
+import {
+  MILITARY_EXPERT_NORMALIZATION_VERSION,
+  MILITARY_EXPERT_VALIDATOR_VERSION,
+} from "./runtime-definition.ts";
+
+export const FIXTURE_CONTENT_HASH =
+  "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+export const FIXTURE_MANUSCRIPT_ID = "ms-military-fixture-001";
+export const FIXTURE_MANUSCRIPT_VERSION_ID = "mv-fixture-001";
 
 const BASE_REVIEW_FIELDS = {
+  schema: MILITARY_EXPERT_REVIEW_SCHEMA,
   expert_key: MILITARY_EXPERT_KEY,
   expert_version: MILITARY_EXPERT_VERSION,
   definition_hash: "0000000000000000000000000000000000000000000000000000000000000000",
-  manuscript_version_id: "mv-fixture-001",
+  manuscript_id: FIXTURE_MANUSCRIPT_ID,
+  manuscript_version_id: FIXTURE_MANUSCRIPT_VERSION_ID,
+  content_hash: FIXTURE_CONTENT_HASH,
   review_scope: "full_manuscript" as const,
   review_status: "complete" as const,
+  authoritative: false as const,
   strengths: ["Clear squad dialogue under pressure"],
   category_assessments: [],
   overall_realism_assessment: {
@@ -33,8 +48,8 @@ const BASE_REVIEW_FIELDS = {
   author_challenge_supported: true as const,
   next_step: "Revise rank references and confirm extraction timeline.",
   provenance: {
-    validator_version: "military_expert_validators@v1-draft",
-    normalization_version: "military_expert_normalization@v1-draft",
+    validator_version: MILITARY_EXPERT_VALIDATOR_VERSION,
+    normalization_version: MILITARY_EXPERT_NORMALIZATION_VERSION,
     definition_hash: "0000000000000000000000000000000000000000000000000000000000000000",
   },
 };
@@ -54,6 +69,9 @@ function baseFinding(overrides: Partial<MilitaryExpertFinding>): MilitaryExpertF
     recommendation: "Adjust rank/title to match branch conventions.",
     recommendation_type: "correct",
     preservation_note: "Keep the decisive briefing tone.",
+    // Negative findings require contrary-evidence handling (same as generation payload).
+    contrary_evidence: [],
+    uncertainty_note: MILITARY_EXPERT_NO_CONTRARY_EVIDENCE_UNCERTAINTY_EXAMPLE,
     author_challenge_allowed: true,
     ...overrides,
   };
@@ -212,7 +230,9 @@ export const FIXTURE_OUTSIDE_DOMAIN = baseFinding({
   operational_impact: "Medical credibility uncertain.",
 });
 
-export function buildValidMilitaryExpertReview(): MilitaryExpertReview {
+export function buildValidMilitaryExpertReview(
+  overrides: Partial<MilitaryExpertReview> = {},
+): MilitaryExpertReview {
   return {
     ...BASE_REVIEW_FIELDS,
     summary:
@@ -236,6 +256,9 @@ export function buildValidMilitaryExpertReview(): MilitaryExpertReview {
         evidence_coverage: "partial",
       },
     ],
+    ...overrides,
+    authoritative: false,
+    schema: MILITARY_EXPERT_REVIEW_SCHEMA,
   };
 }
 

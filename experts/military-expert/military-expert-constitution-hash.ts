@@ -1,5 +1,6 @@
 /**
  * Military Expert constitution definition hash via reviewerDefinitionToExpertDefinition adapter.
+ * Certified for Expert Team selection; live Execute Expert remains non-authoritative.
  */
 
 import { MILITARY_EXPERT } from "./definition.ts";
@@ -18,13 +19,15 @@ export const MILITARY_EXPERT_CONSTITUTION_ADAPTER_OPTIONS: {
 } = {
   category: "military_expert",
   department: "Research",
-  version: "v1.0.0-draft",
-  lifecycleStatus: "draft",
+  version: "v1.0.0-certified",
+  lifecycleStatus: "active",
   evidenceProfileRefs: ["EDITORIAL", "RESEARCH"],
-  changeSummary: "Initial Military Expert registry definition — draft, not runtime-wired.",
+  changeSummary:
+    "Military Expert certified for Expert Team selection; non-authoritative live Execute Expert.",
   registryMetadata: {
-    execution_wired: false,
-    notes: "Draft Military Expert — not certified or production-enabled.",
+    execution_wired: true,
+    notes:
+      "Certified Military Expert — Expert Team selectable; live Execute Expert hard-capped and non-authoritative.",
   },
 };
 

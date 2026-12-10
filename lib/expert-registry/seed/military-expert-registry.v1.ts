@@ -1,6 +1,6 @@
 import type { ExpertDefinitionV1 } from "../types.ts";
 
-/** Military Expert — draft platform expert demonstrating full schema; not runtime-wired. */
+/** Military Expert — certified / Expert Team selectable; non-authoritative live Execute Expert. */
 export function militaryExpertRegistryDefinitionV1(): ExpertDefinitionV1 {
   return {
     schema_version: "expert_definition@v1",
@@ -371,12 +371,13 @@ export function militaryExpertRegistryDefinitionV1(): ExpertDefinitionV1 {
       workflow_compatibility: ["military_realism_review"],
     },
     versioning: {
-      version: "v1.0.0-draft",
-      lifecycle_status: "draft",
-      change_summary: "Initial Military Expert registry seed — not runtime-wired.",
+      version: "v1.0.0-certified",
+      lifecycle_status: "active",
+      change_summary:
+        "Military Expert certified for Expert Team; execution_wired with non-authoritative draft publish.",
     },
     registry_metadata: {
-      execution_wired: false,
+      execution_wired: true,
     },
   };
 }

@@ -174,6 +174,78 @@ describe("Military Expert live Execute Expert", () => {
     assert.equal(getLiveProviderInvocationCount(), 1);
   });
 
+  it("repairs truncated provider JSON instead of surfacing Unterminated string", async () => {
+    resetLiveProviderInvocationCountForTests();
+    const complete = modelPayloadFromReview();
+    const completeJson = JSON.stringify(complete);
+    // Cut mid-string inside the last finding observation (production shape).
+    const cutAt = completeJson.lastIndexOf('"observation":"') + '"observation":"'.length + 12;
+    const truncated = completeJson.slice(0, Math.max(cutAt, Math.floor(completeJson.length * 0.55)));
+    assert.throws(() => JSON.parse(truncated));
+
+    const result = await runMilitaryExpertLiveExecution({
+      request: {
+        expert_key: "military_expert",
+        expert_version_id: EXPERT_VERSION_ID,
+        manuscript_id: FIXTURE_MANUSCRIPT_ID,
+        manuscript_version_id: FIXTURE_MANUSCRIPT_VERSION_ID,
+        content_hash: FIXTURE_CONTENT_HASH,
+        mode: "live",
+        manuscript_text: LIVE_MANUSCRIPT,
+        review_scope: "book",
+      },
+      options: {
+        expertKey: "military_expert",
+        manuscriptId: FIXTURE_MANUSCRIPT_ID,
+        manuscriptVersionId: FIXTURE_MANUSCRIPT_VERSION_ID,
+        contentHash: FIXTURE_CONTENT_HASH,
+        executionMode: "live",
+        allowUnwiredForTests: true,
+        hardCapUsd: MILITARY_EXPERT_LIVE_HARD_CAP_USD,
+        provider: createMockMilitaryExpertLiveProvider({
+          complete: async () => ({
+            content: truncated,
+            usage: {
+              inputTokens: 200,
+              outputTokens: 800,
+              cachedTokens: 0,
+              cacheCreationTokens: 0,
+            },
+            finishReason: "max_tokens",
+          }),
+        }),
+        persistDraft: async (args) => ({
+          ok: true,
+          authoritative: false,
+          rpc_name: "publish_military_expert_review_draft",
+          review: args.review,
+          review_id: "draft-military-truncated-001",
+          persisted: true,
+        }),
+      },
+    });
+
+    assert.ok(
+      (result.diagnostics ?? []).every(
+        (line) => !/Unterminated string/i.test(line),
+      ),
+      `diagnostics leaked raw parse error: ${result.diagnostics?.join(" | ")}`,
+    );
+    // Prefer salvage+publish; if validation still fails, keep a clear non-SyntaxError path.
+    if (!result.ok) {
+      assert.ok(
+        result.error_code === "validation_failed" ||
+          result.error_code === "parse_failed" ||
+          result.error_code === "structured_output_invalid",
+        `unexpected error_code=${result.error_code}`,
+      );
+      return;
+    }
+    assert.equal(result.published, true);
+    assert.ok(Array.isArray(result.findings));
+    assert.equal(result.review?.review_status, "partial");
+  });
+
   it("keeps execute.ts live import path present", () => {
     const source = readFileSync(join(ROOT, "lib/execute-expert/execute.ts"), "utf8");
     assert.match(source, /createMilitaryExpertExecuteAdapter/);

@@ -209,11 +209,17 @@ export async function runMilitaryExpertLivePipeline(args: {
     costUsd: response.costUsd,
   });
 
-  const extracted = extractMilitaryExpertJson(response.content);
+  const extracted = extractMilitaryExpertJson(response.content, {
+    finishReason: response.finishReason,
+  });
   if (!extracted.ok) {
+    const code =
+      extracted.failure_class === "truncated_json"
+        ? "structured_output_invalid"
+        : "parse_failed";
     return {
       ok: false,
-      code: "parse_failed",
+      code,
       message: extracted.message,
       phases,
       review: null,
@@ -227,6 +233,7 @@ export async function runMilitaryExpertLivePipeline(args: {
     manuscript_version_id: request.manuscript_version_id,
     content_hash: request.content_hash,
     review_scope: contractScope,
+    repaired_truncated: extracted.repaired,
   });
 
   await walkPhase("normalize", options);

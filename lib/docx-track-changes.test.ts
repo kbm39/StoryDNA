@@ -67,3 +67,15 @@ test("formatting comes only from the first run", () => {
   assert.equal(r.applied.length, 1);
   assert.ok(!r.xml.includes("<w:i/>"));
 });
+
+test("accepted mode writes the new text with no revision marks", () => {
+  const xml = doc([para("Mara gripped the rail. She was terrified.")]);
+  const r = applyTrackedEditsToXml(xml, [
+    { id: "a", before: "She was terrified.", after: "Her knuckles whitened." },
+    { id: "b", before: "gripped", after: "" },
+  ], { mode: "accepted" });
+  assert.equal(r.applied.length, 2);
+  assert.doesNotMatch(r.xml, /w:del|w:ins/);
+  const text = [...r.xml.matchAll(/<w:t xml:space="preserve">([^<]*)<\/w:t>/g)].map((m) => m[1]).join("");
+  assert.equal(text, "Mara  the rail. Her knuckles whitened.");
+});

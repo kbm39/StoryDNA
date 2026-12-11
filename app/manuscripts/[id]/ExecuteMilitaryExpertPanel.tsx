@@ -141,7 +141,7 @@ export default function ExecuteMilitaryExpertPanel({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h3 className="text-sm font-semibold text-black/85 dark:text-white/85">
-            Execute Military Expert
+            Run Military Expert
           </h3>
           <p className="mt-1 text-xs text-black/55 dark:text-white/55">
             Military Expert runs through Execute Expert — not Literary Agent Publishing Workflow.
@@ -188,7 +188,7 @@ export default function ExecuteMilitaryExpertPanel({
           </p>
         ) : (
           <p className="mt-1.5 text-xs text-amber-800 dark:text-amber-200">
-            Select a ReviewScope to enable Execute Military Expert.
+            Select a ReviewScope to enable Run Military Expert.
           </p>
         )}
       </fieldset>
@@ -263,7 +263,7 @@ export default function ExecuteMilitaryExpertPanel({
         disabled={!canRun}
         className="mt-3 rounded-md bg-accent px-4 py-2 text-sm font-semibold text-white hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-60"
       >
-        {pending ? "Running Military Expert…" : "Execute Military Expert"}
+        {pending ? "Running Military Expert…" : "Run Military Expert"}
       </button>
 
       {result && !result.ok && (
@@ -274,13 +274,6 @@ export default function ExecuteMilitaryExpertPanel({
 
       {result?.ok && (
         <div className="mt-4 space-y-3">
-          <div className="rounded-md border border-emerald-300/70 bg-emerald-50 px-3 py-2 text-sm text-emerald-950 dark:border-emerald-500/40 dark:bg-emerald-500/10 dark:text-emerald-100">
-            {result.banners.map((line) => (
-              <p key={line} className="font-medium tracking-wide">
-                {line}
-              </p>
-            ))}
-          </div>
 
           {result.persist_warning ? (
             <p className="rounded-md border border-amber-300/70 bg-amber-50 px-3 py-2 text-sm text-amber-950 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-100">

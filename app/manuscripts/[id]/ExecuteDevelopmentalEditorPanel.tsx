@@ -32,29 +32,13 @@ export default function ExecuteDevelopmentalEditorPanel({
   return (
     <div
       id="developmental-editor-execute"
-      className="mb-4 rounded-lg border border-black/10 bg-paper p-3 dark:border-white/15 dark:bg-white/5"
+      className="mb-6 rounded-xl border border-black/10 bg-paper p-5 dark:border-white/10 dark:bg-white/5"
     >
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h3 className="text-sm font-semibold text-black/85 dark:text-white/85">
-            Execute Developmental Editor
-          </h3>
-          <p className="mt-1 text-xs text-black/55 dark:text-white/55">
-            Developmental Editor runs through Execute Expert — not Literary Agent Publishing
-            Workflow. Uses a hard-capped excerpt (≤ ${DEVELOPMENTAL_EDITOR_EXECUTE_HARD_CAP_USD}).
-            Results are non-authoritative drafts.
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <span className="rounded-full border border-emerald-500/30 bg-emerald-100 px-2 py-0.5 text-[11px] font-medium text-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-200">
-            Execute Expert
-          </span>
-          <span className="rounded-full bg-black/10 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-black/70 dark:bg-white/15 dark:text-white/80">
-            ≤ ${DEVELOPMENTAL_EDITOR_EXECUTE_HARD_CAP_USD}
-          </span>
-        </div>
-      </div>
-
+      <h3 className="text-base font-semibold">Run the Developmental Editor</h3>
+      <p className="mt-1 text-sm text-black/60 dark:text-white/60">
+        Reads the whole manuscript once for structure, pacing and character arcs. Costs at most $
+        {DEVELOPMENTAL_EDITOR_EXECUTE_HARD_CAP_USD}. Findings are suggestions; nothing in your manuscript changes.
+      </p>
       <label className="mt-3 flex items-start gap-2 text-sm">
         <input
           type="checkbox"
@@ -64,9 +48,7 @@ export default function ExecuteDevelopmentalEditorPanel({
           disabled={pending}
         />
         <span className="text-black/75 dark:text-white/75">
-          I acknowledge Anthropic spend for Developmental Editor Execute Expert (
-          <code className="text-[11px]">{DEVELOPMENTAL_EDITOR_EXECUTE_ACK}</code>
-          ).
+          I approve up to ${DEVELOPMENTAL_EDITOR_EXECUTE_HARD_CAP_USD} in AI cost for this run.
         </span>
       </label>
 
@@ -76,7 +58,7 @@ export default function ExecuteDevelopmentalEditorPanel({
         disabled={!canRun}
         className="mt-3 rounded-md bg-accent px-4 py-2 text-sm font-semibold text-white hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-60"
       >
-        {pending ? "Running Developmental Editor…" : "Execute Developmental Editor"}
+        {pending ? "Reading the manuscript…" : "Run Developmental Editor"}
       </button>
 
       {result && !result.ok && (
@@ -87,13 +69,6 @@ export default function ExecuteDevelopmentalEditorPanel({
 
       {result?.ok && (
         <div className="mt-4 space-y-3">
-          <div className="rounded-md border border-emerald-300/70 bg-emerald-50 px-3 py-2 text-sm text-emerald-950 dark:border-emerald-500/40 dark:bg-emerald-500/10 dark:text-emerald-100">
-            {result.banners.map((line) => (
-              <p key={line} className="font-medium tracking-wide">
-                {line}
-              </p>
-            ))}
-          </div>
 
           <dl className="grid gap-1 text-sm sm:grid-cols-2">
             <div>

@@ -79,6 +79,33 @@ export function repairDevelopmentalEditorReview(
     };
   }
 
+  // Last resort: if only individual findings are malformed, drop those findings
+  // (recorded in repairs_applied) instead of discarding the whole review.
+  const badIndices = new Set<number>();
+  let reviewLevelError = false;
+  for (const error of validation.errors) {
+    const m = /^findings\[(\d+)\]/.exec(error);
+    if (m) badIndices.add(Number(m[1]));
+    else reviewLevelError = true;
+  }
+  if (!reviewLevelError && badIndices.size > 0) {
+    const kept = (cleaned.review.findings ?? [])
+      .filter((_, i) => !badIndices.has(i))
+      .map((finding, i) => ({ ...finding, priority_rank: i + 1 }));
+    if (kept.length > 0) {
+      const pruned = { ...cleaned.review, findings: kept };
+      const prunedValidation = validateDevelopmentalEditorReview(pruned, options);
+      if (prunedValidation.ok) {
+        return {
+          decision: "deterministic_cleanup_allowed",
+          review: pruned,
+          validation: prunedValidation,
+          repairs_applied: [...cleaned.repairs_applied, `dropped_invalid_findings:${badIndices.size}`],
+        };
+      }
+    }
+  }
+
   return {
     decision: "reject_output",
     review: cleaned.review,

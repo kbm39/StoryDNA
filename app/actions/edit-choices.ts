@@ -1,7 +1,14 @@
 "use server";
 
+import { createHash } from "node:crypto";
+import mammoth from "mammoth";
+import { revalidatePath } from "next/cache";
 import { getSupabaseAdmin, MANUSCRIPTS_BUCKET } from "@/lib/supabase/server";
 import { applyTrackedEditsToDocx } from "@/lib/docx-track-changes";
+import { readDocxSourceWordCount } from "@/lib/docx-properties";
+import { countManuscriptWords } from "@/lib/word-count";
+
+const DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
 /**
  * Author-chosen expert alternatives (Constitution Amendment 004).
@@ -152,6 +159,113 @@ export async function exportTrackedChangesDocx(
     ok: true,
     filename: `${base} - StoryDNA tracked changes.docx`,
     base64: result.buffer.toString("base64"),
+    appliedCount: result.applied.length,
+    failed: result.failed.map((f) => byId.get(f.id)!).filter(Boolean),
+  };
+}
+
+
+/**
+ * Apply every chosen edit directly (as if accepted in Word) and save the
+ * result as the manuscript's next version. The previous version is kept, so
+ * this can be undone by switching back. Applied choices leave the list; any
+ * that could not be found word for word stay so the author can see them.
+ */
+export async function saveChoicesAsNewVersion(
+  manuscriptId: string,
+): Promise<Ok<{ versionNumber: number; appliedCount: number; failed: EditChoice[] }> | Fail> {
+  const listed = await listEditChoices(manuscriptId);
+  if (!listed.ok) return listed;
+  if (listed.choices.length === 0) return { ok: false, error: "No chosen edits to apply yet." };
+
+  const supabase = getSupabaseAdmin();
+  const { data: manuscript, error } = await supabase
+    .from("manuscripts")
+    .select("storage_path, original_filename, title, current_version_id")
+    .eq("id", manuscriptId)
+    .maybeSingle();
+  if (error) return { ok: false, error: error.message };
+  if (!manuscript?.storage_path) return { ok: false, error: "Manuscript file not found." };
+
+  const { data: blob, error: dlErr } = await supabase.storage.from(MANUSCRIPTS_BUCKET).download(manuscript.storage_path);
+  if (dlErr || !blob) return { ok: false, error: `Could not load the .docx: ${dlErr?.message ?? "missing file"}` };
+
+  const byId = new Map(listed.choices.map((c) => [c.id, c]));
+  let result;
+  try {
+    result = await applyTrackedEditsToDocx(
+      Buffer.from(await blob.arrayBuffer()),
+      listed.choices.map((c) => ({ id: c.id, before: c.before_text, after: c.after_text })),
+      { mode: "accepted" },
+    );
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) };
+  }
+  if (result.applied.length === 0) {
+    return { ok: false, error: "None of the chosen edits could be found word for word in the current Word file, so nothing was changed." };
+  }
+
+  let extractedText: string;
+  try {
+    extractedText = (await mammoth.extractRawText({ buffer: result.buffer })).value ?? "";
+  } catch {
+    return { ok: false, error: "The edited file could not be read back. Nothing was saved." };
+  }
+
+  const { data: last } = await supabase
+    .from("manuscript_versions")
+    .select("version_number")
+    .eq("manuscript_id", manuscriptId)
+    .order("version_number", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  const versionNumber = ((last as { version_number?: number } | null)?.version_number ?? 0) + 1;
+
+  const baseName = (manuscript.original_filename || `${manuscript.title || "manuscript"}.docx`).replace(/\.docx$/i, "");
+  const filename = `${baseName} (StoryDNA v${versionNumber}).docx`;
+  const storagePath = `${manuscriptId}/v${versionNumber}-${filename.replace(/[^a-zA-Z0-9._-]/g, "_")}`;
+  const { error: upErr } = await supabase.storage
+    .from(MANUSCRIPTS_BUCKET)
+    .upload(storagePath, result.buffer, { contentType: DOCX_MIME, upsert: false });
+  if (upErr) return { ok: false, error: `Storage upload failed: ${upErr.message}` };
+
+  const titles = result.applied.map((a) => byId.get(a.id)?.finding_title).filter(Boolean);
+  const { data: version, error: insErr } = await supabase
+    .from("manuscript_versions")
+    .insert({
+      manuscript_id: manuscriptId,
+      version_number: versionNumber,
+      label: `StoryDNA edits applied (${result.applied.length})`,
+      source_filename: filename,
+      storage_path: storagePath,
+      file_size: result.buffer.length,
+      extracted_text: extractedText,
+      word_count: countManuscriptWords(extractedText),
+      source_document_word_count: await readDocxSourceWordCount(result.buffer),
+      character_count: extractedText.length,
+      content_hash: createHash("sha256").update(extractedText, "utf8").digest("hex"),
+      supersedes_version_id: manuscript.current_version_id,
+      notes: `Applied ${result.applied.length} chosen expert edits: ${titles.slice(0, 40).join("; ")}`.slice(0, 4000),
+    })
+    .select("id")
+    .single();
+  if (insErr || !version) {
+    await supabase.storage.from(MANUSCRIPTS_BUCKET).remove([storagePath]);
+    return { ok: false, error: `Saving the new version failed: ${insErr?.message ?? "unknown error"}` };
+  }
+
+  const { error: curErr } = await supabase
+    .from("manuscripts")
+    .update({ current_version_id: (version as { id: string }).id })
+    .eq("id", manuscriptId);
+  if (curErr) return { ok: false, error: `The new version was saved but could not be made current: ${curErr.message}` };
+
+  await supabase.from("expert_edit_choices").delete().in("id", result.applied.map((a) => a.id));
+  revalidatePath(`/manuscripts/${manuscriptId}`, "layout");
+
+  return {
+    ok: true,
+    versionNumber,
     appliedCount: result.applied.length,
     failed: result.failed.map((f) => byId.get(f.id)!).filter(Boolean),
   };

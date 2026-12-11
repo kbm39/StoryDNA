@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState, useTransition } from "react";
 import {
   exportTrackedChangesDocx,
+  saveChoicesAsNewVersion,
   listEditChoices,
   removeEditChoice,
   type EditChoice,
@@ -28,6 +29,7 @@ export default function EditChoicesQueue({ manuscriptId }: { manuscriptId: strin
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const [confirming, setConfirming] = useState(false);
 
   const refresh = useCallback(async () => {
     const res = await listEditChoices(manuscriptId);
@@ -71,6 +73,24 @@ export default function EditChoicesQueue({ manuscriptId }: { manuscriptId: strin
     });
   }
 
+  function saveVersion() {
+    setConfirming(false);
+    startTransition(async () => {
+      setNote(null);
+      setError(null);
+      const res = await saveChoicesAsNewVersion(manuscriptId);
+      if (!res.ok) {
+        setError(res.error);
+        return;
+      }
+      await refresh();
+      setNote(
+        `Saved as version ${res.versionNumber} with ${res.appliedCount} edit${res.appliedCount === 1 ? "" : "s"} applied. The earlier version is kept.` +
+          (res.failed.length ? ` ${res.failed.length} could not be found word for word and are still listed below.` : ""),
+      );
+    });
+  }
+
   return (
     <section
       id="chosen-edits"
@@ -81,7 +101,8 @@ export default function EditChoicesQueue({ manuscriptId }: { manuscriptId: strin
           <h3 className="text-sm font-semibold">Your chosen edits</h3>
           <p className="mt-0.5 text-xs text-black/55 dark:text-white/55">
             Options you pick in any editor&apos;s report collect here. Download them as a Word file
-            with tracked changes; your stored manuscript is not changed.
+            with tracked changes to review in Word, or apply them all and save the result as your
+            next draft on the site. The earlier draft is always kept.
           </p>
         </div>
         <button
@@ -90,9 +111,40 @@ export default function EditChoicesQueue({ manuscriptId }: { manuscriptId: strin
           disabled={pending || choices.length === 0}
           className="rounded-md bg-accent px-3 py-1.5 text-sm font-semibold text-white hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-60"
         >
-          {pending ? "Building Word file…" : `Download Word file (${choices.length})`}
+          {pending ? "Working…" : `Download Word file (${choices.length})`}
         </button>
       </div>
+      {choices.length > 0 && (
+        <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+          {!confirming ? (
+            <button
+              type="button"
+              onClick={() => setConfirming(true)}
+              disabled={pending}
+              className="rounded-md border border-accent px-3 py-1.5 font-medium text-accent disabled:opacity-60"
+            >
+              Apply all {choices.length} and save as a new draft
+            </button>
+          ) : (
+            <>
+              <span>
+                Apply all {choices.length} edits and make the result your current draft? The earlier
+                draft is kept.
+              </span>
+              <button
+                type="button"
+                onClick={saveVersion}
+                className="rounded-md bg-accent px-3 py-1.5 font-semibold text-white"
+              >
+                Yes, save new draft
+              </button>
+              <button type="button" onClick={() => setConfirming(false)} className="underline">
+                Cancel
+              </button>
+            </>
+          )}
+        </div>
+      )}
       {error && <p className="mt-2 text-sm text-red-700 dark:text-red-300">{error}</p>}
       {note && <p className="mt-2 text-sm text-emerald-800 dark:text-emerald-200">{note}</p>}
       {choices.length > 0 && (

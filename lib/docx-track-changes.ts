@@ -21,6 +21,12 @@ export interface TrackedEditOptions {
   author?: string;
   /** ISO timestamp stamped on each revision. */
   date?: string;
+  /**
+   * "tracked" (default) writes Word revisions the author can review.
+   * "accepted" writes the replacement text directly, as if every revision
+   * had been accepted, for saving a clean new draft.
+   */
+  mode?: "tracked" | "accepted";
 }
 
 export interface TrackedEditResult {
@@ -179,10 +185,14 @@ export function applyTrackedEditsToXml(
     let pos = 0;
     for (const c of list) {
       body += textRun(para.text.slice(pos, c.s), para.rPr);
-      const attrs = `w:author="${author}" w:date="${date}"`;
-      body += `<w:del w:id="${id++}" ${attrs}>${textRun(para.text.slice(c.s, c.e), para.rPr, "w:delText")}</w:del>`;
-      if (c.edit.after) {
-        body += `<w:ins w:id="${id++}" ${attrs}>${textRun(c.edit.after, para.rPr)}</w:ins>`;
+      if (options.mode === "accepted") {
+        body += textRun(c.edit.after, para.rPr);
+      } else {
+        const attrs = `w:author="${author}" w:date="${date}"`;
+        body += `<w:del w:id="${id++}" ${attrs}>${textRun(para.text.slice(c.s, c.e), para.rPr, "w:delText")}</w:del>`;
+        if (c.edit.after) {
+          body += `<w:ins w:id="${id++}" ${attrs}>${textRun(c.edit.after, para.rPr)}</w:ins>`;
+        }
       }
       pos = c.e;
     }

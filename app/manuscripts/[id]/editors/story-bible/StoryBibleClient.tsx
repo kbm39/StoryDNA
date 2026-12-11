@@ -1,0 +1,275 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import {
+  decideBibleEntry,
+  runArchivistForBible,
+  saveBibleEntry,
+  saveBibleSection,
+  type BibleSection,
+} from "@/app/actions/story-bible";
+import { fieldText, KIND_SPECS, type BibleEntry, type BibleKind } from "@/lib/story-bible/kinds";
+
+export function ArchivistRunner({
+  manuscriptId,
+  lastRun,
+}: {
+  manuscriptId: string;
+  lastRun: { created_at: string; status: string; cost_usd: number | null; proposed_count: number; error_message: string | null } | null;
+}) {
+  const router = useRouter();
+  const [ack, setAck] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  return (
+    <section className="mb-8 rounded-xl border border-rule bg-paper p-5">
+      <h3 className="text-base font-semibold">Run the Archivist</h3>
+      <p className="mt-1 text-sm text-muted">
+        Reads the whole manuscript and proposes Story Bible entries: characters, places, organizations,
+        equipment and timeline events, each with the passage it came from, plus any continuity flags.
+        Nothing becomes canon until you confirm it. Expect a few minutes and roughly a dollar or two.
+      </p>
+      {lastRun && (
+        <p className="mt-2 text-xs text-muted">
+          Last run {new Date(lastRun.created_at).toLocaleString()}: {lastRun.status.replace(/_/g, " ")},{" "}
+          {lastRun.proposed_count} proposals
+          {lastRun.cost_usd != null ? `, $${Number(lastRun.cost_usd).toFixed(2)}` : ""}.
+        </p>
+      )}
+      <label className="mt-3 flex items-center gap-2 text-sm">
+        <input type="checkbox" className="accent-accent" checked={ack} onChange={(e) => setAck(e.target.checked)} disabled={pending} />
+        I approve the AI cost for this run.
+      </label>
+      <button
+        type="button"
+        disabled={!ack || pending}
+        onClick={() =>
+          start(async () => {
+            setMessage(null);
+            const res = await runArchivistForBible(manuscriptId, ack);
+            if (!res.ok) setMessage(res.error);
+            else {
+              setMessage(`Done. ${res.proposed} proposals to review below${res.cost_usd != null ? `, cost $${res.cost_usd.toFixed(2)}` : ""}.`);
+              router.refresh();
+            }
+          })
+        }
+        className="mt-3 rounded-md bg-accent px-4 py-2 text-sm font-semibold text-white hover:bg-accent-hover disabled:opacity-60"
+      >
+        {pending ? "Reading the manuscript…" : "Run Archivist"}
+      </button>
+      {message && <p className="mt-2 text-sm">{message}</p>}
+    </section>
+  );
+}
+
+export function SectionEditor({
+  manuscriptId,
+  section,
+  title,
+  initial,
+}: {
+  manuscriptId: string;
+  section: BibleSection;
+  title: string;
+  initial: string;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [text, setText] = useState(initial);
+  const [pending, start] = useTransition();
+  return (
+    <section className="mb-8">
+      <div className="flex items-baseline justify-between gap-3">
+        <h3 className="text-xl">{title}</h3>
+        <button type="button" className="text-sm text-accent hover:underline" onClick={() => setEditing((v) => !v)}>
+          {editing ? "Cancel" : initial ? "Edit" : "Add"}
+        </button>
+      </div>
+      {editing ? (
+        <div className="mt-2">
+          <textarea value={text} onChange={(e) => setText(e.target.value)} rows={8} className="w-full rounded-md bg-paper p-3 text-sm ring-1 ring-rule" />
+          <button
+            type="button"
+            disabled={pending}
+            onClick={() =>
+              start(async () => {
+                const res = await saveBibleSection(manuscriptId, section, text);
+                if (res.ok) setEditing(false);
+              })
+            }
+            className="mt-2 rounded-md bg-accent px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-60"
+          >
+            Save
+          </button>
+        </div>
+      ) : initial ? (
+        <p className="mt-2 max-w-[75ch] whitespace-pre-wrap text-sm">{initial}</p>
+      ) : (
+        <p className="mt-2 text-sm text-muted">Nothing here yet.</p>
+      )}
+    </section>
+  );
+}
+
+function EntryForm({
+  manuscriptId,
+  kind,
+  entry,
+  onDone,
+}: {
+  manuscriptId: string;
+  kind: BibleKind;
+  entry?: BibleEntry;
+  onDone: () => void;
+}) {
+  const spec = KIND_SPECS.find((k) => k.kind === kind)!;
+  const keys = [...spec.fields, ...(spec.bodyField ? [spec.bodyField] : [])];
+  const [name, setName] = useState(entry?.name ?? "");
+  const [values, setValues] = useState<Record<string, string>>(
+    Object.fromEntries(keys.map((k) => [k, fieldText(entry?.fields?.[k])])),
+  );
+  const [error, setError] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  return (
+    <div className="mt-2 space-y-2 rounded-md bg-paper p-3 ring-1 ring-rule">
+      <input value={name} onChange={(e) => setName(e.target.value)} placeholder={spec.nameLabel} className="w-full rounded border border-rule px-2 py-1 text-sm" />
+      {keys.map((k) =>
+        k === spec.bodyField ? (
+          <textarea key={k} value={values[k]} onChange={(e) => setValues({ ...values, [k]: e.target.value })} placeholder={k} rows={4} className="w-full rounded border border-rule px-2 py-1 text-sm" />
+        ) : (
+          <input key={k} value={values[k]} onChange={(e) => setValues({ ...values, [k]: e.target.value })} placeholder={k === "Books" ? "Books (comma separated)" : k} className="w-full rounded border border-rule px-2 py-1 text-sm" />
+        ),
+      )}
+      {error && <p className="text-sm text-red-700">{error}</p>}
+      <div className="flex gap-2">
+        <button
+          type="button"
+          disabled={pending}
+          onClick={() =>
+            start(async () => {
+              const fields: Record<string, unknown> = {};
+              for (const k of keys) {
+                const v = values[k]?.trim() ?? "";
+                if (!v) continue;
+                fields[k] = k === "Books" ? v.split(",").map((b) => b.trim()).filter(Boolean) : k === "Number" ? Number(v) || v : v;
+              }
+              const res = await saveBibleEntry(manuscriptId, { id: entry?.id, kind, name, fields });
+              if (!res.ok) setError(res.error);
+              else onDone();
+            })
+          }
+          className="rounded-md bg-accent px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-60"
+        >
+          Save
+        </button>
+        <button type="button" onClick={onDone} className="rounded-md border border-rule px-3 py-1.5 text-sm">
+          Cancel
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export function KindSection({
+  manuscriptId,
+  kind,
+  entries,
+}: {
+  manuscriptId: string;
+  kind: BibleKind;
+  entries: BibleEntry[];
+}) {
+  const spec = KIND_SPECS.find((k) => k.kind === kind)!;
+  const [adding, setAdding] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  const proposed = entries.filter((e) => e.status === "proposed");
+  const confirmed = entries.filter((e) => e.status === "confirmed");
+  if (kind === "flag" && entries.length === 0) return null;
+
+  const row = (e: BibleEntry) => (
+    <li key={e.id} className={`py-3 ${e.status === "proposed" ? "border-l-2 border-accent/60 pl-4" : ""}`}>
+      {editingId === e.id ? (
+        <EntryForm manuscriptId={manuscriptId} kind={kind} entry={e} onDone={() => setEditingId(null)} />
+      ) : (
+        <>
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <p className="font-semibold">{e.name}</p>
+            <div className="flex items-center gap-3 text-xs">
+              {spec.fields
+                .map((f) => [f, fieldText(e.fields[f])] as const)
+                .filter(([, v]) => v)
+                .map(([f, v]) => (
+                  <span key={f} className="text-muted">
+                    {v}
+                  </span>
+                ))}
+              {e.status === "confirmed" && (
+                <button type="button" className="text-accent hover:underline" onClick={() => setEditingId(e.id)}>
+                  Edit
+                </button>
+              )}
+            </div>
+          </div>
+          {spec.bodyField && fieldText(e.fields[spec.bodyField]) && (
+            <p className="mt-1 max-w-[75ch] whitespace-pre-wrap text-sm">{fieldText(e.fields[spec.bodyField])}</p>
+          )}
+          {e.evidence?.length > 0 && (
+            <details className="mt-1 text-xs text-muted">
+              <summary className="cursor-pointer">From the manuscript ({e.evidence.length})</summary>
+              <ul className="mt-1 space-y-1">
+                {e.evidence.map((ev, i) => (
+                  <li key={i}>
+                    &ldquo;{ev.excerpt}&rdquo;{ev.locator ? `, ${ev.locator}` : ""}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+          {e.status === "proposed" && (
+            <div className="mt-2 flex gap-2">
+              <button
+                type="button"
+                disabled={pending}
+                onClick={() => start(async () => void (await decideBibleEntry(manuscriptId, e.id, "confirm")))}
+                className="rounded bg-accent px-2.5 py-1 text-xs font-semibold text-white disabled:opacity-60"
+              >
+                Confirm
+              </button>
+              <button
+                type="button"
+                disabled={pending}
+                onClick={() => start(async () => void (await decideBibleEntry(manuscriptId, e.id, "reject")))}
+                className="rounded border border-rule px-2.5 py-1 text-xs"
+              >
+                Not canon
+              </button>
+            </div>
+          )}
+        </>
+      )}
+    </li>
+  );
+
+  return (
+    <section className="mb-10">
+      <div className="flex items-baseline justify-between gap-3 border-b border-rule pb-2">
+        <h3 className="text-xl">{spec.title}</h3>
+        <span className="text-xs text-muted">
+          {confirmed.length} confirmed{proposed.length ? `, ${proposed.length} proposed by the Archivist` : ""}
+        </span>
+      </div>
+      {proposed.length > 0 && <ul className="divide-y divide-rule">{proposed.map(row)}</ul>}
+      <ul className="divide-y divide-rule">{confirmed.map(row)}</ul>
+      {kind !== "flag" &&
+        (adding ? (
+          <EntryForm manuscriptId={manuscriptId} kind={kind} onDone={() => setAdding(false)} />
+        ) : (
+          <button type="button" onClick={() => setAdding(true)} className="mt-2 text-sm text-accent hover:underline">
+            Add {spec.nameLabel.toLowerCase()}
+          </button>
+        ))}
+    </section>
+  );
+}

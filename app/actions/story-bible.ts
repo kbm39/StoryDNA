@@ -1,0 +1,284 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { getSupabaseAdmin } from "@/lib/supabase/server";
+import { getManuscriptMeta, getManuscriptReviewContext } from "@/lib/reviews";
+import { executeExpert } from "@/lib/execute-expert/execute.ts";
+import { isValidContentHash } from "@/lib/execute-expert/pin.ts";
+import { ARCHIVIST_DRAFT_EXPERT_VERSION_ID } from "@/lib/archivist-dry-run/types.ts";
+import { BIBLE_KINDS, type BibleEntry, type BibleKind } from "@/lib/story-bible/kinds.ts";
+import { proposalsFromArchivistReview } from "@/lib/story-bible/from-archivist.ts";
+
+export interface StoryBible {
+  id: string;
+  title: string;
+  series_id: string | null;
+  overview: string;
+  continuity_flags: string;
+  revisions_baked_in: string;
+  open_threads: string;
+}
+
+export type BibleSection = "overview" | "continuity_flags" | "revisions_baked_in" | "open_threads";
+
+type Fail = { ok: false; error: string };
+
+const MIGRATION_HINT = "Database migration required. Apply supabase/migrations/0044_story_bible.sql.";
+const friendly = (m: string) => (/story_bible|archivist_runs/.test(m) ? MIGRATION_HINT : m);
+
+/** The bible for this manuscript's series, or for the book alone if it has no series. */
+async function ensureBible(manuscriptId: string): Promise<{ ok: true; bible: StoryBible } | Fail> {
+  const supabase = getSupabaseAdmin();
+  const meta = await getManuscriptMeta(manuscriptId);
+  if (!meta) return { ok: false, error: "Manuscript not found." };
+  const seriesId = (meta as { series_id?: string | null }).series_id ?? null;
+  const col = seriesId ? "series_id" : "standalone_manuscript_id";
+  const key = seriesId ?? manuscriptId;
+  const cols = "id, title, series_id, overview, continuity_flags, revisions_baked_in, open_threads";
+  const found = await supabase.from("story_bibles").select(cols).eq(col, key).maybeSingle();
+  if (found.error) return { ok: false, error: friendly(found.error.message) };
+  if (found.data) return { ok: true, bible: found.data as StoryBible };
+
+  let title = `${meta.title.replace(/_/g, " ")} Story Bible`;
+  if (seriesId) {
+    const s = await supabase.from("series").select("title").eq("id", seriesId).maybeSingle();
+    const name = (s.data as { title?: string } | null)?.title;
+    if (name) title = `${name} Series Bible`;
+  }
+  const created = await supabase
+    .from("story_bibles")
+    .insert({ title, ...(seriesId ? { series_id: seriesId } : { standalone_manuscript_id: manuscriptId }) })
+    .select(cols)
+    .single();
+  if (created.error) return { ok: false, error: friendly(created.error.message) };
+  return { ok: true, bible: created.data as StoryBible };
+}
+
+export async function loadStoryBible(
+  manuscriptId: string,
+): Promise<{ ok: true; bible: StoryBible; entries: BibleEntry[]; lastRun: { created_at: string; status: string; cost_usd: number | null; proposed_count: number; error_message: string | null } | null } | Fail> {
+  const ensured = await ensureBible(manuscriptId);
+  if (!ensured.ok) return ensured;
+  const supabase = getSupabaseAdmin();
+  const [entries, run] = await Promise.all([
+    supabase
+      .from("story_bible_entries")
+      .select("id, kind, name, fields, status, source, evidence, sort_order")
+      .eq("bible_id", ensured.bible.id)
+      .neq("status", "rejected")
+      .order("sort_order", { ascending: true, nullsFirst: false })
+      .order("name", { ascending: true }),
+    supabase
+      .from("archivist_runs")
+      .select("created_at, status, cost_usd, proposed_count, error_message")
+      .eq("manuscript_id", manuscriptId)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+  ]);
+  if (entries.error) return { ok: false, error: friendly(entries.error.message) };
+  return {
+    ok: true,
+    bible: ensured.bible,
+    entries: (entries.data ?? []) as BibleEntry[],
+    lastRun: (run.data as never) ?? null,
+  };
+}
+
+export async function saveBibleSection(manuscriptId: string, section: BibleSection, text: string) {
+  const ensured = await ensureBible(manuscriptId);
+  if (!ensured.ok) return ensured;
+  const { error } = await getSupabaseAdmin()
+    .from("story_bibles")
+    .update({ [section]: text, updated_at: new Date().toISOString() })
+    .eq("id", ensured.bible.id);
+  if (error) return { ok: false as const, error: friendly(error.message) };
+  revalidatePath(`/manuscripts/${manuscriptId}/editors/story-bible`);
+  return { ok: true as const };
+}
+
+export async function saveBibleEntry(
+  manuscriptId: string,
+  entry: { id?: string; kind: BibleKind; name: string; fields: Record<string, unknown> },
+) {
+  if (!BIBLE_KINDS.includes(entry.kind)) return { ok: false as const, error: "Unknown section." };
+  if (!entry.name.trim()) return { ok: false as const, error: "A name is required." };
+  const ensured = await ensureBible(manuscriptId);
+  if (!ensured.ok) return ensured;
+  const supabase = getSupabaseAdmin();
+  const row = {
+    kind: entry.kind,
+    name: entry.name.trim(),
+    fields: entry.fields,
+    updated_at: new Date().toISOString(),
+  };
+  const { error } = entry.id
+    ? await supabase.from("story_bible_entries").update(row).eq("id", entry.id).eq("bible_id", ensured.bible.id)
+    : await supabase.from("story_bible_entries").insert({ ...row, bible_id: ensured.bible.id, status: "confirmed", source: "author" });
+  if (error) return { ok: false as const, error: friendly(error.message) };
+  revalidatePath(`/manuscripts/${manuscriptId}/editors/story-bible`);
+  return { ok: true as const };
+}
+
+/**
+ * Author decision on an Archivist proposal. Confirming a proposal for an entry
+ * that already exists merges the new facts into it rather than duplicating it.
+ */
+export async function decideBibleEntry(manuscriptId: string, entryId: string, decision: "confirm" | "reject") {
+  const ensured = await ensureBible(manuscriptId);
+  if (!ensured.ok) return ensured;
+  const supabase = getSupabaseAdmin();
+  const { data: p, error } = await supabase
+    .from("story_bible_entries")
+    .select("id, kind, name, fields, evidence")
+    .eq("id", entryId)
+    .eq("bible_id", ensured.bible.id)
+    .maybeSingle();
+  if (error || !p) return { ok: false as const, error: error ? friendly(error.message) : "Entry not found." };
+
+  if (decision === "reject") {
+    await supabase.from("story_bible_entries").update({ status: "rejected" }).eq("id", entryId);
+  } else {
+    const { data: existing } = await supabase
+      .from("story_bible_entries")
+      .select("id, fields, evidence")
+      .eq("bible_id", ensured.bible.id)
+      .eq("kind", p.kind)
+      .eq("status", "confirmed")
+      .ilike("name", p.name)
+      .maybeSingle();
+    if (existing) {
+      const merged: Record<string, unknown> = { ...(existing.fields as Record<string, unknown>) };
+      for (const [k, v] of Object.entries(p.fields as Record<string, unknown>)) {
+        const cur = merged[k];
+        if (Array.isArray(v)) merged[k] = [...new Set([...(Array.isArray(cur) ? cur : []), ...v])];
+        else if (typeof v === "string" && v.trim()) {
+          merged[k] = typeof cur === "string" && cur.trim() && !cur.includes(v) ? `${cur}\n${v}` : cur || v;
+        } else if (cur == null) merged[k] = v;
+      }
+      await supabase
+        .from("story_bible_entries")
+        .update({
+          fields: merged,
+          evidence: [...((existing.evidence as unknown[]) ?? []), ...((p.evidence as unknown[]) ?? [])].slice(0, 8),
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", existing.id);
+      await supabase.from("story_bible_entries").delete().eq("id", entryId);
+    } else {
+      await supabase.from("story_bible_entries").update({ status: "confirmed" }).eq("id", entryId);
+    }
+  }
+  revalidatePath(`/manuscripts/${manuscriptId}/editors/story-bible`);
+  return { ok: true as const };
+}
+
+/** Run the Archivist on the whole manuscript and add its findings as proposals. */
+export async function runArchivistForBible(manuscriptId: string, approved: boolean) {
+  if (!approved) return { ok: false as const, error: "Approve the AI cost first." };
+  const ensured = await ensureBible(manuscriptId);
+  if (!ensured.ok) return ensured;
+  if (!process.env.ANTHROPIC_API_KEY) return { ok: false as const, error: "ANTHROPIC_API_KEY is not set." };
+  const meta = await getManuscriptMeta(manuscriptId);
+  const ctx = await getManuscriptReviewContext(manuscriptId);
+  if (!meta || !ctx?.extractedText?.trim()) return { ok: false as const, error: "This manuscript has no text." };
+  if (!ctx.manuscriptVersionId || !isValidContentHash((ctx.contentHash ?? "").trim())) {
+    return { ok: false as const, error: "This manuscript has no current version to read." };
+  }
+  const m = meta as { series_id?: string | null; series_order?: number | null };
+  const supabase = getSupabaseAdmin();
+
+  let result;
+  try {
+    result = await executeExpert(
+      {
+        expert_key: "archivist",
+        expert_version_id: ARCHIVIST_DRAFT_EXPERT_VERSION_ID,
+        manuscript_id: manuscriptId,
+        manuscript_version_id: ctx.manuscriptVersionId,
+        content_hash: ctx.contentHash!.trim(),
+        mode: "live",
+        manuscript_text: ctx.extractedText,
+        series_id: m.series_id ?? null,
+        series_order: m.series_order ?? null,
+        prior_authoritative_manuscript_versions: [],
+      },
+      {
+        pinned: {
+          manuscript_id: manuscriptId,
+          manuscript_version_id: ctx.manuscriptVersionId,
+          content_hash: ctx.contentHash!.trim(),
+        },
+      },
+    );
+  } catch (e) {
+    const message = e instanceof Error ? e.message : "The Archivist failed.";
+    console.error("[archivist] run threw", { manuscriptId, message });
+    await supabase.from("archivist_runs").insert({ manuscript_id: manuscriptId, bible_id: ensured.bible.id, status: "failed", error_message: message });
+    return { ok: false as const, error: message };
+  }
+
+  const r = result as unknown as {
+    ok: boolean;
+    diagnostics?: string[];
+    error_code?: string;
+    findings?: unknown[];
+    candidate_canon_delta?: unknown[];
+    review?: { findings?: unknown[]; canon_delta?: unknown[] } | null;
+    cost?: { total_cost_usd?: number };
+    provenance?: { model?: string | null };
+  };
+  const review = r.review ?? { findings: r.findings ?? [], canon_delta: r.candidate_canon_delta ?? [] };
+  const bookLabel = m.series_order ? `Book ${m.series_order}` : "This book";
+  const proposals = proposalsFromArchivistReview(review, bookLabel);
+  const cost = r.cost?.total_cost_usd ?? null;
+
+  if (!r.ok && proposals.length === 0) {
+    console.error("[archivist] run failed", { manuscriptId, error_code: r.error_code, diagnostics: r.diagnostics });
+    await supabase.from("archivist_runs").insert({
+      manuscript_id: manuscriptId,
+      bible_id: ensured.bible.id,
+      status: "failed",
+      cost_usd: cost,
+      model: r.provenance?.model ?? null,
+      error_message: (r.diagnostics ?? []).join("; ") || r.error_code || "failed",
+    });
+    return { ok: false as const, error: (r.diagnostics ?? [])[0] ?? `The Archivist failed (${r.error_code ?? "unknown"}).` };
+  }
+
+  // Replace this book's earlier unreviewed Archivist proposals, keep everything the author decided.
+  await supabase
+    .from("story_bible_entries")
+    .delete()
+    .eq("bible_id", ensured.bible.id)
+    .eq("status", "proposed")
+    .eq("source", "archivist")
+    .eq("source_manuscript_id", manuscriptId);
+  if (proposals.length > 0) {
+    const { error } = await supabase.from("story_bible_entries").insert(
+      proposals.map((p) => ({
+        bible_id: ensured.bible.id,
+        kind: p.kind,
+        name: p.name,
+        fields: p.fields,
+        evidence: p.evidence,
+        status: "proposed",
+        source: "archivist",
+        source_manuscript_id: manuscriptId,
+      })),
+    );
+    if (error) return { ok: false as const, error: friendly(error.message) };
+  }
+  await supabase.from("archivist_runs").insert({
+    manuscript_id: manuscriptId,
+    bible_id: ensured.bible.id,
+    status: r.ok ? "completed" : "completed_with_warnings",
+    cost_usd: cost,
+    model: r.provenance?.model ?? null,
+    proposed_count: proposals.length,
+    error_message: r.ok ? null : (r.diagnostics ?? []).join("; "),
+    review_json: review,
+  });
+  revalidatePath(`/manuscripts/${manuscriptId}/editors/story-bible`);
+  return { ok: true as const, proposed: proposals.length, cost_usd: cost };
+}

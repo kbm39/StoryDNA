@@ -1,0 +1,252 @@
+"use server";
+
+import { Document, Packer } from "docx";
+import { markdownToParagraphs } from "@/lib/docx-markdown";
+import {
+  estimateCallCostUsd,
+  usageFromAnthropicMessage,
+} from "@/lib/editorial-generation/literary-agent-cost.ts";
+import {
+  buildEicReportUserPrompt,
+  EIC_REPORT_SYSTEM,
+  eicReportMarkdown,
+  findingsFromBibleFlags,
+  findingsFromEditorialIssues,
+  findingsFromReviewJson,
+  parseEicReport,
+  type EicReport,
+  type ExpertFinding,
+} from "@/lib/editor-in-chief/consolidate.ts";
+import { AUTHOR_INTENTS } from "@/lib/editor-in-chief/team-plan.ts";
+import { getManuscriptMeta } from "@/lib/reviews.ts";
+import { getSupabaseAdmin } from "@/lib/supabase/server";
+
+type Fail = { ok: false; error: string };
+
+const MIGRATION_HINT = "Database migration required. Apply supabase/migrations/0047_eic_reports.sql.";
+const friendly = (m: string) => (m.includes("eic_reports") ? MIGRATION_HINT : m);
+
+export interface SavedEicReport {
+  id: string;
+  intent_key: string;
+  author_note: string | null;
+  findings: ExpertFinding[];
+  report: EicReport;
+  manuscript_version_id: string | null;
+  created_at: string;
+}
+
+const COLS = "id, intent_key, author_note, findings, report, manuscript_version_id, created_at";
+
+type Row = { review_json: { findings?: unknown[] } | null; manuscript_version_id: string | null; created_at: string };
+
+/** Every saved expert finding for this book, current draft first. */
+export async function gatherExpertFindings(
+  manuscriptId: string,
+): Promise<{ findings: ExpertFinding[]; currentVersionId: string | null; seriesId: string | null; title: string } | null> {
+  const meta = await getManuscriptMeta(manuscriptId);
+  if (!meta) return null;
+  const current = meta.current_version_id ?? null;
+  const supabase = getSupabaseAdmin();
+
+  const rows = async (table: string): Promise<Row[]> => {
+    const { data, error } = await supabase
+      .from(table)
+      .select("review_json, manuscript_version_id, created_at")
+      .eq("manuscript_id", manuscriptId)
+      .order("created_at", { ascending: false })
+      .limit(60);
+    return error || !data ? [] : (data as Row[]);
+  };
+  /** Prefer runs on the current draft; fall back to the newest run. */
+  const pick = (list: Row[], all: boolean): Row[] => {
+    const onCurrent = list.filter((r) => current && r.manuscript_version_id === current);
+    if (onCurrent.length) return all ? onCurrent.reverse() : onCurrent.slice(0, 1);
+    return all ? list.slice(0, 20).reverse() : list.slice(0, 1);
+  };
+  const flatten = (key: string, picked: Row[]) => {
+    const out: ExpertFinding[] = [];
+    for (const r of picked) out.push(...findingsFromReviewJson(key, r.review_json?.findings ?? [], out.length + 1));
+    return out;
+  };
+
+  const [deRows, leRows, milRows, libRows] = await Promise.all([
+    rows("developmental_editor_draft_reviews"),
+    rows("line_editor_draft_reviews"),
+    rows("military_expert_draft_reviews"),
+    rows("librarian_draft_reviews"),
+  ]);
+
+  const hu = await supabase
+    .from("humanizer_passes")
+    .select("findings, manuscript_version_id, created_at")
+    .eq("manuscript_id", manuscriptId)
+    .order("created_at", { ascending: true });
+  const huRows = ((hu.data ?? []) as Array<{ findings: unknown[]; manuscript_version_id: string | null }>);
+  const huPicked = huRows.some((r) => current && r.manuscript_version_id === current)
+    ? huRows.filter((r) => r.manuscript_version_id === current)
+    : huRows;
+  const humanizer: ExpertFinding[] = [];
+  for (const r of huPicked) humanizer.push(...findingsFromReviewJson("humanizer", r.findings ?? [], humanizer.length + 1));
+
+  const issues = await supabase
+    .from("editorial_issues")
+    .select("text, area, severity, source_section, owning_reviewer, success_criterion, resolution_status, manuscript_version_id")
+    .eq("manuscript_id", manuscriptId)
+    .in("resolution_status", ["open", "in_progress"])
+    .order("created_at", { ascending: true });
+  const issueRows = (issues.data ?? []) as Array<{
+    text: string; area: string | null; severity: string | null; source_section: string | null;
+    owning_reviewer: string | null; success_criterion: string | null; manuscript_version_id: string | null;
+  }>;
+  const laIssues = issueRows.some((r) => current && r.manuscript_version_id === current)
+    ? issueRows.filter((r) => r.manuscript_version_id === current)
+    : issueRows;
+
+  const seriesId = meta.series_id ?? null;
+  const bible = await supabase
+    .from("story_bibles")
+    .select("id")
+    .eq(seriesId ? "series_id" : "standalone_manuscript_id", seriesId ?? manuscriptId)
+    .maybeSingle();
+  let flags: ExpertFinding[] = [];
+  const bibleId = (bible.data as { id?: string } | null)?.id;
+  if (bibleId) {
+    const { data } = await supabase
+      .from("story_bible_entries")
+      .select("name, fields")
+      .eq("bible_id", bibleId)
+      .eq("kind", "flag")
+      .neq("status", "rejected");
+    flags = findingsFromBibleFlags((data ?? []) as Array<{ name: string; fields: Record<string, unknown> }>);
+  }
+
+  const findings = [
+    ...findingsFromEditorialIssues(laIssues),
+    ...flatten("developmental_editor", pick(deRows, false)),
+    ...flatten("military_expert", pick(milRows, false)),
+    ...flatten("librarian", pick(libRows, false)),
+    ...flags,
+    ...flatten("line_editor", pick(leRows, true)),
+    ...humanizer,
+  ];
+  return { findings, currentVersionId: current, seriesId, title: meta.title.replace(/_/g, " ") };
+}
+
+export async function latestEicReport(
+  manuscriptId: string,
+): Promise<{ ok: true; report: SavedEicReport | null; available: Record<string, number>; currentVersionId: string | null } | Fail> {
+  const gathered = await gatherExpertFindings(manuscriptId);
+  if (!gathered) return { ok: false, error: "Manuscript not found." };
+  const available: Record<string, number> = {};
+  for (const f of gathered.findings) available[f.expert] = (available[f.expert] ?? 0) + 1;
+  const { data, error } = await getSupabaseAdmin()
+    .from("eic_reports")
+    .select(COLS)
+    .eq("manuscript_id", manuscriptId)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error) return { ok: false, error: friendly(error.message) };
+  return { ok: true, report: (data as SavedEicReport | null) ?? null, available, currentVersionId: gathered.currentVersionId };
+}
+
+/** Read every expert's saved findings and adjudicate them into one plan. */
+export async function createEicReport(
+  manuscriptId: string,
+  intentKey: string,
+  authorNote: string,
+): Promise<{ ok: true; report: SavedEicReport } | Fail> {
+  const intent = AUTHOR_INTENTS.find((i) => i.key === intentKey);
+  if (!intent) return { ok: false, error: "Pick a goal for this pass." };
+  if (!process.env.ANTHROPIC_API_KEY?.trim()) return { ok: false, error: "ANTHROPIC_API_KEY is not set." };
+
+  const gathered = await gatherExpertFindings(manuscriptId);
+  if (!gathered) return { ok: false, error: "Manuscript not found." };
+  if (gathered.findings.length === 0) {
+    return { ok: false, error: "No expert has saved findings for this book yet. Run the recommended experts first." };
+  }
+
+  const supabase = getSupabaseAdmin();
+  const bible = await supabase
+    .from("story_bibles")
+    .select("title, overview")
+    .eq(gathered.seriesId ? "series_id" : "standalone_manuscript_id", gathered.seriesId ?? manuscriptId)
+    .maybeSingle();
+  const b = bible.data as { title?: string; overview?: string | null } | null;
+
+  const model = process.env.EIC_MODEL?.trim() || process.env.ANTHROPIC_MODEL?.trim() || "claude-opus-4-8";
+  let raw = "";
+  let resolvedModel = model;
+  let costUsd: number | null = null;
+  try {
+    const { default: Anthropic } = await import("@anthropic-ai/sdk");
+    const response = await new Anthropic().messages
+      .stream({
+        model,
+        max_tokens: 12_000,
+        system: EIC_REPORT_SYSTEM,
+        messages: [
+          {
+            role: "user",
+            content: buildEicReportUserPrompt({
+              title: gathered.title,
+              intentLabel: `${intent.label}. ${intent.hint}`,
+              authorNote,
+              bibleSummary: b ? `${b.title}. ${(b.overview ?? "").slice(0, 1200)}` : null,
+              findings: gathered.findings,
+            }),
+          },
+        ],
+      })
+      .finalMessage();
+    raw = response.content.map((x) => (x.type === "text" ? x.text : "")).join("");
+    resolvedModel = response.model || model;
+    costUsd = estimateCallCostUsd(resolvedModel, usageFromAnthropicMessage(response.usage));
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : "The Editor-in-Chief request failed." };
+  }
+
+  const report = parseEicReport(raw, gathered.findings);
+  if (!report) return { ok: false, error: "The Editor-in-Chief did not return a usable report. Try again." };
+
+  const { data, error } = await supabase
+    .from("eic_reports")
+    .insert({
+      manuscript_id: manuscriptId,
+      manuscript_version_id: gathered.currentVersionId,
+      intent_key: intentKey,
+      author_note: authorNote.trim() || null,
+      findings: gathered.findings,
+      report,
+      model: resolvedModel,
+      cost_usd: costUsd,
+    })
+    .select(COLS)
+    .single();
+  if (error) return { ok: false, error: friendly(error.message) };
+  return { ok: true, report: data as SavedEicReport };
+}
+
+/** The saved report as a Word memo, returned as base64 for download. */
+export async function downloadEicReportDocx(
+  reportId: string,
+): Promise<{ ok: true; base64: string; filename: string } | Fail> {
+  const supabase = getSupabaseAdmin();
+  const { data, error } = await supabase.from("eic_reports").select(`${COLS}, manuscript_id`).eq("id", reportId).maybeSingle();
+  if (error || !data) return { ok: false, error: error ? friendly(error.message) : "Report not found." };
+  const row = data as SavedEicReport & { manuscript_id: string };
+  const meta = await getManuscriptMeta(row.manuscript_id);
+  const title = meta?.title.replace(/_/g, " ") ?? "Manuscript";
+  const md = eicReportMarkdown({
+    title,
+    intentLabel: AUTHOR_INTENTS.find((i) => i.key === row.intent_key)?.label ?? row.intent_key,
+    date: row.created_at.slice(0, 10),
+    report: row.report,
+    findings: row.findings,
+  });
+  const doc = new Document({ sections: [{ children: markdownToParagraphs(md) }] });
+  const buf = await Packer.toBuffer(doc);
+  const safe = title.replace(/[^A-Za-z0-9 ._-]/g, "").trim() || "Manuscript";
+  return { ok: true, base64: Buffer.from(buf).toString("base64"), filename: `${safe} Editor-in-Chief report.docx` };
+}

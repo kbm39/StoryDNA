@@ -504,23 +504,15 @@ export default async function ManuscriptPage({
   const latestCheck = revisionChecks[0];
 
   return (
-    <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-12">
-      <div className="flex items-center justify-between gap-3">
-        <Link href="/" className="text-sm text-accent hover:underline">
-          ← All manuscripts
-        </Link>
-        <Link
-          href={`/storydna/${id}`}
-          className="inline-flex items-center gap-1.5 rounded-full border border-accent/30 bg-accent/5 px-3 py-1 text-sm font-semibold text-accent transition hover:bg-accent/10"
-        >
-          ✦ StoryDNA
-        </Link>
-      </div>
+    <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-10 sm:px-6">
+      <Link href="/" className="text-sm text-muted hover:text-accent">
+        All manuscripts
+      </Link>
 
-      <header className="mt-2 mb-8 flex flex-wrap items-end justify-between gap-4 border-b border-black/10 pb-6 dark:border-white/10">
+      <header className="mt-3 mb-10 flex flex-wrap items-end justify-between gap-6 border-b border-rule pb-8">
         <div className="min-w-0">
-          <h1 className="text-3xl font-semibold tracking-tight">{manuscript.title}</h1>
-          <div className="mt-1 text-sm text-black/50 dark:text-white/50">
+          <h1 className="text-4xl leading-tight sm:text-5xl">{manuscript.title.replace(/_/g, " ")}</h1>
+          <div className="mt-2 text-sm text-muted">
             <ManuscriptWordCountReport
               canonicalWordCount={manuscript.word_count}
               sourceDocumentWordCount={manuscript.source_document_word_count}
@@ -530,7 +522,7 @@ export default async function ManuscriptPage({
         <div className="flex items-center gap-4">
           <a
             href={`/manuscripts/${id}/download`}
-            className="text-sm text-black/60 hover:text-accent dark:text-white/60"
+            className="text-sm text-muted hover:text-accent"
           >
             Download .docx
           </a>

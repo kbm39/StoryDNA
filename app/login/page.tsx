@@ -11,7 +11,7 @@ export default async function LoginPage({
 
   return (
     <main className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center px-6 py-16">
-      <h1 className="mb-1 text-2xl font-semibold tracking-tight">Manuscript Review</h1>
+      <h1 className="mb-1 text-2xl font-semibold tracking-tight">StoryDNA</h1>
       <p className="mb-6 text-sm text-black/55 dark:text-white/55">
         Enter your password to continue.
       </p>

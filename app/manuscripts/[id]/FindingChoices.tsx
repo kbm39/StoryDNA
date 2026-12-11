@@ -71,16 +71,16 @@ export default function FindingChoices({
   }
 
   return (
-    <li className="rounded-md border border-black/10 bg-black/[.02] p-3 text-sm dark:border-white/10 dark:bg-white/[.03]">
+    <li className="border-l-2 border-accent/50 py-1 pl-4 text-sm">
       <div className="mb-1 flex flex-wrap gap-1.5 text-[11px] text-black/55 dark:text-white/55">
         {chapterLabel && (
           <span className="rounded bg-accent/15 px-1.5 py-0.5 font-medium text-accent">{chapterLabel}</span>
         )}
         {finding.issue_type && (
-          <span className="rounded bg-black/[.06] px-1.5 py-0.5 dark:bg-white/10">{finding.issue_type}</span>
+          <span className="rounded bg-foreground/[.06] px-1.5 py-0.5">{finding.issue_type.replace(/_/g, " ")}</span>
         )}
         {finding.severity && (
-          <span className="rounded bg-black/[.06] px-1.5 py-0.5 dark:bg-white/10">{finding.severity}</span>
+          <span className="rounded bg-foreground/[.06] px-1.5 py-0.5">{finding.severity.toLowerCase()} priority</span>
         )}
       </div>
       {finding.title && <p className="font-semibold">{finding.title}</p>}
@@ -90,9 +90,9 @@ export default function FindingChoices({
       )}
 
       {before ? (
-        <div className="mt-2 rounded border border-black/10 bg-paper p-2 dark:border-white/10 dark:bg-white/5">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-black/50 dark:text-white/50">
-            Before{locator ? ` · ${locator}` : ""}
+        <div className="mt-2 rounded-md bg-paper p-3 ring-1 ring-rule">
+          <p className="text-xs text-muted">
+            As written{locator ? `, ${locator}` : ""}
           </p>
           <p className="mt-0.5 whitespace-pre-wrap">{before}</p>
         </div>
@@ -100,9 +100,7 @@ export default function FindingChoices({
 
       {alternatives.length > 0 && (
         <div className="mt-2 space-y-1.5">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-black/50 dark:text-white/50">
-            Options
-          </p>
+          <p className="text-xs text-muted">Your options</p>
           {alternatives.map((alternative, i) => {
             const letter = String.fromCharCode(65 + i);
             const choosable = Boolean(before) && !isNote(alternative);

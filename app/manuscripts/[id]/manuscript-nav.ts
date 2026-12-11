@@ -76,6 +76,9 @@ export function buildManuscriptNav(
       g = { title: s.group, items: [] };
       groups.push(g);
     }
+    if (s.key === "synopsis") {
+      g.items.push({ key: "storydna", label: "Story DNA", href: `/storydna/${manuscriptId}` });
+    }
     g.items.push({
       key: `tool:${s.key}`,
       label: s.label,

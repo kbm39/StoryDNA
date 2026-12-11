@@ -11,6 +11,8 @@ import { listCommercialReviewHistory } from "@/lib/review-provenance";
 import type { AuthoritativeReviewDisplay } from "@/lib/authoritative-review-display";
 import { listIssues } from "@/lib/issues";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
+import ManuscriptSidebar from "./ManuscriptSidebar";
+import { buildManuscriptNav, resolveToolSection, stepMarks } from "./manuscript-nav";
 import { listSuggestionsForIssues, groupByIssue } from "@/lib/suggestions";
 import { listRevisionChecks } from "@/lib/revisions";
 import { listBrainstorms, groupByPrompt } from "@/lib/brainstorms";
@@ -345,10 +347,12 @@ export default async function ManuscriptPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ review?: string }>;
+  searchParams: Promise<{ review?: string; section?: string }>;
 }) {
   const { id } = await params;
-  const { review: explicitReviewId } = await searchParams;
+  const { review: explicitReviewId, section: requestedSection } = await searchParams;
+  const activeSection = resolveToolSection(requestedSection);
+  const show = (key: string) => activeSection === key;
   const manuscript = await getManuscriptMeta(id);
   if (!manuscript) notFound();
   const showArchivistDryRun = isArchivistDryRunUiAllowed();
@@ -553,38 +557,16 @@ export default async function ManuscriptPage({
         </div>
       </header>
 
-      <nav className="mb-8 flex flex-wrap gap-1 border-y border-black/10 py-2 text-sm dark:border-white/10">
-        {[
-          ["Reviews", "#reviews"],
-          ...(candidateReview.ok ? [["Archivist review", "#archivist-candidate-review"]] : []),
-          ...(showArchivistDryRun ? [["Archivist dry run", "#archivist-dry-run"]] : []),
-          ["Producer’s read", "#screen"],
-          ["Treatment", "#treatment"],
-          ["Marketability", "#marketability"],
-          ["Pitch deck", "#deck"],
-          ["Series", "#series"],
-          ["Synopsis", "#synopsis"],
-          ["Opening", "#opening"],
-          ["Line edit", "#linedit"],
-          ["Continuity", "#continuity"],
-          ["Marketing", "#marketing"],
-          ["Query letters", "#query"],
-          ["Submissions", "#submissions"],
-          ["Editorial analysis", "#editorial"],
-          ["Issues", "#issues"],
-          ["Revisions & score", "#revisions"],
-          ["Brainstorm", "#brainstorm"],
-        ].map(([label, href]) => (
-          <a
-            key={href}
-            href={href}
-            className="rounded-full px-3 py-1 text-black/60 hover:bg-accent/10 hover:text-accent dark:text-white/60"
-          >
-            {label}
-          </a>
-        ))}
-      </nav>
+      <div className="grid gap-6 md:grid-cols-[15rem_minmax(0,1fr)]">
+        <aside className="min-w-0">
+          <ManuscriptSidebar
+            groups={buildManuscriptNav(id, stepMarks(editorialStepStatus))}
+            activeKey={`tool:${activeSection}`}
+          />
+        </aside>
+        <div className="min-w-0 [&>*:first-child]:mt-0">
 
+      {show("reviews") && (
       <section id="reviews" className="scroll-mt-20">
         <LiteraryAgentPublishingSection
           stepStatus={editorialStepStatus}
@@ -666,7 +648,9 @@ export default async function ManuscriptPage({
           </>
         )}
       </section>
+      )}
 
+      {show("screen") && (
       <section id="screen" className="mt-12 scroll-mt-20">
         <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
           <div>
@@ -700,7 +684,9 @@ export default async function ManuscriptPage({
           </p>
         )}
       </section>
+      )}
 
+      {show("treatment") && (
       <section id="treatment" className="mt-12 scroll-mt-20">
         <h2 className="mb-1 text-xl font-semibold">Treatment</h2>
         <p className="mb-3 text-sm text-black/55 dark:text-white/55">
@@ -743,7 +729,9 @@ export default async function ManuscriptPage({
           </div>
         )}
       </section>
+      )}
 
+      {show("marketability") && (
       <section id="marketability" className="mt-12 scroll-mt-20">
         <h2 className="mb-1 text-xl font-semibold">Marketability</h2>
         <p className="mb-3 text-sm text-black/55 dark:text-white/55">
@@ -784,7 +772,9 @@ export default async function ManuscriptPage({
           </div>
         )}
       </section>
+      )}
 
+      {show("deck") && (
       <section id="deck" className="mt-12 scroll-mt-20">
         <h2 className="mb-1 text-xl font-semibold">Pitch deck</h2>
         <p className="mb-3 text-sm text-black/55 dark:text-white/55">
@@ -827,7 +817,9 @@ export default async function ManuscriptPage({
           </div>
         )}
       </section>
+      )}
 
+      {show("series") && (
       <section id="series" className="mt-12 scroll-mt-20">
         <h2 className="mb-1 text-xl font-semibold">Series</h2>
         <p className="mb-3 text-sm text-black/55 dark:text-white/55">
@@ -842,8 +834,12 @@ export default async function ManuscriptPage({
           allSeries={allSeries.map((s) => ({ id: s.id, title: s.title }))}
         />
       </section>
+      )}
 
+      {show("synopsis") && (
       <DocSection navId="synopsis" docType="synopsis" manuscriptId={id} docs={groupedDocs.synopsis} />
+      )}
+      {show("opening") && (
       <DocSection
         navId="opening"
         docType="opening_critique"
@@ -851,6 +847,8 @@ export default async function ManuscriptPage({
         docs={groupedDocs.opening_critique}
         verb="Critique"
       />
+      )}
+      {show("linedit") && (
       <DocSection
         navId="linedit"
         docType="line_edit"
@@ -858,6 +856,8 @@ export default async function ManuscriptPage({
         docs={groupedDocs.line_edit}
         verb="Run"
       />
+      )}
+      {show("continuity") && (
       <DocSection
         navId="continuity"
         docType="continuity"
@@ -865,8 +865,12 @@ export default async function ManuscriptPage({
         docs={groupedDocs.continuity}
         verb="Build"
       />
+      )}
+      {show("marketing") && (
       <DocSection navId="marketing" docType="marketing" manuscriptId={id} docs={groupedDocs.marketing} />
+      )}
 
+      {show("query") && (
       <section id="query" className="mt-12 scroll-mt-20">
         <h2 className="mb-1 text-xl font-semibold">Query letters</h2>
         <p className="mb-3 text-sm text-black/55 dark:text-white/55">
@@ -910,7 +914,9 @@ export default async function ManuscriptPage({
           </div>
         )}
       </section>
+      )}
 
+      {show("submissions") && (
       <section id="submissions" className="mt-12 scroll-mt-20">
         <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
           <div>
@@ -928,7 +934,9 @@ export default async function ManuscriptPage({
         </div>
         <SubmissionTracker manuscriptId={id} agents={agents} submissions={submissions} />
       </section>
+      )}
 
+      {show("editorial") && (
       <section id="editorial" className="mt-12 scroll-mt-20">
         <div className="mb-1 flex flex-wrap items-end justify-between gap-3">
           <h2 className="text-xl font-semibold">Editorial analysis</h2>
@@ -969,7 +977,9 @@ export default async function ManuscriptPage({
           </ul>
         )}
       </section>
+      )}
 
+      {show("issues") && (
       <section id="issues" className="mt-12 scroll-mt-20">
         <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
           <div>
@@ -1008,7 +1018,9 @@ export default async function ManuscriptPage({
 
         <AddIssueForm manuscriptId={id} />
       </section>
+      )}
 
+      {show("revisions") && (
       <section id="revisions" className="mt-12 scroll-mt-20">
         <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
           <h2 className="text-xl font-semibold">Revisions &amp; score</h2>
@@ -1083,7 +1095,9 @@ export default async function ManuscriptPage({
           </div>
         )}
       </section>
+      )}
 
+      {show("brainstorm") && (
       <section id="brainstorm" className="mt-12 scroll-mt-20">
         <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
           <h2 className="text-xl font-semibold">Scene brainstorming</h2>
@@ -1134,6 +1148,9 @@ export default async function ManuscriptPage({
           </div>
         )}
       </section>
+      )}
+        </div>
+      </div>
     </main>
   );
 }

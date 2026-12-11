@@ -532,6 +532,12 @@ export default async function ManuscriptPage({
           </p>
         </div>
         <div className="flex flex-col items-end gap-2">
+          <Link
+            href={`/manuscripts/${id}/editors`}
+            className="rounded-md bg-accent px-3 py-1.5 text-sm font-semibold text-white hover:bg-accent-hover"
+          >
+            Open editorial desk
+          </Link>
           <a
             href={`/manuscripts/${id}/download`}
             className="text-sm font-medium text-accent hover:underline"

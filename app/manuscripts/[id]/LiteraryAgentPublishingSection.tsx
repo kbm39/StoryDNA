@@ -16,7 +16,6 @@ import {
   isLineEditorSelected,
   isMilitaryExpertSelected,
   shouldStartLiteraryAgentWorkflow,
-  toggleExpertSelection,
 } from "@/lib/expert-team-selection.ts";
 import EditChoicesQueue from "./EditChoicesQueue";
 import EditorialOrderGuide, { type EditorialStepStatus } from "./EditorialOrderGuide";
@@ -53,30 +52,11 @@ export default function LiteraryAgentPublishingSection({
     !initialActiveWorkflow!.isTerminal &&
     ["queued", "preparing", "running", "waiting", "paused"].includes(initialActiveWorkflow!.status);
 
-  function openStep(key: "literary_agent" | "developmental_editor" | "line_editor") {
-    if (!selectedExperts.has(key)) {
-      setSelectedExperts(toggleExpertSelection(selectedExperts, key));
-    }
-    const anchor =
-      key === "developmental_editor"
-        ? "developmental-editor-execute"
-        : key === "line_editor"
-          ? "line-editor-whole-book"
-          : "expert-team-heading";
-    // Wait a frame so a newly selected panel has mounted before scrolling.
-    requestAnimationFrame(() =>
-      setTimeout(
-        () => document.getElementById(anchor)?.scrollIntoView({ behavior: "smooth", block: "start" }),
-        50,
-      ),
-    );
-  }
-
   return (
     <>
       <EditorialOrderGuide
         status={stepStatus ?? { literaryAgentDone: hasReview, developmentalEditorRuns: 0, lineEditorRuns: 0 }}
-        onOpenStep={openStep}
+        linkBase={`/manuscripts/${manuscriptId}/editors`}
       />
       <EditChoicesQueue manuscriptId={manuscriptId} />
       <ExpertTeamSelector

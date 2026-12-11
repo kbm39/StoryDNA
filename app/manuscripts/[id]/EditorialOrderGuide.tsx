@@ -1,12 +1,10 @@
 "use client";
 
-export interface EditorialStepStatus {
-  literaryAgentDone: boolean;
-  developmentalEditorRuns: number;
-  lineEditorRuns: number;
-}
+import Link from "next/link";
 
-type StepKey = "literary_agent" | "developmental_editor" | "line_editor";
+import { nextEditorialStep, type EditorialStepStatus, type StepKey } from "./editorial-steps";
+
+export type { EditorialStepStatus };
 
 const STEPS: Array<{ key: StepKey; title: string; why: string }> = [
   {
@@ -26,13 +24,6 @@ const STEPS: Array<{ key: StepKey; title: string; why: string }> = [
   },
 ];
 
-export function nextEditorialStep(status: EditorialStepStatus): StepKey | null {
-  if (!status.literaryAgentDone) return "literary_agent";
-  if (status.developmentalEditorRuns === 0) return "developmental_editor";
-  if (status.lineEditorRuns === 0) return "line_editor";
-  return null;
-}
-
 /**
  * Publishing-house order: Literary Agent, then Developmental Editor, then Line
  * Editor. Shows what is done and which editor is needed next.
@@ -40,9 +31,12 @@ export function nextEditorialStep(status: EditorialStepStatus): StepKey | null {
 export default function EditorialOrderGuide({
   status,
   onOpenStep,
+  linkBase,
 }: {
   status: EditorialStepStatus;
-  onOpenStep: (key: StepKey) => void;
+  onOpenStep?: (key: StepKey) => void;
+  /** When set, each step links to its Editorial Desk page under this path. */
+  linkBase?: string;
 }) {
   const next = nextEditorialStep(status);
   const done: Record<StepKey, boolean> = {
@@ -80,17 +74,30 @@ export default function EditorialOrderGuide({
                 </span>
               </div>
               <p className="mt-1 text-xs text-black/60 dark:text-white/60">{step.why}</p>
-              <button
-                type="button"
-                onClick={() => onOpenStep(step.key)}
-                className={`mt-2 rounded px-2.5 py-1 text-xs font-semibold ${
-                  isNext
-                    ? "bg-accent text-white hover:bg-accent-hover"
-                    : "border border-black/15 dark:border-white/20"
-                }`}
-              >
-                {done[step.key] ? "Run again" : "Go to this step"}
-              </button>
+              {linkBase ? (
+                <Link
+                  href={`${linkBase}/${step.key.replace(/_/g, "-")}`}
+                  className={`mt-2 inline-block rounded px-2.5 py-1 text-xs font-semibold ${
+                    isNext
+                      ? "bg-accent text-white hover:bg-accent-hover"
+                      : "border border-black/15 dark:border-white/20"
+                  }`}
+                >
+                  {done[step.key] ? "Open" : "Go to this step"}
+                </Link>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => onOpenStep?.(step.key)}
+                  className={`mt-2 rounded px-2.5 py-1 text-xs font-semibold ${
+                    isNext
+                      ? "bg-accent text-white hover:bg-accent-hover"
+                      : "border border-black/15 dark:border-white/20"
+                  }`}
+                >
+                  {done[step.key] ? "Run again" : "Go to this step"}
+                </button>
+              )}
             </li>
           );
         })}

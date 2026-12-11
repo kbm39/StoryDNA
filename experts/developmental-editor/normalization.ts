@@ -21,12 +21,15 @@ const SEVERITY_RANK: Record<DevelopmentalSeverity, number> = {
   informational: 4,
 };
 
-function trim(value: string | undefined | null): string {
-  return value?.trim() ?? "";
+/** Trim model text defensively: models sometimes omit a field or send a number. */
+function trim(value: unknown): string {
+  if (typeof value === "string") return value.trim();
+  if (typeof value === "number" || typeof value === "boolean") return String(value);
+  return "";
 }
 
-function truncateExcerpt(excerpt: string): string {
-  const words = excerpt.trim().split(/\s+/).filter(Boolean);
+function truncateExcerpt(excerpt: unknown): string {
+  const words = trim(excerpt).split(/\s+/).filter(Boolean);
   if (words.length <= DEVELOPMENTAL_EDITOR_MAX_EVIDENCE_EXCERPT_WORDS) {
     return words.join(" ");
   }
@@ -92,8 +95,8 @@ export function coerceManuscriptEvidenceRecords(
   return [];
 }
 
-function normalizeSeverity(value: string): DevelopmentalSeverity {
-  const key = value.trim().toLowerCase();
+function normalizeSeverity(value: unknown): DevelopmentalSeverity {
+  const key = trim(value).toLowerCase();
   if ((DEVELOPMENTAL_SEVERITY_LEVELS as readonly string[]).includes(key)) {
     return key as DevelopmentalSeverity;
   }
@@ -124,8 +127,8 @@ function normalizeFinding(
   index: number,
 ): DevelopmentalEditorFinding {
   const stableId =
-    finding.finding_id?.trim() ||
-    `${finding.issue_type}:${finding.title.trim().toLowerCase().replace(/\s+/g, "-")}:${index + 1}`;
+    trim(finding.finding_id) ||
+    `${trim(finding.issue_type) || "finding"}:${trim(finding.title).toLowerCase().replace(/\s+/g, "-")}:${index + 1}`;
 
   return {
     ...finding,

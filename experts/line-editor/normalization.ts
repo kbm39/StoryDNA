@@ -20,20 +20,23 @@ const SEVERITY_RANK: Record<LineSeverity, number> = {
   informational: 4,
 };
 
-function trim(value: string | undefined | null): string {
-  return value?.trim() ?? "";
+/** Trim model text defensively: models sometimes omit a field or send a number. */
+function trim(value: unknown): string {
+  if (typeof value === "string") return value.trim();
+  if (typeof value === "number" || typeof value === "boolean") return String(value);
+  return "";
 }
 
-function truncateExcerpt(excerpt: string): string {
-  const words = excerpt.trim().split(/\s+/).filter(Boolean);
+function truncateExcerpt(excerpt: unknown): string {
+  const words = trim(excerpt).split(/\s+/).filter(Boolean);
   if (words.length <= LINE_EDITOR_MAX_EVIDENCE_EXCERPT_WORDS) {
     return words.join(" ");
   }
   return words.slice(0, LINE_EDITOR_MAX_EVIDENCE_EXCERPT_WORDS).join(" ");
 }
 
-function normalizeSeverity(value: string): LineSeverity {
-  const key = value.trim().toLowerCase();
+function normalizeSeverity(value: unknown): LineSeverity {
+  const key = trim(value).toLowerCase();
   if ((LINE_SEVERITY_LEVELS as readonly string[]).includes(key)) {
     return key as LineSeverity;
   }
@@ -61,8 +64,8 @@ export function normalizeLinePriority(value: unknown): LinePriority {
 
 function normalizeFinding(finding: LineEditorFinding, index: number): LineEditorFinding {
   const stableId =
-    finding.finding_id?.trim() ||
-    `${finding.issue_type}:${finding.title.trim().toLowerCase().replace(/\s+/g, "-")}:${index + 1}`;
+    trim(finding.finding_id) ||
+    `${trim(finding.issue_type) || "finding"}:${trim(finding.title).toLowerCase().replace(/\s+/g, "-")}:${index + 1}`;
 
   const recommendation = trim(finding.recommendation);
   const suggestedAlternatives = (finding.suggested_alternatives ?? [])

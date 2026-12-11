@@ -57,6 +57,7 @@ export function buildManuscriptNav(
       title: "Editorial desk",
       items: [
         { key: "desk:", label: "Overview", href: desk },
+        { key: "desk:editor-in-chief", label: "Editor-in-Chief: start here", href: `${desk}/editor-in-chief` },
         { key: "desk:literary-agent", label: "1. Literary Agent", href: `${desk}/literary-agent`, mark: marks.literaryAgent },
         {
           key: "desk:developmental-editor",

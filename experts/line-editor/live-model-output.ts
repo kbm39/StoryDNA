@@ -214,9 +214,12 @@ function nonEmptyString(value: unknown): value is string {
   return typeof value === "string" && value.trim().length > 0;
 }
 
+const MATERIAL_SEVERITIES = new Set(["critical", "high", "medium"]);
+
 /**
  * Keep only findings that can pass draft validation after truncation salvage.
- * Incomplete trailing objects are dropped so complete siblings remain publishable.
+ * Incomplete trailing objects (cut after recommendation but before enums /
+ * material evidence) are dropped so complete siblings remain publishable.
  */
 function pruneIncompleteFindings(value: unknown): unknown {
   if (!value || typeof value !== "object" || Array.isArray(value)) return value;
@@ -229,7 +232,10 @@ function pruneIncompleteFindings(value: unknown): unknown {
       !nonEmptyString(finding.title) ||
       !nonEmptyString(finding.observation) ||
       !nonEmptyString(finding.severity) ||
-      !nonEmptyString(finding.recommendation)
+      !nonEmptyString(finding.recommendation) ||
+      !nonEmptyString(finding.issue_type) ||
+      !nonEmptyString(finding.confidence) ||
+      !nonEmptyString(finding.recommendation_type)
     ) {
       return false;
     }
@@ -239,7 +245,26 @@ function pruneIncompleteFindings(value: unknown): unknown {
         )
       : [];
     // Normalization can seed alternatives from recommendation; require at least one signal.
-    return alternatives.length > 0 || nonEmptyString(finding.recommendation);
+    if (alternatives.length === 0 && !nonEmptyString(finding.recommendation)) {
+      return false;
+    }
+
+    const severity = finding.severity.trim().toLowerCase();
+    if (MATERIAL_SEVERITIES.has(severity)) {
+      if (!nonEmptyString(finding.success_criterion)) return false;
+      if (!Array.isArray(finding.manuscript_evidence) || finding.manuscript_evidence.length === 0) {
+        return false;
+      }
+      const hasExcerpt = finding.manuscript_evidence.some(
+        (evidence) =>
+          evidence &&
+          typeof evidence === "object" &&
+          !Array.isArray(evidence) &&
+          nonEmptyString((evidence as { excerpt?: unknown }).excerpt),
+      );
+      if (!hasExcerpt) return false;
+    }
+    return true;
   });
   return { ...record, findings };
 }

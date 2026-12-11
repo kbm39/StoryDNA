@@ -29,7 +29,7 @@ describe("line-editor live-model-output", () => {
 
   it("repairs truncated JSON with unterminated string", () => {
     const truncated =
-      '{"summary":"Opening is vivid","strengths":["Voice"],"findings":[{"finding_id":"f1","title":"Repetition","observation":"Word repeats","severity":"medium","recommendation":"Cut the echo","suggested_alternatives":["Cut the echo"]},{"finding_id":"f2","title":"Cut mid';
+      '{"summary":"Opening is vivid","strengths":["Voice"],"findings":[{"finding_id":"f1","issue_type":"repetition","title":"Repetition","observation":"Word repeats","severity":"medium","confidence":"high","recommendation":"Cut the echo","recommendation_type":"rewrite","suggested_alternatives":["Cut the echo"],"success_criterion":"Echo gone","manuscript_evidence":[{"excerpt":"again again"}]},{"finding_id":"f2","title":"Cut mid';
     const repaired = repairTruncatedLineEditorJson(truncated);
     assert.ok(repaired);
     const extracted = extractLineEditorJson(truncated, {
@@ -39,6 +39,29 @@ describe("line-editor live-model-output", () => {
     if (!extracted.ok) return;
     assert.equal(extracted.repaired, true);
     assert.equal(extracted.method, "repaired_truncated");
+    const findings = (extracted.value as { findings?: unknown[] }).findings ?? [];
+    // Trailing incomplete finding pruned; complete sibling kept.
+    assert.equal(findings.length, 1);
+  });
+
+  it("prunes truncated material findings missing evidence/enums so draft can validate", () => {
+    const truncated = [
+      '{"summary":"x","strengths":["a"],"findings":[',
+      '{"finding_id":"f1","issue_type":"clarity","title":"Vague","observation":"Vague open",',
+      '"severity":"high","confidence":"medium","recommendation":"Sharpen","recommendation_type":"rewrite",',
+      '"suggested_alternatives":["Sharpen the open"],"success_criterion":"Concrete open",',
+      '"manuscript_evidence":[{"excerpt":"It was nice"}]},',
+      '{"finding_id":"f2","issue_type":"repetition","title":"Echo","observation":"Repeats",',
+      '"severity":"medium","recommendation":"Cut',
+    ].join("");
+    const extracted = extractLineEditorJson(truncated, {
+      finishReason: "max_tokens",
+    });
+    assert.equal(extracted.ok, true);
+    if (!extracted.ok) return;
+    const findings = (extracted.value as { findings?: unknown[] }).findings ?? [];
+    assert.equal(findings.length, 1);
+    assert.equal((findings[0] as { finding_id?: string }).finding_id, "f1");
   });
 
   it("returns a clear truncated_json failure when salvage is impossible", () => {

@@ -2,6 +2,8 @@
 
 import { useState, useTransition } from "react";
 import { queueEditChoice } from "@/app/actions/edit-choices.ts";
+import { reworkFinding } from "@/app/actions/rework.ts";
+import type { ReworkTurn } from "@/lib/rework/rework.ts";
 
 export const EDIT_CHOICES_CHANGED_EVENT = "storydna:edit-choices-changed";
 
@@ -47,6 +49,36 @@ export default function FindingChoices({
   const [draft, setDraft] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const [talkOpen, setTalkOpen] = useState(false);
+  const [thread, setThread] = useState<ReworkTurn[]>([]);
+  const [ask, setAsk] = useState("");
+  const [asking, startAsking] = useTransition();
+
+  function sendAsk() {
+    const instruction = ask.trim();
+    if (!instruction) return;
+    const history = thread;
+    setThread([...history, { role: "author", text: instruction }]);
+    setAsk("");
+    startAsking(async () => {
+      const res = await reworkFinding({
+        manuscriptId,
+        expertKey,
+        findingTitle: finding.title ?? "",
+        observation: finding.observation ?? "",
+        passage: before,
+        originalOptions: alternatives.filter((a) => !isNote(a)),
+        history,
+        instruction,
+      });
+      setThread((t) => [
+        ...t,
+        res.ok
+          ? { role: "editor", text: res.reply, options: res.options }
+          : { role: "editor", text: res.error, options: [] },
+      ]);
+    });
+  }
 
   function choose(after: string) {
     startTransition(async () => {
@@ -160,6 +192,96 @@ export default function FindingChoices({
               >
                 Use my version
               </button>
+            </div>
+          )}
+          {before && (
+            <div className="pt-1">
+              {!talkOpen ? (
+                <button
+                  type="button"
+                  onClick={() => setTalkOpen(true)}
+                  className="text-xs text-accent underline"
+                >
+                  Work on it with the editor
+                </button>
+              ) : (
+                <div className="space-y-2 rounded-md border border-accent/30 p-2">
+                  <p className="text-xs text-muted">
+                    Tell the editor what you want, for example &ldquo;keep option B but make it angrier&rdquo; or
+                    &ldquo;he would never say that out loud.&rdquo; Pick any version it offers.
+                  </p>
+                  {thread.map((t, i) =>
+                    t.role === "author" ? (
+                      <p key={i} className="rounded bg-foreground/[.05] px-2 py-1">
+                        <span className="font-semibold">You: </span>
+                        {t.text}
+                      </p>
+                    ) : (
+                      <div key={i} className="space-y-1.5">
+                        <p>
+                          <span className="font-semibold">Editor: </span>
+                          {t.text}
+                        </p>
+                        {(t.options ?? []).map((o, j) => {
+                          const isChosen = chosen === o;
+                          return (
+                            <div
+                              key={j}
+                              className={`flex flex-wrap items-start justify-between gap-2 rounded border p-2 ${
+                                isChosen ? "border-emerald-400 bg-emerald-50" : "border-black/10"
+                              }`}
+                            >
+                              <p className="min-w-0 flex-1 whitespace-pre-wrap">{afterLabel(o)}</p>
+                              <div className="flex gap-1.5">
+                                <button
+                                  type="button"
+                                  disabled={pending}
+                                  onClick={() => choose(o)}
+                                  className="rounded bg-accent px-2 py-1 text-xs font-semibold text-white disabled:opacity-60"
+                                >
+                                  {isChosen ? "Chosen" : "Use this"}
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={pending}
+                                  onClick={() => setDraft(o === "[CUT]" ? "" : o)}
+                                  className="rounded border border-black/15 px-2 py-1 text-xs"
+                                >
+                                  Edit first
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    ),
+                  )}
+                  {asking && <p className="text-xs text-muted">The editor is rewriting…</p>}
+                  <div className="flex gap-2">
+                    <textarea
+                      value={ask}
+                      onChange={(e) => setAsk(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" && !e.shiftKey) {
+                          e.preventDefault();
+                          sendAsk();
+                        }
+                      }}
+                      rows={2}
+                      placeholder="What should change?"
+                      className="min-w-0 flex-1 rounded border border-black/15 bg-paper p-2 text-sm"
+                    />
+                    <button
+                      type="button"
+                      disabled={asking || !ask.trim()}
+                      onClick={sendAsk}
+                      className="self-end rounded bg-accent px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-60"
+                    >
+                      Send
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           )}
           {!before && (

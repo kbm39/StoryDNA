@@ -23,13 +23,13 @@ export default async function EditorsLayout({
   return (
     <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-10 sm:px-6">
       <header className="mb-10 border-b border-rule pb-8">
-        <Link
-          href={`/manuscripts/${id}`}
-          className="text-sm text-muted hover:text-accent"
-        >
-          {manuscript.title.replace(/_/g, " ")}
-        </Link>
-        <h1 className="mt-2 text-4xl leading-tight">Editorial desk</h1>
+        <p className="text-sm text-muted">
+          Editorial desk ·{" "}
+          <Link href={`/manuscripts/${id}`} className="hover:text-accent">
+            manuscript home
+          </Link>
+        </p>
+        <h1 className="mt-2 text-4xl leading-tight sm:text-5xl">{manuscript.title.replace(/_/g, " ")}</h1>
       </header>
       <div className="grid gap-6 md:grid-cols-[15rem_minmax(0,1fr)]">
         <aside className="min-w-0">

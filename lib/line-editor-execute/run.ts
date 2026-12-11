@@ -252,6 +252,10 @@ export async function runLineEditorExecuteForManuscript(
 
   const live = result as LiveLineEditorExecuteResult;
   const review = live.review ?? null;
+  const persistWarning =
+    !live.published && Array.isArray(result.diagnostics) && result.diagnostics.length > 0
+      ? result.diagnostics[0]!
+      : null;
   const success: LineEditorExecuteUiSuccess = {
     ok: true,
     banners: LINE_EDITOR_EXECUTE_UI_BANNERS,
@@ -259,6 +263,7 @@ export async function runLineEditorExecuteForManuscript(
     published: Boolean(live.published),
     draft_review_id:
       typeof live.draft_review_id === "string" ? live.draft_review_id : null,
+    persist_warning: persistWarning,
     status: live.status,
     manuscript_id: loaded.manuscript_id,
     manuscript_version_id: loaded.manuscript_version_id,

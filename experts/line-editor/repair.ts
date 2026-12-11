@@ -22,31 +22,59 @@ export interface LineEditorRepairResult {
   repairs_applied: string[];
 }
 
+const LIVE_DEFAULT_STRENGTH =
+  "Prose remains reviewable within the supplied excerpt scope.";
+
 function softCleanup(review: LineEditorReview): {
   review: LineEditorReview;
   repairs_applied: string[];
 } {
   const repairs_applied: string[] = [];
-  const normalized = normalizeLineEditorReview(review);
+  let working = review;
+  const strengths = Array.isArray(working.strengths)
+    ? working.strengths.filter(
+        (item): item is string => typeof item === "string" && Boolean(item.trim()),
+      )
+    : [];
+  if (strengths.length === 0) {
+    working = { ...working, strengths: [LIVE_DEFAULT_STRENGTH] };
+    repairs_applied.push("seeded_default_strength");
+  }
+  if (!working.summary?.trim()) {
+    working = {
+      ...working,
+      summary: "Line Editor draft completed with limited summary coverage; see findings.",
+    };
+    repairs_applied.push("seeded_default_summary");
+  }
+  if (!working.next_step?.trim()) {
+    working = {
+      ...working,
+      next_step: "Review findings and re-run with a tighter ReviewScope if needed.",
+    };
+    repairs_applied.push("seeded_default_next_step");
+  }
 
-  if (JSON.stringify(normalized.findings) !== JSON.stringify(review.findings ?? [])) {
+  const normalized = normalizeLineEditorReview(working);
+
+  if (JSON.stringify(normalized.findings) !== JSON.stringify(working.findings ?? [])) {
     repairs_applied.push("normalized_findings");
   }
   const seededAlternatives = (normalized.findings ?? []).some((finding, index) => {
-    const before = review.findings?.[index]?.suggested_alternatives ?? [];
+    const before = working.findings?.[index]?.suggested_alternatives ?? [];
     const after = finding.suggested_alternatives ?? [];
     return before.length === 0 && after.length > 0;
   });
   if (seededAlternatives) {
     repairs_applied.push("seeded_suggested_alternatives_from_recommendation");
   }
-  if (normalized.summary !== (review.summary ?? "").trim()) {
+  if (normalized.summary !== (working.summary ?? "").trim()) {
     repairs_applied.push("trimmed_summary");
   }
   if (normalized.authoritative !== false) {
     repairs_applied.push("forced_non_authoritative");
   }
-  if (review.authoritative !== false) {
+  if (working.authoritative !== false) {
     repairs_applied.push("cleared_authoritative_flag");
   }
 

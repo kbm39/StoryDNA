@@ -282,7 +282,7 @@ export async function runLibrarianLiveExecution(args: {
       prior_authoritative_manuscript_versions:
         request.prior_authoritative_manuscript_versions ?? [],
       status: "completed",
-      published: true,
+      published: Boolean(output.published),
       findings: output.review.findings,
       candidate_canon_delta: [],
       entity_ambiguities: [],
@@ -297,6 +297,7 @@ export async function runLibrarianLiveExecution(args: {
       hard_cap_usd: hardCapUsd,
       blocked_by_hard_cap: false,
       draft_review_id: output.draft_review_id,
+      diagnostics: output.persist_warning ? [output.persist_warning] : [],
     };
   } catch (error) {
     const runtimeMs = Date.now() - started;

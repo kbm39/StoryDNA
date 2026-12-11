@@ -76,9 +76,11 @@ export interface LiveLibrarianPipelineSuccess {
   ok: true;
   review: LibrarianReview;
   phases: readonly LiveLibrarianPipelinePhase[];
-  published_draft: true;
-  published: true;
-  draft_review_id: string;
+  published_draft: boolean;
+  published: boolean;
+  draft_review_id: string | null;
+  /** Present when in-memory draft is valid but DB RPC persist failed. */
+  persist_warning?: string | null;
 }
 
 export interface LiveLibrarianPipelineFailure {
@@ -306,14 +308,29 @@ export async function runLibrarianLivePipeline(args: {
   });
 
   if (!persisted.ok) {
+    if (persisted.code === "validation_failed") {
+      return {
+        ok: false,
+        code: "validation_failed",
+        message: persisted.message,
+        phases,
+        review: persisted.review ?? prepared.review,
+        validation_errors: [persisted.message],
+        blocked_by_hard_cap: false,
+      };
+    }
+    // Soft-degrade: keep the paid in-memory draft when DB RPC/migration is missing.
+    await options.onPhase?.("completed");
+    await options.onExecutionHeartbeat?.();
+    await options.providerCallHooks?.onExecutionHeartbeat?.();
     return {
-      ok: false,
-      code: persisted.code === "validation_failed" ? "validation_failed" : "publish_failed",
-      message: persisted.message,
+      ok: true,
+      review: prepared.review,
       phases,
-      review: persisted.review ?? prepared.review,
-      validation_errors: [persisted.message],
-      blocked_by_hard_cap: false,
+      published_draft: false,
+      published: false,
+      draft_review_id: null,
+      persist_warning: persisted.message,
     };
   }
 
@@ -328,5 +345,6 @@ export async function runLibrarianLivePipeline(args: {
     published_draft: true,
     published: true,
     draft_review_id: persisted.review_id,
+    persist_warning: null,
   };
 }

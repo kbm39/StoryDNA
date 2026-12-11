@@ -323,6 +323,10 @@ export async function runMilitaryExpertExecuteForManuscript(
 
   const live = result as LiveMilitaryExpertExecuteResult;
   const review = live.review ?? null;
+  const persistWarning =
+    !live.published && Array.isArray(result.diagnostics) && result.diagnostics.length > 0
+      ? result.diagnostics[0]!
+      : null;
   const success: MilitaryExpertExecuteUiSuccess = {
     ok: true,
     banners: MILITARY_EXPERT_EXECUTE_UI_BANNERS,
@@ -330,6 +334,7 @@ export async function runMilitaryExpertExecuteForManuscript(
     published: Boolean(live.published),
     draft_review_id:
       typeof live.draft_review_id === "string" ? live.draft_review_id : null,
+    persist_warning: persistWarning,
     status: live.status,
     manuscript_id: loaded.manuscript_id,
     manuscript_version_id: loaded.manuscript_version_id,

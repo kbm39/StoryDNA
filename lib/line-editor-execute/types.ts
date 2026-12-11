@@ -40,6 +40,8 @@ export interface LineEditorExecuteUiSuccess {
   authoritative: false;
   published: boolean;
   draft_review_id: string | null;
+  /** Set when the draft validated but DB persist failed (e.g. missing migration RPC). */
+  persist_warning: string | null;
   status: string;
   manuscript_id: string;
   manuscript_version_id: string;

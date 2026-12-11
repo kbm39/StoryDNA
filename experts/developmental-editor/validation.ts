@@ -20,7 +20,7 @@ import {
 import { coerceManuscriptEvidenceRecords } from "./normalization.ts";
 
 const LETTER_GRADE_PATTERN =
-  /\b(?:grade\s*[A-F][+-]?|[A-F][+-]?\s*grade|letter\s*grade|[A-F][+-]?\s*(?:average|score))\b/i;
+  /\b(?:[Gg]rade:?\s*[A-F][+-]?(?![a-z])|[A-F][+-]?\s+[Gg]rade\b|[Ll]etter\s*[Gg]rade|[A-F][+-]\s*(?:[Aa]verage|[Ss]core))/; // letter must be a capital so "a score" is not a grade
 
 /** Commercial acquisition language — avoid bare "pass" (collides with "revision pass"). */
 const ACQUISITION_PATTERN =

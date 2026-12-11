@@ -123,7 +123,14 @@ function normalizeFinding(finding: LineEditorFinding, index: number): LineEditor
         : recommendation
           ? [recommendation]
           : [],
-    success_criterion: trim(finding.success_criterion) || null,
+    // Material findings must say how the author will know the issue is fixed. When the
+    // model omits it, derive it from the recommendation rather than discard the finding.
+    success_criterion:
+      trim(finding.success_criterion) ||
+      (["critical", "high", "medium"].includes(normalizeSeverity(finding.severity)) &&
+      trim(finding.recommendation)
+        ? `Resolved when the revision does this: ${trim(finding.recommendation)}`
+        : null),
     source_issue_id: trim(finding.source_issue_id) || null,
     severity: normalizeSeverity(finding.severity),
     issue_type: coerceIssueType(finding as unknown as Record<string, unknown>) as typeof finding.issue_type,

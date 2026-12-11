@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { cookies } from "next/headers";
-import { Geist, Geist_Mono, Fraunces } from "next/font/google";
+import { Geist, Geist_Mono, Newsreader } from "next/font/google";
 import { logout } from "@/app/login/actions";
 import "./globals.css";
 
@@ -15,14 +15,14 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-const fraunces = Fraunces({
-  variable: "--font-fraunces",
+const newsreader = Newsreader({
+  variable: "--font-newsreader",
   subsets: ["latin"],
   style: ["normal", "italic"],
 });
 
 export const metadata: Metadata = {
-  title: "Manuscript Review",
+  title: "StoryDNA",
   description: "Review and revise novel manuscripts",
 };
 
@@ -44,19 +44,19 @@ export default async function RootLayout({
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} ${fraunces.variable} h-full antialiased`}
+      className={`${geistSans.variable} ${geistMono.variable} ${newsreader.variable} h-full antialiased`}
     >
       {/* suppressHydrationWarning: browser extensions (e.g. Grammarly) inject
           data-* attributes onto <body> before React hydrates, which would
           otherwise trip a harmless hydration mismatch warning. */}
       <body className="flex min-h-full flex-col" suppressHydrationWarning>
-        <header className="sticky top-0 z-20 border-b border-black/10 bg-background/85 backdrop-blur dark:border-white/10">
+        <header className="sticky top-0 z-20 border-b border-rule bg-paper/90 backdrop-blur">
           <div className="mx-auto flex w-full max-w-6xl items-center justify-between px-6 py-3">
             <Link
               href="/"
-              className="font-serif text-lg font-semibold tracking-tight hover:text-accent"
+              className="font-serif text-xl font-medium tracking-tight hover:text-accent"
             >
-              Manuscript Review
+              StoryDNA
             </Link>
             <div className="flex items-center gap-4 text-sm">
               <Link href="/" className="text-black/55 hover:text-accent dark:text-white/55">

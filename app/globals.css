@@ -2,11 +2,14 @@
 @plugin "@tailwindcss/typography";
 
 :root {
-  --background: #f7f4ed; /* paper */
-  --foreground: #1e1b16; /* ink */
-  --paper: #fffdf8; /* raised surfaces */
-  --accent: #7b2d26; /* oxblood */
-  --accent-hover: #8f3a31;
+  /* StoryDNA: a clean manuscript page marked up with an editor's blue pencil. */
+  --background: #f6f7f8; /* desk */
+  --foreground: #1b1f24; /* ink */
+  --paper: #ffffff; /* the page */
+  --accent: #2b59c3; /* editor's blue pencil */
+  --accent-hover: #234aa6;
+  --muted: #5d6672;
+  --rule: #e3e6ea;
 }
 
 @theme inline {
@@ -15,18 +18,22 @@
   --color-paper: var(--paper);
   --color-accent: var(--accent);
   --color-accent-hover: var(--accent-hover);
+  --color-muted: var(--muted);
+  --color-rule: var(--rule);
   --font-sans: var(--font-geist-sans);
-  --font-serif: var(--font-fraunces);
+  --font-serif: var(--font-newsreader);
   --font-mono: var(--font-geist-mono);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #16130f;
-    --foreground: #ece6da;
-    --paper: #1e1a15;
-    --accent: #c4694f; /* warmer terracotta reads better on dark */
-    --accent-hover: #d07a60;
+    --background: #121417;
+    --foreground: #e7e9ec;
+    --paper: #1a1d21;
+    --accent: #7ea2f2;
+    --accent-hover: #98b5f5;
+    --muted: #9aa3ae;
+    --rule: #2b3036;
   }
 }
 
@@ -45,7 +52,36 @@ h1,
 h2,
 h3 {
   font-family: var(--font-serif);
-  letter-spacing: -0.012em;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+
+h1 {
+  font-optical-sizing: auto;
+}
+
+body {
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 a,

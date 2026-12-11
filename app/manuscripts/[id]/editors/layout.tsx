@@ -21,15 +21,15 @@ export default async function EditorsLayout({
   const status = await loadStepStatus(id, manuscript.current_version_id ?? null);
 
   return (
-    <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6">
-      <header className="mb-6">
+    <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-10 sm:px-6">
+      <header className="mb-10 border-b border-rule pb-8">
         <Link
           href={`/manuscripts/${id}`}
-          className="text-sm text-black/55 hover:text-accent dark:text-white/55"
+          className="text-sm text-muted hover:text-accent"
         >
-          {manuscript.title}
+          {manuscript.title.replace(/_/g, " ")}
         </Link>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight">Editorial desk</h1>
+        <h1 className="mt-2 text-4xl leading-tight">Editorial desk</h1>
       </header>
       <div className="grid gap-6 md:grid-cols-[15rem_minmax(0,1fr)]">
         <aside className="min-w-0">

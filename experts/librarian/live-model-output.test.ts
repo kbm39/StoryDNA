@@ -215,4 +215,65 @@ describe("Librarian live JSON extract / truncation repair", () => {
     );
     assert.ok(review.strengths.length > 0);
   });
+
+  it("soft-fills missing/undefined finding accuracy_status instead of hard-failing", () => {
+    const review = applyLibrarianSystemOwnedFields(
+      {
+        summary: "Credible setting detail with residual research concerns uncertain in places.",
+        strengths: ["Place names"],
+        findings: [
+          {
+            finding_id: "f1",
+            category: "factual_accuracy",
+            title: "Unsourced absolute claim",
+            observation: "Narrator asserts a unique historical first.",
+            // accuracy_status omitted — previously validated as unsupported "undefined"
+            confidence: "medium",
+            severity: "moderate",
+            research_impact: "Reader trust dips.",
+            story_impact: "Slight credibility dip.",
+            recommendation: "Soften absolute wording.",
+            recommendation_type: "clarify",
+            preservation_note: "Keep the research montage.",
+            manuscript_evidence: [{ excerpt: "No city had ever tried this.", locator: "Ch 2" }],
+            author_challenge_allowed: true,
+          },
+          {
+            finding_id: "f2",
+            category: "geography_and_setting",
+            title: "Literal undefined status",
+            observation: "Model emitted the string undefined.",
+            accuracy_status: "undefined",
+            confidence: "low",
+            severity: "minor",
+            research_impact: "Unclear.",
+            story_impact: "Unclear.",
+            recommendation: "Verify place anchors.",
+            recommendation_type: "verify",
+            preservation_note: "Keep atmosphere.",
+            manuscript_evidence: [{ excerpt: "They reached the capital pier.", locator: "Ch 4" }],
+            author_challenge_allowed: true,
+          },
+        ],
+        overall_accuracy_assessment: {
+          conclusion: "Mixed research accuracy with concerns.",
+          confidence: "medium",
+          primary_strengths: ["Geography"],
+          primary_concerns: ["Unsupported claims"],
+          preservation_priorities: [],
+        },
+        next_step: "Verify absolute claims.",
+      },
+      {
+        manuscript_id: "ms",
+        manuscript_version_id: "mv",
+        content_hash: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      },
+    );
+    assert.equal(review.findings.length, 2);
+    assert.equal(review.findings[0]!.accuracy_status, "insufficient_evidence");
+    assert.equal(review.findings[1]!.accuracy_status, "insufficient_evidence");
+    assert.equal(review.review_status, "partial");
+    assert.notEqual(review.findings[0]!.accuracy_status as string, "undefined");
+  });
 });

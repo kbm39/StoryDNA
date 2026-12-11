@@ -20,6 +20,10 @@ import {
   buildLibrarianSystemPrompt,
 } from "./definition.ts";
 import {
+  softFillLibrarianCategoryAssessments,
+  softFillLibrarianFindings,
+} from "./repair.ts";
+import {
   LIBRARIAN_NORMALIZATION_VERSION,
   LIBRARIAN_VALIDATOR_VERSION,
   librarianRuntimeDefinition,
@@ -542,8 +546,18 @@ export function applyLibrarianSystemOwnedFields(
         ? ["Partial draft recovered after truncated model output"]
         : [LIBRARIAN_LIVE_DEFAULT_STRENGTH];
 
+  const filledFindings = softFillLibrarianFindings(raw.findings);
+  const filledAssessments = softFillLibrarianCategoryAssessments(
+    raw.category_assessments,
+  );
+
   const softFilledMissingFields =
-    strengthsRaw.length === 0 || !hadSummary || !hadNextStep || !hadConclusion;
+    strengthsRaw.length === 0 ||
+    !hadSummary ||
+    !hadNextStep ||
+    !hadConclusion ||
+    filledFindings.softFilled ||
+    filledAssessments.softFilled;
 
   return {
     schema: LIBRARIAN_REVIEW_SCHEMA,
@@ -560,12 +574,8 @@ export function applyLibrarianSystemOwnedFields(
     authoritative: false,
     summary,
     strengths,
-    findings: Array.isArray(raw.findings)
-      ? (raw.findings as LibrarianReview["findings"])
-      : [],
-    category_assessments: Array.isArray(raw.category_assessments)
-      ? (raw.category_assessments as LibrarianReview["category_assessments"])
-      : [],
+    findings: filledFindings.findings,
+    category_assessments: filledAssessments.assessments,
     overall_accuracy_assessment: overall,
     critical_issues: Array.isArray(raw.critical_issues)
       ? raw.critical_issues.filter((item): item is string => typeof item === "string")

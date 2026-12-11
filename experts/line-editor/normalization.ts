@@ -10,6 +10,9 @@ import {
   type LineEditorReview,
   type LinePriority,
   type LineSeverity,
+  LINE_ISSUE_TYPES,
+  LINE_CONFIDENCE_LEVELS,
+  LINE_RECOMMENDATION_TYPES,
 } from "./contracts.ts";
 
 const SEVERITY_RANK: Record<LineSeverity, number> = {
@@ -33,6 +36,41 @@ function truncateExcerpt(excerpt: unknown): string {
     return words.join(" ");
   }
   return words.slice(0, LINE_EDITOR_MAX_EVIDENCE_EXCERPT_WORDS).join(" ");
+}
+
+const ISSUE_TYPE_ALIASES: Record<string, string> = {
+  "word economy": "word_economy",
+  wordiness: "word_economy",
+  economy: "word_economy",
+  cuts: "word_economy",
+  "show vs tell": "show_versus_tell",
+  "show versus tell": "show_versus_tell",
+  telling: "show_versus_tell",
+  sentence: "rhythm",
+  cadence: "rhythm",
+  flow: "clarity",
+  style: "prose",
+};
+
+/**
+ * Models sometimes omit enum fields or use near-synonyms ("plot", "Show vs tell").
+ * Map them onto the allowed values instead of failing the whole review; an
+ * unknown issue type becomes "other", which the contract allows.
+ */
+function coerceIssueType(finding: Record<string, unknown>): string {
+  const raw =
+    trim(finding.issue_type) || trim(finding.type) || trim(finding.category) || trim(finding.area);
+  const key = raw.toLowerCase().replace(/[-]/g, " ").replace(/\s+/g, " ").trim();
+  const snake = key.replace(/ /g, "_");
+  const allowed = LINE_ISSUE_TYPES as readonly string[];
+  if (allowed.includes(snake)) return snake;
+  if (ISSUE_TYPE_ALIASES[key]) return ISSUE_TYPE_ALIASES[key]!;
+  return "other";
+}
+
+function coerceEnum(value: unknown, allowed: readonly string[], fallback: string): string {
+  const key = trim(value).toLowerCase().replace(/[\s-]+/g, "_");
+  return allowed.includes(key) ? key : fallback;
 }
 
 function normalizeSeverity(value: unknown): LineSeverity {
@@ -88,6 +126,13 @@ function normalizeFinding(finding: LineEditorFinding, index: number): LineEditor
     success_criterion: trim(finding.success_criterion) || null,
     source_issue_id: trim(finding.source_issue_id) || null,
     severity: normalizeSeverity(finding.severity),
+    issue_type: coerceIssueType(finding as unknown as Record<string, unknown>) as typeof finding.issue_type,
+    confidence: coerceEnum(finding.confidence, LINE_CONFIDENCE_LEVELS, "medium") as typeof finding.confidence,
+    recommendation_type: coerceEnum(
+      finding.recommendation_type,
+      LINE_RECOMMENDATION_TYPES,
+      "guidance_only",
+    ) as typeof finding.recommendation_type,
     manuscript_evidence: (finding.manuscript_evidence ?? []).map((record) => ({
       ...record,
       excerpt: truncateExcerpt(record.excerpt ?? ""),

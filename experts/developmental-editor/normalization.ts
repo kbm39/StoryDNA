@@ -11,6 +11,9 @@ import {
   type DevelopmentalEditorReview,
   type DevelopmentalPriority,
   type DevelopmentalSeverity,
+  DEVELOPMENTAL_ISSUE_TYPES,
+  DEVELOPMENTAL_CONFIDENCE_LEVELS,
+  DEVELOPMENTAL_RECOMMENDATION_TYPES,
 } from "./contracts.ts";
 
 const SEVERITY_RANK: Record<DevelopmentalSeverity, number> = {
@@ -95,6 +98,44 @@ export function coerceManuscriptEvidenceRecords(
   return [];
 }
 
+const ISSUE_TYPE_ALIASES: Record<string, string> = {
+  plot: "structure",
+  structural: "structure",
+  arc: "character",
+  "character arc": "character",
+  characterization: "character",
+  motivation: "character",
+  tension: "pacing",
+  momentum: "pacing",
+  stakes: "structure",
+  "act one": "opening",
+  beginning: "opening",
+  climax: "ending",
+  resolution: "ending",
+  themes: "theme",
+};
+
+/**
+ * Models sometimes omit enum fields or use near-synonyms ("plot", "Show vs tell").
+ * Map them onto the allowed values instead of failing the whole review; an
+ * unknown issue type becomes "other", which the contract allows.
+ */
+function coerceIssueType(finding: Record<string, unknown>): string {
+  const raw =
+    trim(finding.issue_type) || trim(finding.type) || trim(finding.category) || trim(finding.area);
+  const key = raw.toLowerCase().replace(/[-]/g, " ").replace(/\s+/g, " ").trim();
+  const snake = key.replace(/ /g, "_");
+  const allowed = DEVELOPMENTAL_ISSUE_TYPES as readonly string[];
+  if (allowed.includes(snake)) return snake;
+  if (ISSUE_TYPE_ALIASES[key]) return ISSUE_TYPE_ALIASES[key]!;
+  return "other";
+}
+
+function coerceEnum(value: unknown, allowed: readonly string[], fallback: string): string {
+  const key = trim(value).toLowerCase().replace(/[\s-]+/g, "_");
+  return allowed.includes(key) ? key : fallback;
+}
+
 function normalizeSeverity(value: unknown): DevelopmentalSeverity {
   const key = trim(value).toLowerCase();
   if ((DEVELOPMENTAL_SEVERITY_LEVELS as readonly string[]).includes(key)) {
@@ -139,6 +180,13 @@ function normalizeFinding(
     success_criterion: trim(finding.success_criterion) || null,
     source_issue_id: trim(finding.source_issue_id) || null,
     severity: normalizeSeverity(finding.severity),
+    issue_type: coerceIssueType(finding as unknown as Record<string, unknown>) as typeof finding.issue_type,
+    confidence: coerceEnum(finding.confidence, DEVELOPMENTAL_CONFIDENCE_LEVELS, "medium") as typeof finding.confidence,
+    recommendation_type: coerceEnum(
+      finding.recommendation_type,
+      DEVELOPMENTAL_RECOMMENDATION_TYPES,
+      "guidance_only",
+    ) as typeof finding.recommendation_type,
     manuscript_evidence: coerceManuscriptEvidenceRecords(finding.manuscript_evidence).map(
       (record) => ({
         ...record,

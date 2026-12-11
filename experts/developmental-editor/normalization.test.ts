@@ -23,3 +23,27 @@ test("normalization tolerates findings with missing title, severity and excerpt"
   assert.ok(out.findings.every((f) => typeof f.severity === "string"));
   assert.deepEqual(out.strengths, ["a", "5"]);
 });
+
+test("missing or synonym enum fields are coerced to allowed values", () => {
+  const review = {
+    priority: "High",
+    summary: "s",
+    strengths: ["a"],
+    findings: [
+      { title: "No type", observation: "o", recommendation: "r", severity: "high" },
+      { title: "Plot", observation: "o", recommendation: "r", severity: "low", category: "Plot", confidence: "HIGH", recommendation_type: "Expand causality" },
+    ],
+    priority_actions: [],
+    deferred_to_specialists: [],
+    next_step: "n",
+    provenance: {},
+  } as unknown as DevelopmentalEditorReview;
+  const out = normalizeDevelopmentalEditorReview(review);
+  const byTitle = Object.fromEntries(out.findings.map((f) => [f.title, f]));
+  assert.equal(byTitle["No type"]!.issue_type, "other");
+  assert.equal(byTitle["No type"]!.confidence, "medium");
+  assert.equal(byTitle["No type"]!.recommendation_type, "guidance_only");
+  assert.equal(byTitle["Plot"]!.issue_type, "structure");
+  assert.equal(byTitle["Plot"]!.confidence, "high");
+  assert.equal(byTitle["Plot"]!.recommendation_type, "expand_causality");
+});

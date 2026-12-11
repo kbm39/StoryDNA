@@ -9,8 +9,8 @@ rationale: Constitutional amendment requiring every finding to carry proposed re
 
 **Amendment ID:** `STORYDNA_CONSTITUTION_AMENDMENT_004`
 **Constitutional version:** 1.4.0 amendment (supplements v1.0 + Amendments 001, 002 and 003)
-**Status:** PROPOSED (awaiting author ratification)
-**Effective date:** on ratification
+**Status:** RATIFIED
+**Effective date:** 2026-12-10
 **Supplements:** [StoryDNA Editorial Constitution v1.0](../STORYDNA_EDITORIAL_CONSTITUTION_V1.0.md), [Amendment 001](./STORYDNA_CONSTITUTION_AMENDMENT_001_CAPABILITY_PROPAGATION.md), [Amendment 002](./STORYDNA_CONSTITUTION_AMENDMENT_002_PROGRESSIVE_EDITORIAL_UNDERSTANDING.md), [Amendment 003](./STORYDNA_CONSTITUTION_AMENDMENT_003_LIVING_STORY_BIBLE.md)
 
 This amendment does **not** replace or rewrite Constitution v1.0 or any earlier amendment.
@@ -132,9 +132,10 @@ The standard document holds a complete worked example. Expert prompts and output
 | **Title** | Actionable Findings and the House Memo Standard |
 | **Amendment** | 004 |
 | **Constitutional Version** | 1.4.0 amendment supplementing Constitution v1.0 + Amendments 001 to 003 |
-| **Status** | PROPOSED |
-| **Ratified by** | (pending) Kevin Martin, Founder |
-| **Ratification Date** | (pending) |
+| **Status** | RATIFIED |
+| **Ratified by** | Kevin Martin, Founder |
+| **Ratification Date** | 2026-12-10 |
+| **Effective Date** | 2026-12-10 |
 | **Core Rule** | Every finding arrives with proposed responses the author can choose from, and every report reads as one editorial house. |
 | **Supersedes** | No prior amendment text |
 

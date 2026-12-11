@@ -4,9 +4,11 @@
 
 import {
   LINE_EDITOR_MAX_EVIDENCE_EXCERPT_WORDS,
+  LINE_PRIORITY_LEVELS,
   LINE_SEVERITY_LEVELS,
   type LineEditorFinding,
   type LineEditorReview,
+  type LinePriority,
   type LineSeverity,
 } from "./contracts.ts";
 
@@ -39,6 +41,22 @@ function normalizeSeverity(value: string): LineSeverity {
   if (key === "moderate") return "medium";
   if (key === "minor") return "low";
   return "medium";
+}
+
+/**
+ * Map model priority casing/aliases onto LINE_PRIORITY_LEVELS.
+ * Live models often emit "high" instead of "High".
+ */
+export function normalizeLinePriority(value: unknown): LinePriority {
+  if (typeof value !== "string" || !value.trim()) return "Moderate";
+  const key = value.trim().toLowerCase();
+  const exact = LINE_PRIORITY_LEVELS.find((level) => level.toLowerCase() === key);
+  if (exact) return exact;
+  if (key === "medium" || key === "med" || key === "normal") return "Moderate";
+  if (key === "major" || key === "urgent") return "High";
+  if (key === "minor" || key === "trivial") return "Low";
+  if (key === "blocker" || key === "blocking") return "Critical";
+  return "Moderate";
 }
 
 function normalizeFinding(finding: LineEditorFinding, index: number): LineEditorFinding {
@@ -101,6 +119,7 @@ export function normalizeLineEditorReview(review: LineEditorReview): LineEditorR
   return {
     ...review,
     authoritative: false,
+    priority: normalizeLinePriority(review.priority),
     summary: trim(review.summary),
     strengths: (review.strengths ?? []).map((item) => trim(item)).filter(Boolean),
     findings,

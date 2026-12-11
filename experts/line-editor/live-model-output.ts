@@ -14,6 +14,7 @@ import {
   type LineEditorReview,
 } from "./contracts.ts";
 import { buildSystemPrompt, LINE_EDITOR } from "./definition.ts";
+import { normalizeLinePriority } from "./normalization.ts";
 import {
   LINE_EDITOR_NORMALIZATION_VERSION,
   LINE_EDITOR_REPAIR_VERSION,
@@ -404,6 +405,7 @@ export function buildLineEditorLiveSystemPrompt(): string {
     "Prefer compact JSON: short excerpts, 1–3 suggested_alternatives, and limited findings so the response completes within the token budget.",
     "Do not assign commercial grades or acquisition decisions.",
     "authoritative must be false or omitted (StoryDNA forces non-authoritative).",
+    'priority must be exactly one of: "Low", "Moderate", "High", "Critical" (PascalCase — not "high").',
     "Every material finding needs manuscript_evidence with a short excerpt and locator when possible.",
     "Every finding MUST include suggested_alternatives: a non-empty string array of concrete rewrites or fixes (actual replacement wording or precise edit steps), not diagnosis alone.",
     "Prefer 1–3 suggested_alternatives per finding. Keep each alternative short and usable.",
@@ -509,7 +511,7 @@ export function applyLineEditorSystemOwnedFields(
       ? "partial"
       : ((raw.review_status as LineEditorReview["review_status"]) ?? "complete"),
     authoritative: false,
-    priority: (raw.priority as LineEditorReview["priority"]) ?? "Moderate",
+    priority: normalizeLinePriority(raw.priority),
     summary,
     strengths,
     findings: Array.isArray(raw.findings)

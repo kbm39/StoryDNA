@@ -130,6 +130,20 @@ describe("Line Editor plugins", () => {
     assert.equal(classifyLineEditorRepairNeed(buildInvalidLineEditorReview()), "reject_output");
   });
 
+  it("soft-fills lowercase priority high to High", () => {
+    const definitionHash = lineEditorRuntimeDefinition().runtime_versions.definition_hash;
+    const dirty = buildValidLineEditorReview({
+      definition_hash: definitionHash,
+      // Model often emits lowercase; contract requires PascalCase.
+      priority: "high" as never,
+    });
+    const repaired = repairLineEditorReview(dirty, { expectedDefinitionHash: definitionHash });
+    assert.equal(repaired.decision, "deterministic_cleanup_allowed");
+    assert.equal(repaired.validation.ok, true, repaired.validation.errors.join("; "));
+    assert.equal(repaired.review.priority, "High");
+    assert.ok(repaired.repairs_applied.includes("soft_filled_priority_enum"));
+  });
+
   it("publishes an in-memory non-authoritative draft from the handoff brief", () => {
     const review = buildLineEditorReviewFromBrief({
       brief: FIXTURE_HANDOFF_BRIEF,

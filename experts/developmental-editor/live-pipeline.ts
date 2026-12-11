@@ -178,11 +178,17 @@ export async function runDevelopmentalEditorLivePipeline(args: {
     costUsd: response.costUsd,
   });
 
-  const extracted = extractDevelopmentalEditorJson(response.content);
+  const extracted = extractDevelopmentalEditorJson(response.content, {
+    finishReason: response.finishReason,
+  });
   if (!extracted.ok) {
+    const code =
+      extracted.failure_class === "truncated_json"
+        ? "structured_output_invalid"
+        : "parse_failed";
     return {
       ok: false,
-      code: "parse_failed",
+      code,
       message: extracted.message,
       phases,
       review: null,
@@ -197,6 +203,7 @@ export async function runDevelopmentalEditorLivePipeline(args: {
     content_hash: request.content_hash,
     intake_brief_entry_count: brief.entry_count,
     memo_recommendation: brief.memo_recommendation,
+    repaired_truncated: extracted.repaired,
   });
 
   await walkPhase("normalize", options);

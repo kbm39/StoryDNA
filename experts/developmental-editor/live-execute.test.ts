@@ -316,4 +316,71 @@ describe("Developmental Editor live Execute Expert", () => {
     assert.equal(result.error_code, "validation_failed");
     assert.equal(result.cost.call_count, 1);
   });
+
+  it("salvages truncated unterminated JSON instead of leaking SyntaxError", async () => {
+    resetLiveProviderInvocationCountForTests();
+    const truncated = [
+      '{"priority":"High","summary":"Opening pressure is thin","strengths":["Clear geography"],',
+      '"findings":[{"finding_id":"f1","issue_type":"opening","title":"Ferry cost","observation":"Delay is free",',
+      '"severity":"medium","confidence":"high","recommendation":"Raise cost","recommendation_type":"expand_causality",',
+      '"success_criterion":"Delay costs something","manuscript_evidence":[{"excerpt":"Mara checked the ferry"}]},',
+      '{"finding_id":"f2","title":"Cut mid-string',
+    ].join("");
+    const result = await runDevelopmentalEditorLiveExecution({
+      request: {
+        expert_key: "developmental_editor",
+        expert_version_id: EXPERT_VERSION_ID,
+        manuscript_id: FIXTURE_MANUSCRIPT_ID,
+        manuscript_version_id: FIXTURE_MANUSCRIPT_VERSION_ID,
+        content_hash: FIXTURE_CONTENT_HASH,
+        mode: "live",
+        manuscript_text: LIVE_MANUSCRIPT,
+      },
+      options: {
+        expertKey: "developmental_editor",
+        manuscriptId: FIXTURE_MANUSCRIPT_ID,
+        manuscriptVersionId: FIXTURE_MANUSCRIPT_VERSION_ID,
+        contentHash: FIXTURE_CONTENT_HASH,
+        executionMode: "live",
+        allowUnwiredForTests: true,
+        hardCapUsd: DEVELOPMENTAL_EDITOR_LIVE_HARD_CAP_USD,
+        provider: createMockDevelopmentalEditorLiveProvider({
+          complete: async () => ({
+            content: truncated,
+            usage: {
+              inputTokens: 200,
+              outputTokens: 800,
+              cachedTokens: 0,
+              cacheCreationTokens: 0,
+            },
+            finishReason: "max_tokens",
+          }),
+        }),
+        persistDraft: async (args) => ({
+          ok: true,
+          authoritative: false,
+          rpc_name: "publish_developmental_editor_review_draft",
+          review: args.review,
+          review_id: "draft-de-truncated-001",
+          persisted: true,
+        }),
+      },
+    });
+
+    assert.ok(
+      (result.diagnostics ?? []).every((line) => !/Unterminated string/i.test(line)),
+      `diagnostics leaked raw parse error: ${result.diagnostics?.join(" | ")}`,
+    );
+    if (!result.ok) {
+      assert.ok(
+        result.error_code === "validation_failed" ||
+          result.error_code === "parse_failed" ||
+          result.error_code === "structured_output_invalid",
+        `unexpected error_code=${result.error_code}`,
+      );
+      return;
+    }
+    assert.equal(result.published, true);
+    assert.equal(result.review?.review_status, "partial");
+  });
 });

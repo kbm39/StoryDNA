@@ -116,4 +116,25 @@ describe("line-editor live-model-output", () => {
     assert.ok(review.strengths.length > 0);
     assert.equal(review.review_status, "partial");
   });
+
+  it("maps lowercase priority high to High (production regression)", () => {
+    const review = applyLineEditorSystemOwnedFields(
+      {
+        priority: "high",
+        summary: "Dialogue needs sharper pressure.",
+        strengths: ["Readable pace"],
+        findings: [],
+        next_step: "Tighten tags.",
+        review_status: "complete",
+      },
+      {
+        manuscript_id: FIXTURE_MANUSCRIPT_ID,
+        manuscript_version_id: FIXTURE_MANUSCRIPT_VERSION_ID,
+        content_hash: FIXTURE_CONTENT_HASH,
+        intake_brief_entry_count: 0,
+        memo_recommendation: null,
+      },
+    );
+    assert.equal(review.priority, "High");
+  });
 });

@@ -5,7 +5,11 @@
 
 export const DEVELOPMENTAL_EDITOR_LIVE_HARD_CAP_USD = 2 as const;
 
-export const DEVELOPMENTAL_EDITOR_LIVE_MAX_TOKENS = 4_000 as const;
+/**
+ * Align with Military/LE/Librarian live budgets. 4k was truncating book-scope
+ * reviews mid-string ("Unterminated string in JSON"). Worst-case cost at 16k stays ≪ $2.
+ */
+export const DEVELOPMENTAL_EDITOR_LIVE_MAX_TOKENS = 16_000 as const;
 
 /** Default excerpt gate for live provider calls (cost ceiling). */
 export const DEVELOPMENTAL_EDITOR_LIVE_CHAPTERS = 2 as const;

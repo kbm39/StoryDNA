@@ -4,9 +4,11 @@
 
 import {
   DEVELOPMENTAL_EDITOR_MAX_EVIDENCE_EXCERPT_WORDS,
+  DEVELOPMENTAL_PRIORITY_LEVELS,
   DEVELOPMENTAL_SEVERITY_LEVELS,
   type DevelopmentalEditorFinding,
   type DevelopmentalEditorReview,
+  type DevelopmentalPriority,
   type DevelopmentalSeverity,
 } from "./contracts.ts";
 
@@ -39,6 +41,22 @@ function normalizeSeverity(value: string): DevelopmentalSeverity {
   if (key === "moderate") return "medium";
   if (key === "minor") return "low";
   return "medium";
+}
+
+/**
+ * Map model priority casing/aliases onto DEVELOPMENTAL_PRIORITY_LEVELS.
+ * Live models often emit "high" instead of "High".
+ */
+export function normalizeDevelopmentalPriority(value: unknown): DevelopmentalPriority {
+  if (typeof value !== "string" || !value.trim()) return "Moderate";
+  const key = value.trim().toLowerCase();
+  const exact = DEVELOPMENTAL_PRIORITY_LEVELS.find((level) => level.toLowerCase() === key);
+  if (exact) return exact;
+  if (key === "medium" || key === "med" || key === "normal") return "Moderate";
+  if (key === "major" || key === "urgent") return "High";
+  if (key === "minor" || key === "trivial") return "Low";
+  if (key === "blocker" || key === "blocking") return "Critical";
+  return "Moderate";
 }
 
 function normalizeFinding(
@@ -93,6 +111,7 @@ export function normalizeDevelopmentalEditorReview(
   return {
     ...review,
     authoritative: false,
+    priority: normalizeDevelopmentalPriority(review.priority),
     summary: trim(review.summary),
     strengths: (review.strengths ?? []).map((item) => trim(item)).filter(Boolean),
     findings,

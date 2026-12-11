@@ -31,8 +31,10 @@ This directory holds the highest-level architectural authority for StoryDNA edit
 | [Amendment 001 — Capability Propagation Principle](./amendments/STORYDNA_CONSTITUTION_AMENDMENT_001_CAPABILITY_PROPAGATION.md) | 1.1.0 amendment | **RATIFIED** (2026-07-31) — restored from `357f2da` |
 | [Amendment 002 — Progressive Editorial Understanding](./amendments/STORYDNA_CONSTITUTION_AMENDMENT_002_PROGRESSIVE_EDITORIAL_UNDERSTANDING.md) | 1.2.0 amendment | **RATIFIED** (2026-08-01) — restored from `357f2da` |
 | [Amendment 003 — Living Story Bible and Dual Ingestion](./amendments/STORYDNA_CONSTITUTION_AMENDMENT_003_LIVING_STORY_BIBLE.md) | 1.3.0 amendment | **RATIFIED** (2026-09-27) |
+| [Amendment 004 — Actionable Findings and the House Memo Standard](./amendments/STORYDNA_CONSTITUTION_AMENDMENT_004_ACTIONABLE_FINDINGS_AND_HOUSE_MEMO.md) | 1.4.0 amendment | **RATIFIED** (2026-12-10) |
+| [Expert Report Standard](./standards/STORYDNA_EXPERT_REPORT_STANDARD.md) | Standard under Amendment 004 | **IN FORCE** (2026-12-10) |
 
-**Version relationship:** Constitution v1.0 remains the ratified base. Each amendment supplements prior documents and does not replace them. Effective governance is **v1.0 + Amendment 001 + Amendment 002 + Amendment 003**.
+**Version relationship:** Constitution v1.0 remains the ratified base. Each amendment supplements prior documents and does not replace them. Effective governance is **v1.0 + Amendment 001 + Amendment 002 + Amendment 003 + Amendment 004**.
 
 **Permanent tag (Constitution v1.0 only):** `storydna-editorial-constitution-v1.0` → `c24851c518e2d06e8288c3ecc4e67157b512895e`
 

@@ -1,6 +1,9 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
+import { recordDecision } from "@/app/actions/decisions.ts";
+import { DECISIONS_CHANGED_EVENT, decisionsFor, rememberDecision } from "@/lib/decisions/client-store.ts";
+import { DECISION_LABELS, findingKey, type Decision, type DecisionRecord } from "@/lib/decisions/decisions.ts";
 import { queueEditChoice } from "@/app/actions/edit-choices.ts";
 import { reworkFinding } from "@/app/actions/rework.ts";
 import type { ReworkTurn } from "@/lib/rework/rework.ts";
@@ -50,6 +53,59 @@ export default function FindingChoices({
   const [message, setMessage] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const [talkOpen, setTalkOpen] = useState(false);
+  const key = findingKey(expertKey, finding.title, before);
+  const [decision, setDecision] = useState<DecisionRecord | null>(null);
+  const [reasonFor, setReasonFor] = useState<"rejected" | "deferred" | null>(null);
+  const [reason, setReason] = useState("");
+  const [showDecided, setShowDecided] = useState(false);
+
+  useEffect(() => {
+    let live = true;
+    const load = () =>
+      decisionsFor(manuscriptId).then((map) => {
+        if (live) setDecision(map.get(key) ?? null);
+      });
+    void load();
+    window.addEventListener(DECISIONS_CHANGED_EVENT, load);
+    return () => {
+      live = false;
+      window.removeEventListener(DECISIONS_CHANGED_EVENT, load);
+    };
+  }, [manuscriptId, key]);
+
+  async function record(d: Decision, chosenText?: string | null, note?: string | null) {
+    const res = await recordDecision({
+      manuscriptId,
+      expertKey,
+      findingId: finding.finding_id,
+      findingTitle: finding.title ?? null,
+      excerpt: before || null,
+      decision: d,
+      chosenText: chosenText ?? null,
+      note: note ?? null,
+    });
+    if (!res.ok) {
+      setMessage(res.error);
+      return;
+    }
+    await rememberDecision(manuscriptId, res.record);
+  }
+
+  function decide(d: "rejected" | "deferred" | "reopened", note?: string) {
+    startTransition(async () => {
+      await record(d, null, note ?? null);
+      setReasonFor(null);
+      setReason("");
+      setShowDecided(false);
+      setMessage(
+        d === "reopened"
+          ? "Reopened."
+          : d === "rejected"
+            ? "Rejected. Experts will be told not to raise it again."
+            : "Deferred. It stays on file for a later pass.",
+      );
+    });
+  }
   const [thread, setThread] = useState<ReworkTurn[]>([]);
   const [ask, setAsk] = useState("");
   const [asking, startAsking] = useTransition();
@@ -97,6 +153,7 @@ export default function FindingChoices({
       }
       setChosen(after);
       setDraft(null);
+      await record(alternatives.includes(after) ? "accepted" : "accepted_modified", after);
       setMessage("Added to your tracked-changes file.");
       window.dispatchEvent(new Event(EDIT_CHOICES_CHANGED_EVENT));
     });
@@ -121,6 +178,24 @@ export default function FindingChoices({
         <p className="mt-1 text-black/65 dark:text-white/65">{finding.recommendation}</p>
       )}
 
+      {decision && (
+        <div className="mt-2 flex flex-wrap items-center gap-2 rounded bg-foreground/[.05] px-2 py-1 text-xs">
+          <span className="font-semibold">{DECISION_LABELS[decision.decision]}</span>
+          <span className="text-black/55">{decision.created_at.slice(0, 10)}</span>
+          {decision.note && <span>Reason: {decision.note}</span>}
+          <button type="button" disabled={pending} onClick={() => decide("reopened")} className="underline">
+            Reopen
+          </button>
+          {(decision.decision === "rejected" || decision.decision === "deferred") && (
+            <button type="button" onClick={() => setShowDecided((v) => !v)} className="underline">
+              {showDecided ? "Hide options" : "Show options"}
+            </button>
+          )}
+        </div>
+      )}
+
+      {decision && (decision.decision === "rejected" || decision.decision === "deferred") && !showDecided ? null : (
+      <>
       {before ? (
         <div className="mt-2 rounded-md bg-paper p-3 ring-1 ring-rule">
           <p className="text-xs text-muted">
@@ -290,6 +365,43 @@ export default function FindingChoices({
             </p>
           )}
         </div>
+      )}
+      {!decision && (
+        <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+          {reasonFor ? (
+            <>
+              <input
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+                placeholder={reasonFor === "rejected" ? "Why not? (optional, helps the experts)" : "Until when or why? (optional)"}
+                className="min-w-[14rem] flex-1 rounded border border-black/15 bg-paper px-2 py-1"
+              />
+              <button
+                type="button"
+                disabled={pending}
+                onClick={() => decide(reasonFor, reason)}
+                className="rounded bg-foreground/80 px-2 py-1 font-semibold text-white disabled:opacity-60"
+              >
+                {reasonFor === "rejected" ? "Reject" : "Defer"}
+              </button>
+              <button type="button" onClick={() => setReasonFor(null)} className="underline">
+                Cancel
+              </button>
+            </>
+          ) : (
+            <>
+              <span className="text-black/55">Not for this book?</span>
+              <button type="button" onClick={() => setReasonFor("rejected")} className="underline">
+                Reject
+              </button>
+              <button type="button" onClick={() => setReasonFor("deferred")} className="underline">
+                Defer
+              </button>
+            </>
+          )}
+        </div>
+      )}
+      </>
       )}
       {message && <p className="mt-1.5 text-xs text-black/60 dark:text-white/60">{message}</p>}
     </li>

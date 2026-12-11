@@ -20,6 +20,8 @@ import {
 import { AUTHOR_INTENTS } from "@/lib/editor-in-chief/team-plan.ts";
 import { getManuscriptMeta } from "@/lib/reviews.ts";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
+import { loadCurrentDecisions } from "@/app/actions/decisions.ts";
+import { findingKey, settledLinesFromDecisions } from "@/lib/decisions/decisions.ts";
 
 type Fail = { ok: false; error: string };
 
@@ -166,6 +168,14 @@ export async function createEicReport(
   if (gathered.findings.length === 0) {
     return { ok: false, error: "No expert has saved findings for this book yet. Run the recommended experts first." };
   }
+  // Decided points leave the plan: accepted ones are being fixed, rejected and
+  // deferred ones are the author's call (Constitution Section 9).
+  const decided = await loadCurrentDecisions(manuscriptId);
+  const open = gathered.findings.filter((f) => !decided.has(findingKey(f.expert_key, f.title, f.excerpt)));
+  if (open.length === 0) {
+    return { ok: false, error: "You have already decided on every finding on file. Run the experts again on your new draft for fresh findings." };
+  }
+  gathered.findings = open;
 
   const supabase = getSupabaseAdmin();
   const bible = await supabase
@@ -195,6 +205,7 @@ export async function createEicReport(
               authorNote,
               bibleSummary: b ? `${b.title}. ${(b.overview ?? "").slice(0, 1200)}` : null,
               findings: gathered.findings,
+              authorDecisions: settledLinesFromDecisions(decided.values()),
             }),
           },
         ],

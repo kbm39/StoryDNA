@@ -15,6 +15,8 @@ import {
 } from "@/lib/humanizer/humanizer.ts";
 import { getManuscriptMeta, getManuscriptReviewContext } from "@/lib/reviews.ts";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
+import { loadCurrentDecisions } from "@/app/actions/decisions.ts";
+import { findingKey, settledLinesFromDecisions } from "@/lib/decisions/decisions.ts";
 
 type Fail = { ok: false; error: string };
 
@@ -108,10 +110,11 @@ export async function runHumanizerBatch(
   if (!passage.trim()) return { ok: false, error: "Those chapters were not found." };
 
   const model = resolveModel();
+  const decided = await loadCurrentDecisions(manuscriptId);
   const user = buildHumanizerUserPrompt({
     batchLabel,
     chapterText: passage,
-    settledDecisions: await settledDecisions(manuscriptId),
+    settledDecisions: [...(await settledDecisions(manuscriptId)), ...settledLinesFromDecisions(decided.values())],
   });
 
   let raw = "";
@@ -136,7 +139,10 @@ export async function runHumanizerBatch(
   }
 
   const prefix = `h${Date.now().toString(36)}`;
-  const findings = parseHumanizerFindings(raw, passage, prefix);
+  const findings = parseHumanizerFindings(raw, passage, prefix).filter((f) => {
+    const d = decided.get(findingKey("humanizer", f.title, f.manuscript_evidence[0]?.excerpt));
+    return !d || (d.decision !== "rejected" && d.decision !== "deferred");
+  });
   const { data, error } = await getSupabaseAdmin()
     .from("humanizer_passes")
     .insert({

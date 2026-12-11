@@ -1,6 +1,9 @@
 @import "tailwindcss";
 @plugin "@tailwindcss/typography";
 
+/* Always light: dark styles apply only if a .dark class is ever added, never from the OS setting. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 :root {
   /* StoryDNA: a clean manuscript page marked up with an editor's blue pencil. */
   --background: #f6f7f8; /* desk */
@@ -25,19 +28,9 @@
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #121417;
-    --foreground: #e7e9ec;
-    --paper: #1a1d21;
-    --accent: #7ea2f2;
-    --accent-hover: #98b5f5;
-    --muted: #9aa3ae;
-    --rule: #2b3036;
-  }
-}
 
 html {
+  color-scheme: light;
   scroll-behavior: smooth;
 }
 

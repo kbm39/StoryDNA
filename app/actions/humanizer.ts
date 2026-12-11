@@ -1,0 +1,161 @@
+"use server";
+
+import { listLineEditorChapterHeadings } from "@/experts/line-editor/live-hard-cap.ts";
+import {
+  estimateCallCostUsd,
+  usageFromAnthropicMessage,
+} from "@/lib/editorial-generation/literary-agent-cost.ts";
+import {
+  buildHumanizerUserPrompt,
+  HUMANIZER_MAX_TOKENS,
+  HUMANIZER_SYSTEM,
+  parseHumanizerFindings,
+  settledDecisionsFromBible,
+  type HumanizerFinding,
+} from "@/lib/humanizer/humanizer.ts";
+import { getManuscriptMeta, getManuscriptReviewContext } from "@/lib/reviews.ts";
+import { getSupabaseAdmin } from "@/lib/supabase/server";
+
+type Fail = { ok: false; error: string };
+
+const MIGRATION_HINT = "Database migration required. Apply supabase/migrations/0045_humanizer_passes.sql.";
+const friendly = (m: string) => (m.includes("humanizer_passes") ? MIGRATION_HINT : m);
+
+export interface HumanizerPass {
+  id: string;
+  batch_label: string;
+  chapter_indices: number[];
+  findings: HumanizerFinding[];
+  cost_usd: number | null;
+  created_at: string;
+}
+
+function resolveModel(): string {
+  return (
+    process.env.HUMANIZER_MODEL?.trim() ||
+    process.env.LINE_EDITOR_MODEL?.trim() ||
+    process.env.ANTHROPIC_MODEL?.trim() ||
+    "claude-opus-4-8"
+  );
+}
+
+export async function listHumanizerChapters(
+  manuscriptId: string,
+): Promise<{ ok: true; chapters: Array<{ index: number; title: string }> } | Fail> {
+  const ctx = await getManuscriptReviewContext(manuscriptId);
+  if (!ctx?.extractedText?.trim()) return { ok: false, error: "This manuscript has no text yet." };
+  return {
+    ok: true,
+    chapters: listLineEditorChapterHeadings(ctx.extractedText).map((c) => ({ index: c.index, title: c.title })),
+  };
+}
+
+export async function listHumanizerPasses(
+  manuscriptId: string,
+): Promise<{ ok: true; passes: HumanizerPass[] } | Fail> {
+  const { data, error } = await getSupabaseAdmin()
+    .from("humanizer_passes")
+    .select("id, batch_label, chapter_indices, findings, cost_usd, created_at")
+    .eq("manuscript_id", manuscriptId)
+    .order("created_at", { ascending: true });
+  if (error) return { ok: false, error: friendly(error.message) };
+  return {
+    ok: true,
+    passes: (data ?? []).map((r) => ({ ...r, cost_usd: r.cost_usd == null ? null : Number(r.cost_usd) })) as HumanizerPass[],
+  };
+}
+
+async function settledDecisions(manuscriptId: string): Promise<string[]> {
+  const meta = await getManuscriptMeta(manuscriptId);
+  if (!meta) return [];
+  const seriesId = (meta as { series_id?: string | null }).series_id ?? null;
+  const supabase = getSupabaseAdmin();
+  const bible = await supabase
+    .from("story_bibles")
+    .select("id")
+    .eq(seriesId ? "series_id" : "standalone_manuscript_id", seriesId ?? manuscriptId)
+    .maybeSingle();
+  const bibleId = (bible.data as { id?: string } | null)?.id;
+  if (!bibleId) return [];
+  const { data } = await supabase
+    .from("story_bible_entries")
+    .select("kind, name, fields")
+    .eq("bible_id", bibleId)
+    .eq("status", "confirmed")
+    .in("kind", ["rule", "decision"]);
+  return settledDecisionsFromBible((data ?? []) as Array<{ kind: string; name: string; fields: Record<string, unknown> }>);
+}
+
+/**
+ * Read one batch of chapters, find AI tells, save the findings and return them.
+ * One call per batch keeps each request inside the hosting time limit.
+ */
+export async function runHumanizerBatch(
+  manuscriptId: string,
+  chapterIndices: number[],
+  batchLabel: string,
+): Promise<{ ok: true; pass: HumanizerPass } | Fail> {
+  if (!process.env.ANTHROPIC_API_KEY?.trim()) return { ok: false, error: "ANTHROPIC_API_KEY is not set." };
+  const ctx = await getManuscriptReviewContext(manuscriptId);
+  const text = ctx?.extractedText ?? "";
+  if (!text.trim()) return { ok: false, error: "This manuscript has no text yet." };
+
+  const headings = listLineEditorChapterHeadings(text);
+  const wanted = new Set(chapterIndices);
+  const passage = headings.length
+    ? headings.filter((h) => wanted.has(h.index)).map((h) => text.slice(h.start, h.end)).join("\n\n")
+    : text.slice(0, 120_000);
+  if (!passage.trim()) return { ok: false, error: "Those chapters were not found." };
+
+  const model = resolveModel();
+  const user = buildHumanizerUserPrompt({
+    batchLabel,
+    chapterText: passage,
+    settledDecisions: await settledDecisions(manuscriptId),
+  });
+
+  let raw = "";
+  let costUsd: number | null = null;
+  let resolvedModel = model;
+  try {
+    const { default: Anthropic } = await import("@anthropic-ai/sdk");
+    const stream = new Anthropic().messages.stream({
+      model,
+      max_tokens: HUMANIZER_MAX_TOKENS,
+      system: HUMANIZER_SYSTEM,
+      messages: [{ role: "user", content: user }],
+    });
+    const response = await stream.finalMessage();
+    raw = response.content
+      .map((b) => (b.type === "text" ? b.text : ""))
+      .join("");
+    resolvedModel = response.model || model;
+    costUsd = estimateCallCostUsd(resolvedModel, usageFromAnthropicMessage(response.usage));
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : "The Humanizer request failed." };
+  }
+
+  const prefix = `h${Date.now().toString(36)}`;
+  const findings = parseHumanizerFindings(raw, passage, prefix);
+  const { data, error } = await getSupabaseAdmin()
+    .from("humanizer_passes")
+    .insert({
+      manuscript_id: manuscriptId,
+      manuscript_version_id: ctx?.manuscriptVersionId ?? null,
+      batch_label: batchLabel,
+      chapter_indices: chapterIndices,
+      findings,
+      model: resolvedModel,
+      cost_usd: costUsd,
+    })
+    .select("id, batch_label, chapter_indices, findings, cost_usd, created_at")
+    .single();
+  if (error) return { ok: false, error: friendly(error.message) };
+  return { ok: true, pass: { ...(data as HumanizerPass), cost_usd: costUsd } };
+}
+
+export async function clearHumanizerPasses(manuscriptId: string): Promise<{ ok: true } | Fail> {
+  const { error } = await getSupabaseAdmin().from("humanizer_passes").delete().eq("manuscript_id", manuscriptId);
+  if (error) return { ok: false, error: friendly(error.message) };
+  return { ok: true };
+}

@@ -271,10 +271,12 @@ function coerceFindingsForLive(rawFindings: unknown): DevelopmentalEditorFinding
         Boolean(item) && typeof item === "object" && !Array.isArray(item),
     )
     .map((finding) => {
-      const next = { ...finding } as DevelopmentalEditorFinding;
-      next.manuscript_evidence = coerceManuscriptEvidenceRecords(
-        finding.manuscript_evidence,
-      );
+      const next = {
+        ...(finding as unknown as DevelopmentalEditorFinding),
+        manuscript_evidence: coerceManuscriptEvidenceRecords(
+          finding.manuscript_evidence,
+        ),
+      };
       return next;
     });
 }

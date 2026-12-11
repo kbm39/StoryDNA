@@ -1,0 +1,177 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { queueEditChoice } from "@/app/actions/edit-choices.ts";
+
+export const EDIT_CHOICES_CHANGED_EVENT = "storydna:edit-choices-changed";
+
+export interface ChoosableFinding {
+  finding_id: string;
+  title?: string | null;
+  observation?: string | null;
+  recommendation?: string | null;
+  severity?: string | null;
+  issue_type?: string | null;
+  manuscript_evidence?: Array<{ excerpt?: string | null; locator?: string | null }> | null;
+  suggested_alternatives?: string[] | null;
+}
+
+function isNote(alternative: string): boolean {
+  return /^note:/i.test(alternative.trim());
+}
+
+function afterLabel(alternative: string): string {
+  return alternative.trim() === "[CUT]" ? "(cut the passage)" : alternative;
+}
+
+/**
+ * One finding with its proposed responses (Constitution Amendment 004).
+ * The author picks an option to queue it for the tracked-changes Word export,
+ * or leaves the passage as is. Nothing here changes the manuscript.
+ */
+export default function FindingChoices({
+  manuscriptId,
+  expertKey,
+  finding,
+  chapterLabel,
+}: {
+  manuscriptId: string;
+  expertKey: string;
+  finding: ChoosableFinding;
+  chapterLabel?: string | null;
+}) {
+  const before = finding.manuscript_evidence?.[0]?.excerpt?.trim() ?? "";
+  const locator = finding.manuscript_evidence?.[0]?.locator ?? null;
+  const alternatives = (finding.suggested_alternatives ?? []).filter((a) => a.trim());
+  const [chosen, setChosen] = useState<string | null>(null);
+  const [draft, setDraft] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+
+  function choose(after: string) {
+    startTransition(async () => {
+      const res = await queueEditChoice({
+        manuscriptId,
+        expertKey,
+        findingId: finding.finding_id,
+        findingTitle: finding.title ?? null,
+        chapterLabel: chapterLabel ?? null,
+        before,
+        after,
+      });
+      if (!res.ok) {
+        setMessage(res.error);
+        return;
+      }
+      setChosen(after);
+      setDraft(null);
+      setMessage("Added to your tracked-changes file.");
+      window.dispatchEvent(new Event(EDIT_CHOICES_CHANGED_EVENT));
+    });
+  }
+
+  return (
+    <li className="rounded-md border border-black/10 bg-black/[.02] p-3 text-sm dark:border-white/10 dark:bg-white/[.03]">
+      <div className="mb-1 flex flex-wrap gap-1.5 text-[11px] text-black/55 dark:text-white/55">
+        {chapterLabel && (
+          <span className="rounded bg-accent/15 px-1.5 py-0.5 font-medium text-accent">{chapterLabel}</span>
+        )}
+        {finding.issue_type && (
+          <span className="rounded bg-black/[.06] px-1.5 py-0.5 dark:bg-white/10">{finding.issue_type}</span>
+        )}
+        {finding.severity && (
+          <span className="rounded bg-black/[.06] px-1.5 py-0.5 dark:bg-white/10">{finding.severity}</span>
+        )}
+      </div>
+      {finding.title && <p className="font-semibold">{finding.title}</p>}
+      {finding.observation && <p className="mt-0.5">{finding.observation}</p>}
+      {finding.recommendation && (
+        <p className="mt-1 text-black/65 dark:text-white/65">{finding.recommendation}</p>
+      )}
+
+      {before ? (
+        <div className="mt-2 rounded border border-black/10 bg-paper p-2 dark:border-white/10 dark:bg-white/5">
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-black/50 dark:text-white/50">
+            Before{locator ? ` · ${locator}` : ""}
+          </p>
+          <p className="mt-0.5 whitespace-pre-wrap">{before}</p>
+        </div>
+      ) : null}
+
+      {alternatives.length > 0 && (
+        <div className="mt-2 space-y-1.5">
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-black/50 dark:text-white/50">
+            Options
+          </p>
+          {alternatives.map((alternative, i) => {
+            const letter = String.fromCharCode(65 + i);
+            const choosable = Boolean(before) && !isNote(alternative);
+            const isChosen = chosen === alternative;
+            return (
+              <div
+                key={`${i}-${alternative}`}
+                className={`flex flex-wrap items-start justify-between gap-2 rounded border p-2 ${
+                  isChosen
+                    ? "border-emerald-400 bg-emerald-50 dark:border-emerald-500/50 dark:bg-emerald-500/10"
+                    : "border-black/10 dark:border-white/10"
+                }`}
+              >
+                <p className="min-w-0 flex-1 whitespace-pre-wrap">
+                  <span className="font-semibold">{letter}. </span>
+                  {afterLabel(alternative)}
+                </p>
+                {choosable && (
+                  <div className="flex gap-1.5">
+                    <button
+                      type="button"
+                      disabled={pending}
+                      onClick={() => choose(alternative)}
+                      className="rounded bg-accent px-2 py-1 text-xs font-semibold text-white hover:bg-accent-hover disabled:opacity-60"
+                    >
+                      {isChosen ? "Chosen" : "Use this"}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={pending}
+                      onClick={() => setDraft(afterLabel(alternative) === "(cut the passage)" ? "" : alternative)}
+                      className="rounded border border-black/15 px-2 py-1 text-xs dark:border-white/20"
+                    >
+                      Edit first
+                    </button>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+          <p className="text-xs text-black/55 dark:text-white/55">
+            {String.fromCharCode(65 + alternatives.length)}. Leave as is (choose nothing; the passage stays unchanged).
+          </p>
+          {draft !== null && (
+            <div className="space-y-1.5">
+              <textarea
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                rows={3}
+                className="w-full rounded border border-black/15 bg-paper p-2 text-sm dark:border-white/20 dark:bg-white/5"
+              />
+              <button
+                type="button"
+                disabled={pending}
+                onClick={() => choose(draft.trim() ? draft : "[CUT]")}
+                className="rounded bg-accent px-2 py-1 text-xs font-semibold text-white disabled:opacity-60"
+              >
+                Use my version
+              </button>
+            </div>
+          )}
+          {!before && (
+            <p className="text-xs text-amber-800 dark:text-amber-200">
+              This finding did not quote the manuscript, so it cannot become a tracked change. Apply it by hand if you agree.
+            </p>
+          )}
+        </div>
+      )}
+      {message && <p className="mt-1.5 text-xs text-black/60 dark:text-white/60">{message}</p>}
+    </li>
+  );
+}

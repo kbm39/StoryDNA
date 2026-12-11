@@ -10,6 +10,7 @@ import {
 import { listCommercialReviewHistory } from "@/lib/review-provenance";
 import type { AuthoritativeReviewDisplay } from "@/lib/authoritative-review-display";
 import { listIssues } from "@/lib/issues";
+import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { listSuggestionsForIssues, groupByIssue } from "@/lib/suggestions";
 import { listRevisionChecks } from "@/lib/revisions";
 import { listBrainstorms, groupByPrompt } from "@/lib/brainstorms";
@@ -445,6 +446,7 @@ export default async function ManuscriptPage({
   }
 
   const commercial = displayedCommercial;
+  const editorialStepStatus = await loadEditorialStepStatus(id, Boolean(commercial));
   const editorialHistory = listCommercialReviewHistory({
     manuscriptId: id,
     reviews,
@@ -579,6 +581,7 @@ export default async function ManuscriptPage({
 
       <section id="reviews" className="scroll-mt-20">
         <LiteraryAgentPublishingSection
+          stepStatus={editorialStepStatus}
           manuscriptId={id}
           hasReview={Boolean(commercial)}
           generationStatus={revisionGenStatus}
@@ -1127,4 +1130,21 @@ export default async function ManuscriptPage({
       </section>
     </main>
   );
+}
+
+/** Which editors have already reviewed this manuscript (for the order guide). */
+async function loadEditorialStepStatus(manuscriptId: string, literaryAgentDone: boolean) {
+  const supabase = getSupabaseAdmin();
+  const count = async (table: string) => {
+    const { count: n, error } = await supabase
+      .from(table)
+      .select("id", { count: "exact", head: true })
+      .eq("manuscript_id", manuscriptId);
+    return error ? 0 : (n ?? 0);
+  };
+  const [developmentalEditorRuns, lineEditorRuns] = await Promise.all([
+    count("developmental_editor_draft_reviews"),
+    count("line_editor_draft_reviews"),
+  ]);
+  return { literaryAgentDone, developmentalEditorRuns, lineEditorRuns };
 }

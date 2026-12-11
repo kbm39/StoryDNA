@@ -409,6 +409,8 @@ export function buildLineEditorLiveSystemPrompt(): string {
     "Every material finding needs manuscript_evidence with a short excerpt and locator when possible.",
     "Every finding MUST include suggested_alternatives: a non-empty string array of concrete rewrites or fixes (actual replacement wording or precise edit steps), not diagnosis alone.",
     "Prefer 1–3 suggested_alternatives per finding. Keep each alternative short and usable.",
+    "Constitution Amendment 004 (BEFORE/AFTER): manuscript_evidence[0].excerpt must be copied from the manuscript word for word (a whole sentence or clause, no ellipses, no paraphrase). Each suggested_alternative that rewrites text must be the complete replacement for that exact excerpt, so the author can apply it as a tracked change. Use exactly \"[CUT]\" as the alternative to propose cutting the excerpt. An alternative that is an instruction rather than replacement wording must start with \"Note:\".",
+    "Never use em dashes, en dashes or double hyphens in any field or proposed wording.",
     "strengths must be a non-empty array of specific prose strengths.",
     `Required top-level keys: ${LINE_EDITOR_MODEL_OUTPUT_KEYS.join(", ")}.`,
   ].join("\n");

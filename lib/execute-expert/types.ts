@@ -136,8 +136,8 @@ export interface ExecuteExpertRequest {
    */
   review_scope?: ReviewScope;
   /**
-   * Optional 0-based CHAPTER heading indices for Military Expert live chapter picks.
-   * Ignored by other experts / dry-run.
+   * Optional 0-based CHAPTER heading indices for Military / Librarian / Line Editor
+   * live chapter picks. Ignored by other experts / dry-run.
    */
   chapter_indices?: number[];
   /**

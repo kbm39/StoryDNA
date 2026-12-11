@@ -14,6 +14,8 @@ export type LineEditorExecuteUiErrorCode =
   | "no_manuscript_text"
   | "review_scope_required"
   | "review_scope_invalid"
+  | "chapter_selection_required"
+  | "chapter_selection_invalid"
   | "live_disabled"
   | "execute_failed";
 

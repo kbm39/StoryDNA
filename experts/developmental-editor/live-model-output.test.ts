@@ -117,4 +117,49 @@ describe("developmental-editor live-model-output", () => {
     );
     assert.equal(review.priority, "High");
   });
+
+  it("coerces object/map manuscript_evidence onto an array (Execute regression)", () => {
+    const review = applyDevelopmentalEditorSystemOwnedFields(
+      {
+        priority: "High",
+        summary: "Opening stakes need cost.",
+        strengths: ["Clear POV"],
+        findings: [
+          {
+            finding_id: "f1",
+            issue_type: "opening",
+            title: "Ferry stakes thin",
+            observation: "Decision lacks pressure",
+            severity: "medium",
+            confidence: "high",
+            recommendation: "Raise cost of delay",
+            recommendation_type: "restructure",
+            success_criterion: "Delay costs something tangible",
+            // Models sometimes emit a single object instead of an array.
+            manuscript_evidence: {
+              excerpt: "Mara checked the ferry schedule twice.",
+              locator: "Ch 1",
+            },
+            author_challenge_allowed: true,
+            priority_rank: 1,
+          },
+        ],
+        next_step: "Raise ferry costs.",
+        review_status: "complete",
+      },
+      {
+        manuscript_id: FIXTURE_MANUSCRIPT_ID,
+        manuscript_version_id: FIXTURE_MANUSCRIPT_VERSION_ID,
+        content_hash: FIXTURE_CONTENT_HASH,
+        intake_brief_entry_count: 0,
+        memo_recommendation: null,
+      },
+    );
+    assert.ok(Array.isArray(review.findings[0]?.manuscript_evidence));
+    assert.equal(review.findings[0]?.manuscript_evidence.length, 1);
+    assert.equal(
+      review.findings[0]?.manuscript_evidence[0]?.excerpt,
+      "Mara checked the ferry schedule twice.",
+    );
+  });
 });

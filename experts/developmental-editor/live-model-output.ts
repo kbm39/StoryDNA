@@ -11,10 +11,14 @@ import {
   DEVELOPMENTAL_EDITOR_VERSION,
   type DevelopmentalBrief,
   type DevelopmentalBriefEntry,
+  type DevelopmentalEditorFinding,
   type DevelopmentalEditorReview,
 } from "./contracts.ts";
 import { buildSystemPrompt, DEVELOPMENTAL_EDITOR } from "./definition.ts";
-import { normalizeDevelopmentalPriority } from "./normalization.ts";
+import {
+  coerceManuscriptEvidenceRecords,
+  normalizeDevelopmentalPriority,
+} from "./normalization.ts";
 import {
   DEVELOPMENTAL_EDITOR_NORMALIZATION_VERSION,
   DEVELOPMENTAL_EDITOR_REPAIR_VERSION,
@@ -243,21 +247,36 @@ function pruneIncompleteFindings(value: unknown): unknown {
     const severity = finding.severity.trim().toLowerCase();
     if (MATERIAL_SEVERITIES.has(severity)) {
       if (!nonEmptyString(finding.success_criterion)) return false;
-      if (!Array.isArray(finding.manuscript_evidence) || finding.manuscript_evidence.length === 0) {
-        return false;
-      }
-      const hasExcerpt = finding.manuscript_evidence.some(
-        (evidence) =>
-          evidence &&
-          typeof evidence === "object" &&
-          !Array.isArray(evidence) &&
-          nonEmptyString((evidence as { excerpt?: unknown }).excerpt),
+      const evidence = coerceManuscriptEvidenceRecords(finding.manuscript_evidence);
+      // Rewrite object/map evidence onto the finding so downstream normalize/validate
+      // always see an array (models often emit a single evidence object).
+      finding.manuscript_evidence = evidence;
+      if (evidence.length === 0) return false;
+      if (!evidence.some((item) => nonEmptyString(item.excerpt))) return false;
+    } else {
+      finding.manuscript_evidence = coerceManuscriptEvidenceRecords(
+        finding.manuscript_evidence,
       );
-      if (!hasExcerpt) return false;
     }
     return true;
   });
   return { ...record, findings };
+}
+
+function coerceFindingsForLive(rawFindings: unknown): DevelopmentalEditorFinding[] {
+  if (!Array.isArray(rawFindings)) return [];
+  return rawFindings
+    .filter(
+      (item): item is Record<string, unknown> =>
+        Boolean(item) && typeof item === "object" && !Array.isArray(item),
+    )
+    .map((finding) => {
+      const next = { ...finding } as DevelopmentalEditorFinding;
+      next.manuscript_evidence = coerceManuscriptEvidenceRecords(
+        finding.manuscript_evidence,
+      );
+      return next;
+    });
 }
 
 function truncatedFailureMessage(finishReason?: string | null): string {
@@ -495,9 +514,7 @@ export function applyDevelopmentalEditorSystemOwnedFields(
     priority: normalizeDevelopmentalPriority(raw.priority),
     summary,
     strengths,
-    findings: Array.isArray(raw.findings)
-      ? (raw.findings as DevelopmentalEditorReview["findings"])
-      : [],
+    findings: coerceFindingsForLive(raw.findings),
     priority_actions: Array.isArray(raw.priority_actions)
       ? raw.priority_actions.filter((item): item is string => typeof item === "string")
       : [],

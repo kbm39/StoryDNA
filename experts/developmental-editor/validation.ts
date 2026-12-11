@@ -17,6 +17,7 @@ import {
   type DevelopmentalEditorReview,
   type DevelopmentalEditorValidationResult,
 } from "./contracts.ts";
+import { coerceManuscriptEvidenceRecords } from "./normalization.ts";
 
 const LETTER_GRADE_PATTERN =
   /\b(?:grade\s*[A-F][+-]?|[A-F][+-]?\s*grade|letter\s*grade|[A-F][+-]?\s*(?:average|score))\b/i;
@@ -85,8 +86,10 @@ function validateFinding(
     errors.push(`${prefix}: priority_rank must be a positive integer`);
   }
 
+  const manuscriptEvidence = coerceManuscriptEvidenceRecords(finding.manuscript_evidence);
+
   if (MATERIAL_SEVERITIES.has(finding.severity)) {
-    if (!finding.manuscript_evidence?.length) {
+    if (manuscriptEvidence.length === 0) {
       errors.push(`${prefix}: material finding requires manuscript_evidence`);
     }
     if (!finding.success_criterion?.trim()) {
@@ -94,7 +97,7 @@ function validateFinding(
     }
   }
 
-  for (const [evidenceIndex, evidence] of (finding.manuscript_evidence ?? []).entries()) {
+  for (const [evidenceIndex, evidence] of manuscriptEvidence.entries()) {
     const words = countWords(evidence.excerpt ?? "");
     if (!evidence.excerpt?.trim()) {
       errors.push(`${prefix}.manuscript_evidence[${evidenceIndex}]: excerpt is required`);

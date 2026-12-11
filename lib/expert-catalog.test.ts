@@ -331,11 +331,15 @@ describe("expert catalog", () => {
     const action = read("app/actions/line-editor-execute.ts");
     const runner = read("lib/line-editor-execute/run.ts");
     assert.match(panel, /executeLineEditorAction/);
+    assert.match(panel, /listLineEditorChaptersAction/);
     assert.match(panel, /ReviewScope/);
+    assert.match(panel, /selectedChapterIndices/);
     assert.match(panel, /LINE_EDITOR_EXECUTE_ACK/);
     assert.match(action, /runLineEditorExecuteForManuscript/);
+    assert.match(action, /listLineEditorChaptersAction/);
     assert.match(runner, /executeExpert/);
     assert.match(runner, /review_scope/);
+    assert.match(runner, /chapter_indices/);
     assert.match(runner, /mode: "live"/);
   });
 

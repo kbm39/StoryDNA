@@ -6,6 +6,7 @@ import {
   DEVELOPMENTAL_EDITOR_MAX_EVIDENCE_EXCERPT_WORDS,
   DEVELOPMENTAL_PRIORITY_LEVELS,
   DEVELOPMENTAL_SEVERITY_LEVELS,
+  type DevelopmentalEditorEvidenceRecord,
   type DevelopmentalEditorFinding,
   type DevelopmentalEditorReview,
   type DevelopmentalPriority,
@@ -30,6 +31,65 @@ function truncateExcerpt(excerpt: string): string {
     return words.join(" ");
   }
   return words.slice(0, DEVELOPMENTAL_EDITOR_MAX_EVIDENCE_EXCERPT_WORDS).join(" ");
+}
+
+function evidenceRecordFromUnknown(item: unknown): DevelopmentalEditorEvidenceRecord | null {
+  if (typeof item === "string") {
+    const excerpt = item.trim();
+    return excerpt ? { excerpt } : null;
+  }
+  if (!item || typeof item !== "object" || Array.isArray(item)) return null;
+  const record = item as Record<string, unknown>;
+  const excerpt =
+    typeof record.excerpt === "string"
+      ? record.excerpt
+      : typeof record.text === "string"
+        ? record.text
+        : typeof record.quote === "string"
+          ? record.quote
+          : "";
+  const locator = typeof record.locator === "string" ? record.locator : undefined;
+  const verification_note =
+    typeof record.verification_note === "string" ? record.verification_note : undefined;
+  if (!excerpt.trim() && !locator?.trim() && !verification_note?.trim()) {
+    return null;
+  }
+  return {
+    excerpt,
+    ...(locator ? { locator } : {}),
+    ...(verification_note ? { verification_note } : {}),
+  };
+}
+
+/**
+ * Coerce model-shaped manuscript_evidence (array, single object/map, or string)
+ * into the contract array. Prevents `.entries is not a function` crashes when the
+ * model returns a bare evidence object instead of an array.
+ */
+export function coerceManuscriptEvidenceRecords(
+  value: unknown,
+): DevelopmentalEditorEvidenceRecord[] {
+  if (value == null) return [];
+  if (Array.isArray(value)) {
+    return value
+      .map((item) => evidenceRecordFromUnknown(item))
+      .filter((item): item is DevelopmentalEditorEvidenceRecord => item != null);
+  }
+  if (typeof value === "string") {
+    const single = evidenceRecordFromUnknown(value);
+    return single ? [single] : [];
+  }
+  if (typeof value === "object") {
+    const asRecord = evidenceRecordFromUnknown(value);
+    if (asRecord) return [asRecord];
+    // Map / dict of evidence records keyed by id or index.
+    const values = Object.values(value as Record<string, unknown>);
+    if (values.length === 0) return [];
+    return values
+      .map((item) => evidenceRecordFromUnknown(item))
+      .filter((item): item is DevelopmentalEditorEvidenceRecord => item != null);
+  }
+  return [];
 }
 
 function normalizeSeverity(value: string): DevelopmentalSeverity {
@@ -76,12 +136,14 @@ function normalizeFinding(
     success_criterion: trim(finding.success_criterion) || null,
     source_issue_id: trim(finding.source_issue_id) || null,
     severity: normalizeSeverity(finding.severity),
-    manuscript_evidence: (finding.manuscript_evidence ?? []).map((record) => ({
-      ...record,
-      excerpt: truncateExcerpt(record.excerpt ?? ""),
-      locator: trim(record.locator) || undefined,
-      verification_note: trim(record.verification_note) || undefined,
-    })),
+    manuscript_evidence: coerceManuscriptEvidenceRecords(finding.manuscript_evidence).map(
+      (record) => ({
+        ...record,
+        excerpt: truncateExcerpt(record.excerpt ?? ""),
+        locator: trim(record.locator) || undefined,
+        verification_note: trim(record.verification_note) || undefined,
+      }),
+    ),
     author_challenge_allowed: true,
     priority_rank: Number.isInteger(finding.priority_rank) && finding.priority_rank > 0
       ? finding.priority_rank

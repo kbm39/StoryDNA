@@ -60,6 +60,31 @@ describe("Developmental Editor plugins", () => {
     assert.ok(result.errors.some((error) => /letter grade|acquisition|manuscript_evidence|success_criterion/i.test(error)));
   });
 
+  it("normalizes and validates object manuscript_evidence without throwing", () => {
+    const definitionHash = developmentalEditorRuntimeDefinition().runtime_versions.definition_hash;
+    const base = buildValidDevelopmentalEditorReview({ definition_hash: definitionHash });
+    const dirty = {
+      ...base,
+      findings: [
+        {
+          ...base.findings[0]!,
+          // Production regression: model returned a single evidence object, not an array.
+          manuscript_evidence: {
+            excerpt: "Mara checked the ferry schedule twice.",
+            locator: "Ch 1",
+          } as never,
+        },
+      ],
+    };
+    const normalized = normalizeDevelopmentalEditorReview(dirty);
+    assert.ok(Array.isArray(normalized.findings[0]?.manuscript_evidence));
+    assert.equal(normalized.findings[0]?.manuscript_evidence.length, 1);
+    const validation = validateDevelopmentalEditorReview(normalized, {
+      expectedDefinitionHash: definitionHash,
+    });
+    assert.equal(validation.ok, true, validation.errors.join("; "));
+  });
+
   it("allows ordinary revision-pass language without treating it as acquisition", () => {
     const definitionHash = developmentalEditorRuntimeDefinition().runtime_versions.definition_hash;
     const review = buildValidDevelopmentalEditorReview({

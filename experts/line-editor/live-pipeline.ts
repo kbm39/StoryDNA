@@ -22,7 +22,10 @@ import {
   LINE_EDITOR_LIVE_HARD_CAP_USD,
   LINE_EDITOR_LIVE_MAX_EXCERPT_CHARS,
 } from "./live-constants.ts";
-import { extractFirstNChaptersOrTruncate } from "./live-hard-cap.ts";
+import {
+  extractFirstNChaptersOrTruncate,
+  extractSelectedChaptersOrTruncate,
+} from "./live-hard-cap.ts";
 import {
   applyLineEditorSystemOwnedFields,
   buildLineEditorLiveSystemPrompt,
@@ -99,10 +102,20 @@ export type LiveLineEditorPipelineResult =
 
 export function excerptManuscriptForLineEditorLive(
   manuscriptText: string,
-  args?: { chapters?: number; maxChars?: number },
+  args?: {
+    chapters?: number;
+    maxChars?: number;
+    chapterIndices?: readonly number[];
+  },
 ): string {
   const chapters = args?.chapters ?? LINE_EDITOR_LIVE_CHAPTERS;
   const maxChars = args?.maxChars ?? LINE_EDITOR_LIVE_MAX_EXCERPT_CHARS;
+  if (args?.chapterIndices && args.chapterIndices.length > 0) {
+    return extractSelectedChaptersOrTruncate(manuscriptText, args.chapterIndices, {
+      maxChapters: chapters,
+      maxChars,
+    });
+  }
   return extractFirstNChaptersOrTruncate(manuscriptText, chapters, maxChars);
 }
 
@@ -175,9 +188,17 @@ export async function runLineEditorLivePipeline(args: {
     };
   }
 
+  const selectedCount = Array.isArray(request.chapter_indices)
+    ? request.chapter_indices.length
+    : 0;
+  const chapterBudget = Math.min(
+    LINE_EDITOR_LIVE_CHAPTERS,
+    Math.max(chaptersForLineEditorReviewScope(reviewScope), selectedCount || 0),
+  );
   const excerpt = excerptManuscriptForLineEditorLive(request.manuscript_text, {
-    chapters: chaptersForLineEditorReviewScope(reviewScope),
+    chapters: chapterBudget,
     maxChars: maxExcerptCharsForLineEditorReviewScope(reviewScope),
+    chapterIndices: request.chapter_indices,
   });
   const system = buildLineEditorLiveSystemPrompt();
   const user = buildLineEditorLiveUserPrompt({

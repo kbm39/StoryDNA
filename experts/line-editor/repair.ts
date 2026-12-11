@@ -7,7 +7,10 @@
  */
 
 import type { LineEditorReview, LineEditorValidationResult } from "./contracts.ts";
-import { normalizeLineEditorReview } from "./normalization.ts";
+import {
+  normalizeLineEditorReview,
+  normalizeLinePriority,
+} from "./normalization.ts";
 import { validateLineEditorReview } from "./validation.ts";
 
 export type LineEditorRepairDecision =
@@ -53,6 +56,12 @@ function softCleanup(review: LineEditorReview): {
       next_step: "Review findings and re-run with a tighter ReviewScope if needed.",
     };
     repairs_applied.push("seeded_default_next_step");
+  }
+
+  const mappedPriority = normalizeLinePriority(working.priority);
+  if (mappedPriority !== working.priority) {
+    working = { ...working, priority: mappedPriority };
+    repairs_applied.push("soft_filled_priority_enum");
   }
 
   const normalized = normalizeLineEditorReview(working);

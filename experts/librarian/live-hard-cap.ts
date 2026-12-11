@@ -29,7 +29,7 @@ export function estimateWorstCaseCallUsd(args: {
   return Math.round(usd * 1_000_000) / 1_000_000;
 }
 
-const CHAPTER_HEADING_RE = /(?:^|\n)(CHAPTER\s+[A-Z0-9][A-Z0-9 -]*)\s*(?:\n|$)/gi;
+const CHAPTER_HEADING_RE = /(?:^|\n)(CHAPTER\s+[A-Z0-9][A-Z0-9 -]*|PROLOGUE|EPILOGUE)\s*(?:\n|$)/gi;
 
 export interface LibrarianChapterHeading {
   /** 0-based index among detected CHAPTER headings. */

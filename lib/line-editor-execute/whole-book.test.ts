@@ -31,3 +31,12 @@ test("canAffordNextBatch uses the cap first, then the dearest batch seen", () =>
     false,
   );
 });
+
+test("prologue and epilogue are listed as chapters", async () => {
+  const { listLineEditorChapterHeadings } = await import("@/experts/line-editor/live-hard-cap.ts");
+  const text = "Title page\n\nPROLOGUE\n\nIt began.\n\nCHAPTER ONE\n\nText.\n\nEPILOGUE\n\nAfter.";
+  assert.deepEqual(
+    listLineEditorChapterHeadings(text).map((h) => h.title),
+    ["PROLOGUE", "CHAPTER ONE", "EPILOGUE"],
+  );
+});

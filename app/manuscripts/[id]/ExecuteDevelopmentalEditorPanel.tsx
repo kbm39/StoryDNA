@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { executeDevelopmentalEditorAction } from "@/app/actions/developmental-editor-execute.ts";
 import {
   DEVELOPMENTAL_EDITOR_EXECUTE_ACK,
@@ -16,6 +17,7 @@ export default function ExecuteDevelopmentalEditorPanel({
   const [ackChecked, setAckChecked] = useState(false);
   const [result, setResult] = useState<DevelopmentalEditorExecuteUiResult | null>(null);
   const [pending, startTransition] = useTransition();
+  const router = useRouter();
 
   function run() {
     startTransition(async () => {
@@ -24,6 +26,8 @@ export default function ExecuteDevelopmentalEditorPanel({
         ackChecked ? DEVELOPMENTAL_EDITOR_EXECUTE_ACK : "",
       );
       setResult(next);
+      // Pull the newly saved review into the "Latest review" section below.
+      if (next.ok && next.published) router.refresh();
     });
   }
 

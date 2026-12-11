@@ -2,6 +2,7 @@ import EditChoicesQueue from "../../EditChoicesQueue";
 import ExecuteLineEditorPanel from "../../ExecuteLineEditorPanel";
 import WholeBookLineEditor from "../../WholeBookLineEditor";
 import SectionIntro from "../SectionIntro";
+import { SavedLineEditorReviews } from "../SavedReviews";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -16,6 +17,7 @@ export default async function LineEditorPage({ params }: { params: Promise<{ id:
       </SectionIntro>
       <WholeBookLineEditor manuscriptId={id} />
       <EditChoicesQueue manuscriptId={id} />
+      <SavedLineEditorReviews manuscriptId={id} />
       <details className="mt-2">
         <summary className="cursor-pointer text-sm text-black/60 dark:text-white/60">
           Run on one or two chapters instead

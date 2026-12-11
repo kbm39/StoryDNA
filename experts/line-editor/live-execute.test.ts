@@ -287,8 +287,9 @@ describe("Line Editor live Execute Expert", () => {
     assert.match(result.diagnostics?.[0] ?? "", /publish_line_editor_review_draft/);
   });
 
-  it("returns validation_failed when draft publish throws on malformed findings", async () => {
+  it("drops a malformed finding instead of failing the whole review (Amendment 004 salvage)", async () => {
     resetLiveProviderInvocationCountForTests();
+    let persistedFindings: unknown[] | null = null;
     const result = await runLineEditorLiveExecution({
       request: {
         expert_key: "line_editor",
@@ -317,11 +318,24 @@ describe("Line Editor live Execute Expert", () => {
             usage: { inputTokens: 40, outputTokens: 20, cachedTokens: 0, cacheCreationTokens: 0 },
           }),
         }),
+        persistDraft: async (args) => {
+          persistedFindings = (args.review as { findings: unknown[] }).findings;
+          return {
+            ok: false,
+            authoritative: false,
+            rpc_name: "publish_line_editor_review_draft",
+            code: "publish_failed",
+            message: "captured",
+            review: args.review,
+          };
+        },
       },
     });
 
-    assert.equal(result.ok, false);
-    assert.equal(result.error_code, "validation_failed");
+    // Validation no longer rejects the run: the malformed finding is dropped and the
+    // review reaches the persistence step (stubbed here to stop the test).
+    assert.deepEqual(persistedFindings, []);
+    assert.equal(result.published, false);
     assert.equal(result.cost.call_count, 1);
   });
 });

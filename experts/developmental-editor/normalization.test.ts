@@ -47,3 +47,13 @@ test("missing or synonym enum fields are coerced to allowed values", () => {
   assert.equal(byTitle["Plot"]!.confidence, "high");
   assert.equal(byTitle["Plot"]!.recommendation_type, "expand_causality");
 });
+
+test("a material finding without a success criterion gets one from its recommendation", () => {
+  const review = {
+    priority: "High", summary: "s", strengths: ["a"], next_step: "n", provenance: {},
+    priority_actions: [], deferred_to_specialists: [],
+    findings: [{ title: "T", observation: "o", recommendation: "Move the reveal to chapter 9.", severity: "high", issue_type: "structure" }],
+  } as unknown as DevelopmentalEditorReview;
+  const out = normalizeDevelopmentalEditorReview(review);
+  assert.equal(out.findings[0]!.success_criterion, "Resolved when the revision does this: Move the reveal to chapter 9.");
+});

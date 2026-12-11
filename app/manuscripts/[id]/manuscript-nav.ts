@@ -19,14 +19,12 @@ export interface NavGroup {
 
 /** Manuscript tool sections on the manuscript page, in sidebar order. */
 export const TOOL_SECTIONS: Array<{ group: string; key: string; label: string }> = [
-  { group: "Reviews and revision", key: "reviews", label: "Reviews and grade" },
+  { group: "Reviews and revision", key: "reviews", label: "Grade and memo" },
   { group: "Reviews and revision", key: "issues", label: "Issues checklist" },
   { group: "Reviews and revision", key: "revisions", label: "Revisions and score" },
   { group: "Reviews and revision", key: "editorial", label: "Editorial analysis" },
   { group: "Reviews and revision", key: "continuity", label: "Continuity" },
-  { group: "Reviews and revision", key: "archivist", label: "Archivist review" },
   { group: "Reviews and revision", key: "opening", label: "Opening critique" },
-  { group: "Reviews and revision", key: "linedit", label: "Quick line edit" },
   { group: "Story documents", key: "synopsis", label: "Synopsis" },
   { group: "Story documents", key: "series", label: "Series" },
   { group: "Story documents", key: "treatment", label: "Treatment" },
@@ -41,14 +39,17 @@ export const TOOL_SECTIONS: Array<{ group: string; key: string; label: string }>
 
 export const DEFAULT_TOOL_SECTION = "reviews";
 
+/** Retired sections and where their content lives now. */
+const SECTION_REDIRECTS: Record<string, string> = { archivist: "continuity", linedit: "reviews" };
+
 export function resolveToolSection(requested: string | undefined | null): string {
+  if (requested && SECTION_REDIRECTS[requested]) return SECTION_REDIRECTS[requested]!;
   return TOOL_SECTIONS.some((s) => s.key === requested) ? requested! : DEFAULT_TOOL_SECTION;
 }
 
 export function buildManuscriptNav(
   manuscriptId: string,
   marks: { literaryAgent: StepMark; developmentalEditor: StepMark; lineEditor: StepMark },
-  options: { showArchivist?: boolean } = {},
 ): NavGroup[] {
   const desk = `/manuscripts/${manuscriptId}/editors`;
   const groups: NavGroup[] = [
@@ -70,7 +71,6 @@ export function buildManuscriptNav(
     },
   ];
   for (const s of TOOL_SECTIONS) {
-    if (s.key === "archivist" && !options.showArchivist) continue;
     let g = groups.find((x) => x.title === s.group);
     if (!g) {
       g = { title: s.group, items: [] };

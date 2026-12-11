@@ -12,6 +12,7 @@ import type { AuthoritativeReviewDisplay } from "@/lib/authoritative-review-disp
 import { listIssues } from "@/lib/issues";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import ManuscriptSidebar from "./ManuscriptSidebar";
+import DeskFindingsSummary, { loadDeskFindings } from "./DeskFindingsSummary";
 import { buildManuscriptNav, resolveToolSection, stepMarks } from "./manuscript-nav";
 import { listSuggestionsForIssues, groupByIssue } from "@/lib/suggestions";
 import { listRevisionChecks } from "@/lib/revisions";
@@ -43,7 +44,6 @@ import type {
   ComplianceItemStatus,
   ConstitutionalStatus,
 } from "@/lib/types";
-import GenerateReviewsButton from "./GenerateReviewsButton";
 import ArchivistDryRunPanel from "./ArchivistDryRunPanel";
 import ArchivistCandidateReviewPanel from "./ArchivistCandidateReviewPanel";
 import ArchivistReviewRecommendedSection from "./ArchivistReviewRecommendedSection";
@@ -447,6 +447,7 @@ export default async function ManuscriptPage({
 
   const commercial = displayedCommercial;
   const editorialStepStatus = await loadEditorialStepStatus(id, Boolean(commercial));
+  const deskFindings = activeSection === "issues" ? await loadDeskFindings(id) : [];
   const editorialHistory = listCommercialReviewHistory({
     manuscriptId: id,
     reviews,
@@ -538,9 +539,7 @@ export default async function ManuscriptPage({
       <div className="grid gap-6 md:grid-cols-[15rem_minmax(0,1fr)]">
         <aside className="min-w-0">
           <ManuscriptSidebar
-            groups={buildManuscriptNav(id, stepMarks(editorialStepStatus), {
-              showArchivist: candidateReview.ok || reviewRecommended.ok || showArchivistDryRun,
-            })}
+            groups={buildManuscriptNav(id, stepMarks(editorialStepStatus))}
             activeKey={`tool:${activeSection}`}
           />
         </aside>
@@ -550,21 +549,15 @@ export default async function ManuscriptPage({
       <section id="reviews" className="scroll-mt-20">
         <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h2 className="text-2xl font-semibold">Reviews and grade</h2>
+            <h2 className="text-2xl font-semibold">Grade and memo</h2>
             <p className="mt-1 text-sm text-black/55 dark:text-white/55">
-              The Literary Agent&apos;s acquisitions memo and the craft review. Run the editors from the{" "}
+              The Literary Agent&apos;s acquisitions memo, grade and history. Run the editors from the{" "}
               <Link href={`/manuscripts/${id}/editors`} className="text-accent hover:underline">
                 editorial desk
               </Link>
               .
             </p>
           </div>
-          <GenerateReviewsButton
-            manuscriptId={id}
-            hasCommercial={Boolean(commercial)}
-            hasCraft={Boolean(craft)}
-            literaryAgentViaWorkflow={workflowEnabled}
-          />
         </div>
         {(commercial || craft) && (
           <div className="mb-3 flex justify-end">
@@ -584,7 +577,7 @@ export default async function ManuscriptPage({
           />
         )}
 
-        <div className="grid gap-5 md:grid-cols-2">
+        <div className="grid gap-5">
           <ReviewColumn
             heading="Literary Agent · Acquisitions Memo"
             subheading="Commercial Acquisitions"
@@ -594,13 +587,6 @@ export default async function ManuscriptPage({
             concernAssessments={concernAssessments}
             priorScore={priorCommercialScore}
             authoritativeDisplay={commercialDisplay}
-          />
-          <ReviewColumn
-            heading="Developmental edit"
-            subheading="Claude · craft"
-            accent="text-indigo-700 dark:text-indigo-400"
-            review={craft}
-            manuscriptId={id}
           />
         </div>
 
@@ -613,17 +599,6 @@ export default async function ManuscriptPage({
       </section>
       )}
 
-      {show("archivist") && (
-      <section id="archivist" className="mt-12 scroll-mt-20">
-        <h2 className="mb-4 text-2xl font-semibold">Archivist review</h2>
-        {candidateReview.ok ? <ArchivistCandidateReviewPanel model={candidateReview.model} /> : null}
-        {reviewRecommended.ok ? <ArchivistReviewRecommendedSection model={reviewRecommended.model} /> : null}
-        {showArchivistDryRun ? <ArchivistDryRunPanel manuscriptId={id} /> : null}
-        {!candidateReview.ok && !reviewRecommended.ok && !showArchivistDryRun ? (
-          <p className="text-sm text-black/55 dark:text-white/55">No Archivist review for this manuscript yet.</p>
-        ) : null}
-      </section>
-      )}
 
       {show("screen") && (
       <section id="screen" className="mt-12 scroll-mt-20">
@@ -823,14 +798,16 @@ export default async function ManuscriptPage({
         verb="Critique"
       />
       )}
-      {show("linedit") && (
-      <DocSection
-        navId="linedit"
-        docType="line_edit"
-        manuscriptId={id}
-        docs={groupedDocs.line_edit}
-        verb="Run"
-      />
+      {show("continuity") && (candidateReview.ok || reviewRecommended.ok || showArchivistDryRun) && (
+      <section className="mt-12">
+        <h2 className="mb-1 text-2xl font-semibold">Continuity</h2>
+        <p className="mb-4 text-sm text-muted">
+          The Archivist&apos;s continuity review first, then the character bible and flagged inconsistencies.
+        </p>
+        {candidateReview.ok ? <ArchivistCandidateReviewPanel model={candidateReview.model} /> : null}
+        {reviewRecommended.ok ? <ArchivistReviewRecommendedSection model={reviewRecommended.model} /> : null}
+        {showArchivistDryRun ? <ArchivistDryRunPanel manuscriptId={id} /> : null}
+      </section>
       )}
       {show("continuity") && (
       <DocSection
@@ -1001,6 +978,7 @@ export default async function ManuscriptPage({
             />
           </div>
         )}
+        <DeskFindingsSummary manuscriptId={id} findings={deskFindings} />
       </section>
       )}
 

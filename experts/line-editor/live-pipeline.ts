@@ -71,9 +71,11 @@ export interface LiveLineEditorPipelineSuccess {
   ok: true;
   review: LineEditorReview;
   phases: readonly LiveLineEditorPipelinePhase[];
-  published_draft: true;
-  published: true;
-  draft_review_id: string;
+  published_draft: boolean;
+  published: boolean;
+  draft_review_id: string | null;
+  /** Present when in-memory draft is valid but DB RPC persist failed. */
+  persist_warning?: string | null;
 }
 
 export interface LiveLineEditorPipelineFailure {
@@ -226,11 +228,17 @@ export async function runLineEditorLivePipeline(args: {
     costUsd: response.costUsd,
   });
 
-  const extracted = extractLineEditorJson(response.content);
+  const extracted = extractLineEditorJson(response.content, {
+    finishReason: response.finishReason,
+  });
   if (!extracted.ok) {
+    const code =
+      extracted.failure_class === "truncated_json"
+        ? "structured_output_invalid"
+        : "parse_failed";
     return {
       ok: false,
-      code: "parse_failed",
+      code,
       message: extracted.message,
       phases,
       review: null,
@@ -245,6 +253,7 @@ export async function runLineEditorLivePipeline(args: {
     content_hash: request.content_hash,
     intake_brief_entry_count: brief.entry_count,
     memo_recommendation: brief.memo_recommendation,
+    repaired_truncated: extracted.repaired,
   });
 
   await walkPhase("normalize", options);
@@ -296,14 +305,29 @@ export async function runLineEditorLivePipeline(args: {
   });
 
   if (!persisted.ok) {
+    if (persisted.code === "validation_failed") {
+      return {
+        ok: false,
+        code: "validation_failed",
+        message: persisted.message,
+        phases,
+        review: persisted.review ?? prepared.review,
+        validation_errors: [persisted.message],
+        blocked_by_hard_cap: false,
+      };
+    }
+    // Soft-degrade: keep the paid in-memory draft when DB RPC/migration is missing.
+    await options.onPhase?.("completed");
+    await options.onExecutionHeartbeat?.();
+    await options.providerCallHooks?.onExecutionHeartbeat?.();
     return {
-      ok: false,
-      code: persisted.code === "validation_failed" ? "validation_failed" : "publish_failed",
-      message: persisted.message,
+      ok: true,
+      review: prepared.review,
       phases,
-      review: persisted.review ?? prepared.review,
-      validation_errors: [persisted.message],
-      blocked_by_hard_cap: false,
+      published_draft: false,
+      published: false,
+      draft_review_id: null,
+      persist_warning: persisted.message,
     };
   }
 
@@ -320,5 +344,6 @@ export async function runLineEditorLivePipeline(args: {
     published_draft: true,
     published: true,
     draft_review_id: persisted.review_id,
+    persist_warning: null,
   };
 }

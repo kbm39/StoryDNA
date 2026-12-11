@@ -5,7 +5,11 @@
 
 export const LINE_EDITOR_LIVE_HARD_CAP_USD = 2 as const;
 
-export const LINE_EDITOR_LIVE_MAX_TOKENS = 4_000 as const;
+/**
+ * Align with Military/Librarian live budgets. 4k was truncating book-scope
+ * reviews mid-JSON (Unterminated string), especially with suggested_alternatives.
+ */
+export const LINE_EDITOR_LIVE_MAX_TOKENS = 16_000 as const;
 
 /** Default excerpt gate for live provider calls (cost ceiling). */
 export const LINE_EDITOR_LIVE_CHAPTERS = 2 as const;

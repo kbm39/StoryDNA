@@ -242,6 +242,51 @@ describe("Line Editor live Execute Expert", () => {
     assert.equal(brief.memo_recommendation, null);
   });
 
+  it("soft-degrades DB publish_failed into an in-memory completed draft", async () => {
+    resetLiveProviderInvocationCountForTests();
+    const result = await runLineEditorLiveExecution({
+      request: {
+        expert_key: "line_editor",
+        expert_version_id: EXPERT_VERSION_ID,
+        manuscript_id: FIXTURE_MANUSCRIPT_ID,
+        manuscript_version_id: FIXTURE_MANUSCRIPT_VERSION_ID,
+        content_hash: FIXTURE_CONTENT_HASH,
+        mode: "live",
+        manuscript_text: LIVE_MANUSCRIPT,
+        review_scope: "chapter",
+      },
+      options: {
+        expertKey: "line_editor",
+        manuscriptId: FIXTURE_MANUSCRIPT_ID,
+        manuscriptVersionId: FIXTURE_MANUSCRIPT_VERSION_ID,
+        contentHash: FIXTURE_CONTENT_HASH,
+        executionMode: "live",
+        allowUnwiredForTests: true,
+        hardCapUsd: LINE_EDITOR_LIVE_HARD_CAP_USD,
+        provider: createMockLineEditorLiveProvider({
+          complete: async () => ({
+            content: JSON.stringify(modelPayloadFromReview()),
+            usage: { inputTokens: 40, outputTokens: 20, cachedTokens: 0, cacheCreationTokens: 0 },
+          }),
+        }),
+        persistDraft: async (args) => ({
+          ok: false,
+          authoritative: false,
+          rpc_name: "publish_line_editor_review_draft",
+          code: "publish_failed",
+          message: "Could not find the function public.publish_line_editor_review_draft",
+          review: args.review,
+        }),
+      },
+    });
+
+    assert.equal(result.ok, true, result.diagnostics?.join("; "));
+    assert.equal(result.published, false);
+    assert.equal(result.draft_review_id, null);
+    assert.ok(result.review);
+    assert.match(result.diagnostics?.[0] ?? "", /publish_line_editor_review_draft/);
+  });
+
   it("returns validation_failed when draft publish throws on malformed findings", async () => {
     resetLiveProviderInvocationCountForTests();
     const result = await runLineEditorLiveExecution({

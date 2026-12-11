@@ -44,23 +44,33 @@ export default function ExecuteLibrarianPanel({
   useEffect(() => {
     let cancelled = false;
     setChaptersLoading(true);
-    void listLibrarianChaptersAction(manuscriptId).then((response) => {
-      if (cancelled) return;
-      setChaptersLoading(false);
-      if (!response.ok) {
+    void listLibrarianChaptersAction(manuscriptId)
+      .then((response) => {
+        if (cancelled) return;
+        setChaptersLoading(false);
+        if (!response.ok) {
+          setChapters([]);
+          setChaptersError(response.error_message);
+          return;
+        }
+        setChapters(response.chapters);
+        setChaptersError(null);
+        // Default: first chapter for chapter/scene; first two for book when available.
+        if (response.chapters.length > 0) {
+          setSelectedChapterIndices(
+            response.chapters.slice(0, 1).map((chapter) => chapter.index),
+          );
+        }
+      })
+      .catch(() => {
+        if (cancelled) return;
+        // Never leave Execute disabled forever if chapter listing throws.
+        setChaptersLoading(false);
         setChapters([]);
-        setChaptersError(response.error_message);
-        return;
-      }
-      setChapters(response.chapters);
-      setChaptersError(null);
-      // Default: first chapter for chapter/scene; first two for book when available.
-      if (response.chapters.length > 0) {
-        setSelectedChapterIndices(
-          response.chapters.slice(0, 1).map((chapter) => chapter.index),
+        setChaptersError(
+          "Could not load CHAPTER headings. Book/chapter/scene still run via truncated excerpt.",
         );
-      }
-    });
+      });
     return () => {
       cancelled = true;
     };
@@ -271,6 +281,13 @@ export default function ExecuteLibrarianPanel({
               </p>
             ))}
           </div>
+
+          {result.persist_warning ? (
+            <p className="rounded-md border border-amber-300/70 bg-amber-50 px-3 py-2 text-sm text-amber-950 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-100">
+              Draft validated in memory but was not persisted to the database:{" "}
+              {result.persist_warning}
+            </p>
+          ) : null}
 
           <dl className="grid gap-1 text-sm sm:grid-cols-2">
             <div>

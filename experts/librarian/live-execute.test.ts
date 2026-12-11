@@ -246,6 +246,51 @@ describe("Librarian live Execute Expert", () => {
     assert.equal(result.review?.review_status, "partial");
   });
 
+  it("soft-degrades DB publish_failed into an in-memory completed draft", async () => {
+    resetLiveProviderInvocationCountForTests();
+    const result = await runLibrarianLiveExecution({
+      request: {
+        expert_key: "librarian",
+        expert_version_id: EXPERT_VERSION_ID,
+        manuscript_id: FIXTURE_MANUSCRIPT_ID,
+        manuscript_version_id: FIXTURE_MANUSCRIPT_VERSION_ID,
+        content_hash: FIXTURE_CONTENT_HASH,
+        mode: "live",
+        manuscript_text: LIVE_MANUSCRIPT,
+        review_scope: "chapter",
+      },
+      options: {
+        expertKey: "librarian",
+        manuscriptId: FIXTURE_MANUSCRIPT_ID,
+        manuscriptVersionId: FIXTURE_MANUSCRIPT_VERSION_ID,
+        contentHash: FIXTURE_CONTENT_HASH,
+        executionMode: "live",
+        allowUnwiredForTests: true,
+        hardCapUsd: LIBRARIAN_LIVE_HARD_CAP_USD,
+        provider: createMockLibrarianLiveProvider({
+          complete: async () => ({
+            content: JSON.stringify(modelPayloadFromReview()),
+            usage: { inputTokens: 80, outputTokens: 40, cachedTokens: 0, cacheCreationTokens: 0 },
+          }),
+        }),
+        persistDraft: async (args) => ({
+          ok: false,
+          authoritative: false,
+          rpc_name: "publish_librarian_review_draft",
+          code: "publish_failed",
+          message: "Could not find the function public.publish_librarian_review_draft",
+          review: args.review,
+        }),
+      },
+    });
+
+    assert.equal(result.ok, true, result.diagnostics?.join("; "));
+    assert.equal(result.published, false);
+    assert.equal(result.draft_review_id, null);
+    assert.ok(result.review);
+    assert.match(result.diagnostics?.[0] ?? "", /publish_librarian_review_draft/);
+  });
+
   it("keeps execute.ts live import path present", () => {
     const source = readFileSync(join(ROOT, "lib/execute-expert/execute.ts"), "utf8");
     assert.match(source, /createLibrarianExecuteAdapter/);

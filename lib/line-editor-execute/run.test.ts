@@ -157,6 +157,7 @@ describe("runLineEditorExecuteForManuscript", () => {
         assert.equal(result.findings[0]?.suggested_alternatives.length, 2);
         assert.equal(result.used_handoff_brief, false);
         assert.equal(result.draft_review_id, "dddddddd-eeee-ffff-aaaa-bbbbbbbbbbbb");
+        assert.equal(result.persist_warning, null);
       }
     } finally {
       if (previous === undefined) delete process.env.ANTHROPIC_API_KEY;

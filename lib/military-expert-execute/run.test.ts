@@ -181,6 +181,7 @@ describe("runMilitaryExpertExecuteForManuscript", () => {
       if (!result.ok) return;
       assert.equal(result.review_scope, "scene");
       assert.equal(result.authoritative, false);
+      assert.equal(result.persist_warning, null);
       assert.equal(result.findings.length, 1);
       assert.equal(result.findings[0]?.category, "command_and_organization");
       assert.deepEqual(captured, {

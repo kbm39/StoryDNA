@@ -176,6 +176,57 @@ export async function runDevelopmentalEditorExecuteForManuscript(
   }
 
   if (!result.ok) {
+    // Always leave a trace in the server logs so failures can be diagnosed.
+    console.error("[developmental-editor] run failed", {
+      manuscript_id: loaded.manuscript_id,
+      error_code: result.error_code,
+      diagnostics: result.diagnostics,
+    });
+    // Never throw away a review the author paid for: if the model's review came
+    // back but failed a check or could not be saved, show it with a warning.
+    const salvaged = (result as { review?: DevelopmentalEditorReview | null }).review ?? null;
+    if (
+      salvaged &&
+      (result.error_code === "validation_failed" || result.error_code === "publish_failed") &&
+      (salvaged.summary || (salvaged.findings ?? []).length > 0)
+    ) {
+      return {
+        ok: true,
+        banners: DEVELOPMENTAL_EDITOR_EXECUTE_UI_BANNERS,
+        authoritative: false,
+        published: false,
+        persist_warning:
+          "This review was not saved because it failed a quality check: " +
+          (result.diagnostics ?? []).join("; "),
+        draft_review_id: null,
+        status: "draft",
+        manuscript_id: loaded.manuscript_id,
+        manuscript_version_id: loaded.manuscript_version_id,
+        content_hash: loaded.content_hash,
+        title: loaded.title,
+        hard_cap_usd: DEVELOPMENTAL_EDITOR_EXECUTE_HARD_CAP_USD,
+        cost_usd: result.cost.total_cost_usd,
+        model: result.provenance.model ?? null,
+        provider: result.provenance.provider ?? null,
+        runtime_ms: result.runtime_ms,
+        workflow_id: result.workflow_id,
+        brief_entry_count: loaded.intake_brief?.entry_count ?? 0,
+        used_handoff_brief: Boolean(loaded.intake_brief),
+        summary: salvaged.summary ?? null,
+        priority: salvaged.priority ?? null,
+        findings: (salvaged.findings ?? []).map((f, i) => ({
+          id: f.finding_id || `finding-${i + 1}`,
+          issue_type: String(f.issue_type ?? "other"),
+          severity: f.severity ?? null,
+          observation: [f.title, f.observation].filter(Boolean).join(": "),
+          recommendation: f.recommendation ?? null,
+          success_criterion: f.success_criterion ?? null,
+          priority_rank: f.priority_rank ?? i + 1,
+        })) as DevelopmentalEditorExecuteUiSuccess["findings"],
+        review: salvaged,
+        brief: loaded.intake_brief,
+      } as DevelopmentalEditorExecuteUiSuccess;
+    }
     const message =
       result.diagnostics?.[0] ??
       (result.error_code

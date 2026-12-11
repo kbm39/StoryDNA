@@ -147,7 +147,7 @@ export class LiteraryAgentChapterExtractionError extends Error {
  */
 export function extractFirstNChapters(text: string, n: number): string {
   if (n < 1) return "";
-  const re = /(?:^|\n)(CHAPTER\s+[A-Z0-9][A-Z0-9 -]*)\s*(?:\n|$)/gi;
+  const re = /(?:^|\n)(CHAPTER\s+[A-Z0-9][A-Z0-9 -]*|PROLOGUE|EPILOGUE)\s*(?:\n|$)/gi;
   const matches: Array<{ index: number }> = [];
   let m: RegExpExecArray | null;
   while ((m = re.exec(text)) != null) {

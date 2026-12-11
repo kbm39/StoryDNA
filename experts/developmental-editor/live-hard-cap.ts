@@ -35,7 +35,7 @@ export function extractFirstNChaptersOrTruncate(
   maxChars: number = DEVELOPMENTAL_EDITOR_LIVE_MAX_EXCERPT_CHARS,
 ): string {
   if (chapters < 1) return "";
-  const re = /(?:^|\n)(CHAPTER\s+[A-Z0-9][A-Z0-9 -]*)\s*(?:\n|$)/gi;
+  const re = /(?:^|\n)(CHAPTER\s+[A-Z0-9][A-Z0-9 -]*|PROLOGUE|EPILOGUE)\s*(?:\n|$)/gi;
   const matches: Array<{ index: number }> = [];
   let m: RegExpExecArray | null;
   while ((m = re.exec(text)) != null) {

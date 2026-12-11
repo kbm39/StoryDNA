@@ -2,8 +2,8 @@ import type { DevelopmentalBrief } from "@/experts/developmental-editor/contract
 import DevelopmentalEditorDryDraftRunner from "./DevelopmentalEditorDryDraftRunner";
 
 /**
- * Coming Soon Developmental Editor intake panel.
- * Shows prioritized Literary Agent handoff items; optional local hard-capped dry draft.
+ * Developmental Editor intake brief panel (post–Literary Agent handoff).
+ * Shows prioritized items; live runs use Expert Team Execute Developmental Editor.
  */
 export default function DevelopmentalEditorComingSoonPanel({
   brief,
@@ -26,11 +26,10 @@ export default function DevelopmentalEditorComingSoonPanel({
       </div>
       <p className="mb-3 text-sm text-black/55 dark:text-white/55">
         Prioritized structural items routed from the Literary Agent review. Developmental Editor is
-        certified and selectable on Expert Team, but Expert Team Run does not start it — only
-        Literary Agent Publishing Workflow launches from that button. Live Execute Expert exists in
-        the library (hard-capped, non-authoritative) and is not surfaced here as a review column yet.
+        available and certified on Expert Team — select it above and use Execute Developmental
+        Editor (hard-capped ≤ $2, non-authoritative). Run Literary Agent does not start it.
         {dryDraftUiAllowed
-          ? " Local hard-capped dry drafts below are non-authoritative and are not saved as reviews."
+          ? " Local hard-capped dry drafts below are separate from Execute Expert and are not saved as reviews."
           : " Offline hard-capped dry drafts (`npm run draft:developmental-editor`) are non-authoritative CLI artifacts only."}
       </p>
       <p className="mb-4 text-xs text-black/45 dark:text-white/45">

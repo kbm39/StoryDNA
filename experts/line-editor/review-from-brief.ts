@@ -171,7 +171,7 @@ export function buildLineEditorReviewFromBrief(args: {
       "Commercial acquisition scoring → Literary Agent",
     ],
     next_step:
-      "Line Editor remains Coming Soon. Use this non-authoritative draft to plan prose revisions; do not treat it as a certified review.",
+      "This dry draft is non-authoritative. For a live Line Editor review, use Expert Team Execute Line Editor (ReviewScope + hard-capped).",
     intake_brief_entry_count: args.brief.entry_count,
     memo_recommendation: args.brief.memo_recommendation,
     author_challenge_supported: true,

@@ -62,8 +62,8 @@ function Bucket({
 }
 
 /**
- * Read-only preview of Literary Agent Call C issues routed to Coming Soon editors.
- * Does not launch Developmental or Line Editor workflows.
+ * Read-only preview of Literary Agent Call C issues routed to Developmental / Line Editors.
+ * Does not launch those experts — use Expert Team Execute panels.
  */
 export default function LiteraryAgentHandoffPreview({
   plan,
@@ -74,8 +74,8 @@ export default function LiteraryAgentHandoffPreview({
     <div className="mt-8">
       <h3 className="text-lg font-semibold">Expert handoff preview</h3>
       <p className="mb-1 mt-1 text-sm text-black/55 dark:text-white/55">
-        How this Literary Agent review would route to Developmental and Line Editors once those
-        experts are available. Read-only — nothing is queued for execution yet.
+        How this Literary Agent review routes to Developmental and Line Editors. Read-only intake —
+        run those experts from Expert Team Execute panels (not Run Literary Agent).
       </p>
       <p className="mb-4 text-xs text-black/45 dark:text-white/45">
         {plan.memo_recommendation && plan.memo_recommendation !== "UNKNOWN"
@@ -89,13 +89,13 @@ export default function LiteraryAgentHandoffPreview({
       <div className="grid gap-4 md:grid-cols-2">
         <Bucket
           title="Developmental Editor"
-          subtitle="Coming Soon · structure, pacing, character, opening/middle/ending"
+          subtitle="Available · structure, pacing, character, opening/middle/ending · Execute Expert"
           items={plan.developmental.items}
           emptyLabel="No developmental items routed from this review."
         />
         <Bucket
           title="Line Editor"
-          subtitle="Coming Soon · prose, dialogue, suggested cuts"
+          subtitle="Available · prose, dialogue, suggested cuts · Execute Expert"
           items={plan.line.items}
           emptyLabel="No line-edit items routed from this review."
         />

@@ -44,7 +44,7 @@ function context(
 }
 
 describe("Developmental Editor dry-draft UI", () => {
-  it("wires manuscript page + Coming Soon panel without flipping catalog selection", () => {
+  it("wires manuscript page + intake panel without flipping catalog selection", () => {
     const page = readFileSync(join(ROOT, "app/manuscripts/[id]/page.tsx"), "utf8");
     const panel = readFileSync(
       join(ROOT, "app/manuscripts/[id]/DevelopmentalEditorComingSoonPanel.tsx"),
@@ -62,6 +62,8 @@ describe("Developmental Editor dry-draft UI", () => {
     assert.match(page, /isDevelopmentalEditorDryDraftUiAllowed/);
     assert.match(page, /dryDraftUiAllowed=\{showDevelopmentalDryDraft\}/);
     assert.match(panel, /DevelopmentalEditorDryDraftRunner/);
+    assert.match(panel, /Execute Developmental Editor/);
+    assert.doesNotMatch(panel, /Coming Soon/);
     assert.match(runner, /runDevelopmentalEditorDryDraftAction/);
     assert.match(runner, /Run Developmental dry draft/);
     assert.match(action, /sec-fetch-site/);

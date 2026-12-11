@@ -2,8 +2,8 @@ import type { LineBrief } from "@/experts/line-editor/contracts";
 import LineEditorDryDraftRunner from "./LineEditorDryDraftRunner";
 
 /**
- * Coming Soon Line Editor intake panel.
- * Shows prioritized Literary Agent handoff items; optional local hard-capped dry draft.
+ * Line Editor intake brief panel (post–Literary Agent handoff).
+ * Shows prioritized items; live runs use Expert Team Execute Line Editor.
  */
 export default function LineEditorComingSoonPanel({
   brief,

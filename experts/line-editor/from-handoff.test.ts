@@ -5,7 +5,7 @@ import { buildLineBriefFromHandoff, buildLineBriefFromHandoffPlan } from "./from
 import { LINE_EDITOR_KEY, LINE_EDITOR_VERSION } from "./contracts.ts";
 
 describe("line editor handoff intake", () => {
-  it("builds a prioritized Coming Soon brief from Line handoff items", () => {
+  it("builds a prioritized Execute-ready brief from Line handoff items", () => {
     const plan = routeLiteraryAgentIssuesToEditors({
       memoContent:
         "## Decision\n\n**REVISE & RESUBMIT**\n\n## Dialogue & Voice Assessment\n\n1. Dialogue flattens under pressure and loses character distinction.\n",
@@ -49,7 +49,7 @@ describe("line editor handoff intake", () => {
     const brief = buildLineBriefFromHandoffPlan(plan);
     assert.equal(brief.expert_key, LINE_EDITOR_KEY);
     assert.equal(brief.expert_version, LINE_EDITOR_VERSION);
-    assert.equal(brief.status, "queued_for_coming_soon_expert");
+    assert.equal(brief.status, "ready_for_execute_expert");
     assert.equal(brief.memo_recommendation, "REVISE & RESUBMIT");
     assert.equal(brief.entry_count, 2);
     assert.equal(brief.entries[0]?.issue_id, "i-high");
@@ -58,7 +58,8 @@ describe("line editor handoff intake", () => {
     assert.equal(brief.entries[0]?.issue_type, "dialogue");
     assert.equal(brief.entries[1]?.issue_id, "i-low");
     assert.equal(brief.entries[1]?.issue_type, "prose");
-    assert.ok(brief.next_best_action.includes("Coming Soon"));
+    assert.ok(brief.next_best_action.includes("Execute Line Editor"));
+    assert.doesNotMatch(brief.next_best_action, /Coming Soon/i);
   });
 
   it("rejects non-line handoff payloads", () => {

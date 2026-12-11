@@ -142,30 +142,13 @@ export default function ExecuteLineEditorPanel({
       id="line-editor-execute"
       className="mb-4 rounded-lg border border-black/10 bg-paper p-3 dark:border-white/15 dark:bg-white/5"
     >
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h3 className="text-sm font-semibold text-black/85 dark:text-white/85">
-            Execute Line Editor
-          </h3>
-          <p className="mt-1 text-xs text-black/55 dark:text-white/55">
-            Line Editor runs through Execute Expert — not Literary Agent Publishing Workflow.
-            Choose a ReviewScope, pick chapters when available, acknowledge spend, then run.
-            Results are non-authoritative drafts (≤ ${LINE_EDITOR_EXECUTE_HARD_CAP_USD}).
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <span className="rounded-full border border-emerald-500/30 bg-emerald-100 px-2 py-0.5 text-[11px] font-medium text-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-200">
-            Execute Expert
-          </span>
-          <span className="rounded-full bg-black/10 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-black/70 dark:bg-white/15 dark:text-white/80">
-            ≤ ${LINE_EDITOR_EXECUTE_HARD_CAP_USD}
-          </span>
-        </div>
-      </div>
-
+      <h3 className="text-base font-semibold">Run on selected chapters</h3>
+      <p className="mt-1 text-sm text-black/60 dark:text-white/60">
+        Pick one or two chapters. Costs at most ${LINE_EDITOR_EXECUTE_HARD_CAP_USD}.
+      </p>
       <fieldset className="mt-3">
         <legend className="text-xs font-medium text-black/70 dark:text-white/70">
-          ReviewScope <span className="font-normal text-black/45 dark:text-white/45">(required)</span>
+          Focus
         </legend>
         <div className="mt-2 flex flex-wrap gap-3">
           {LINE_EDITOR_EXECUTE_REVIEW_SCOPES.map((scope) => (
@@ -256,9 +239,7 @@ export default function ExecuteLineEditorPanel({
           disabled={pending}
         />
         <span className="text-black/75 dark:text-white/75">
-          I acknowledge Anthropic spend for Line Editor Execute Expert (
-          <code className="text-[11px]">{LINE_EDITOR_EXECUTE_ACK}</code>
-          ).
+          I approve up to ${LINE_EDITOR_EXECUTE_HARD_CAP_USD} in AI cost for this run.
         </span>
       </label>
 
@@ -268,7 +249,7 @@ export default function ExecuteLineEditorPanel({
         disabled={!canRun}
         className="mt-3 rounded-md bg-accent px-4 py-2 text-sm font-semibold text-white hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-60"
       >
-        {pending ? "Running Line Editor…" : "Execute Line Editor"}
+        {pending ? "Reading…" : "Run Line Editor"}
       </button>
 
       {result && !result.ok && (
@@ -279,13 +260,6 @@ export default function ExecuteLineEditorPanel({
 
       {result?.ok && (
         <div className="mt-4 space-y-3">
-          <div className="rounded-md border border-emerald-300/70 bg-emerald-50 px-3 py-2 text-sm text-emerald-950 dark:border-emerald-500/40 dark:bg-emerald-500/10 dark:text-emerald-100">
-            {result.banners.map((line) => (
-              <p key={line} className="font-medium tracking-wide">
-                {line}
-              </p>
-            ))}
-          </div>
 
           {result.persist_warning ? (
             <p className="rounded-md border border-amber-300/70 bg-amber-50 px-3 py-2 text-sm text-amber-950 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-100">

@@ -44,7 +44,6 @@ import type {
   ConstitutionalStatus,
 } from "@/lib/types";
 import GenerateReviewsButton from "./GenerateReviewsButton";
-import LiteraryAgentPublishingSection from "./LiteraryAgentPublishingSection";
 import ArchivistDryRunPanel from "./ArchivistDryRunPanel";
 import ArchivistCandidateReviewPanel from "./ArchivistCandidateReviewPanel";
 import ArchivistReviewRecommendedSection from "./ArchivistReviewRecommendedSection";
@@ -54,9 +53,6 @@ import { isLineEditorDryDraftUiAllowed } from "@/lib/line-editor-dry-draft/allow
 import { loadArchivistCandidateReviewForManuscript } from "@/lib/archivist-candidate-review/load.ts";
 import { loadArchivistReviewRecommendedForManuscript } from "@/lib/archivist-review-recommended/load.ts";
 import RevisionCandidatesPreview from "./RevisionCandidatesPreview";
-import LiteraryAgentHandoffPreview from "./LiteraryAgentHandoffPreview";
-import DevelopmentalEditorComingSoonPanel from "./DevelopmentalEditorComingSoonPanel";
-import LineEditorComingSoonPanel from "./LineEditorComingSoonPanel";
 import { ReviewGradingPanel } from "./ReviewGradingPanel";
 import { RevisionImpactPanel } from "./RevisionImpactPanel";
 import { ReviewProvenanceBanner } from "./ReviewProvenanceBanner";
@@ -521,46 +517,38 @@ export default async function ManuscriptPage({
         </Link>
       </div>
 
-      <header className="mt-3 mb-5 flex flex-wrap items-end justify-between gap-4">
-        <div>
+      <header className="mt-2 mb-8 flex flex-wrap items-end justify-between gap-4 border-b border-black/10 pb-6 dark:border-white/10">
+        <div className="min-w-0">
           <h1 className="text-3xl font-semibold tracking-tight">{manuscript.title}</h1>
-          <p className="mt-1 text-sm text-black/55 dark:text-white/55">
-            {manuscript.original_filename}
-          </p>
-          <ManuscriptWordCountReport
-            canonicalWordCount={manuscript.word_count}
-            sourceDocumentWordCount={manuscript.source_document_word_count}
-          />
-          <p className="mt-0.5 text-xs text-black/45 dark:text-white/45">
-            Uploaded {fmtDateTime(manuscript.created_at)}
-          </p>
+          <div className="mt-1 text-sm text-black/50 dark:text-white/50">
+            <ManuscriptWordCountReport
+              canonicalWordCount={manuscript.word_count}
+              sourceDocumentWordCount={manuscript.source_document_word_count}
+            />
+          </div>
         </div>
-        <div className="flex flex-col items-end gap-2">
-          <Link
-            href={`/manuscripts/${id}/editors`}
-            className="rounded-md bg-accent px-3 py-1.5 text-sm font-semibold text-white hover:bg-accent-hover"
-          >
-            Open editorial desk
-          </Link>
+        <div className="flex items-center gap-4">
           <a
             href={`/manuscripts/${id}/download`}
-            className="text-sm font-medium text-accent hover:underline"
+            className="text-sm text-black/60 hover:text-accent dark:text-white/60"
           >
             Download .docx
           </a>
-          <GenerateReviewsButton
-            manuscriptId={id}
-            hasCommercial={Boolean(commercial)}
-            hasCraft={Boolean(craft)}
-            literaryAgentViaWorkflow={workflowEnabled}
-          />
+          <Link
+            href={`/manuscripts/${id}/editors`}
+            className="rounded-md bg-accent px-4 py-2 text-sm font-semibold text-white hover:bg-accent-hover"
+          >
+            Editorial desk
+          </Link>
         </div>
       </header>
 
       <div className="grid gap-6 md:grid-cols-[15rem_minmax(0,1fr)]">
         <aside className="min-w-0">
           <ManuscriptSidebar
-            groups={buildManuscriptNav(id, stepMarks(editorialStepStatus))}
+            groups={buildManuscriptNav(id, stepMarks(editorialStepStatus), {
+              showArchivist: candidateReview.ok || reviewRecommended.ok || showArchivistDryRun,
+            })}
             activeKey={`tool:${activeSection}`}
           />
         </aside>
@@ -568,17 +556,24 @@ export default async function ManuscriptPage({
 
       {show("reviews") && (
       <section id="reviews" className="scroll-mt-20">
-        <LiteraryAgentPublishingSection
-          stepStatus={editorialStepStatus}
-          manuscriptId={id}
-          hasReview={Boolean(commercial)}
-          generationStatus={revisionGenStatus}
-          workflowEnabled={workflowEnabled}
-          initialActiveWorkflow={activeWorkflow}
-        />
-        {candidateReview.ok ? <ArchivistCandidateReviewPanel model={candidateReview.model} /> : null}
-        {reviewRecommended.ok ? <ArchivistReviewRecommendedSection model={reviewRecommended.model} /> : null}
-        {showArchivistDryRun ? <ArchivistDryRunPanel manuscriptId={id} /> : null}
+        <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 className="text-2xl font-semibold">Reviews and grade</h2>
+            <p className="mt-1 text-sm text-black/55 dark:text-white/55">
+              The Literary Agent&apos;s acquisitions memo and the craft review. Run the editors from the{" "}
+              <Link href={`/manuscripts/${id}/editors`} className="text-accent hover:underline">
+                editorial desk
+              </Link>
+              .
+            </p>
+          </div>
+          <GenerateReviewsButton
+            manuscriptId={id}
+            hasCommercial={Boolean(commercial)}
+            hasCraft={Boolean(craft)}
+            literaryAgentViaWorkflow={workflowEnabled}
+          />
+        </div>
         {(commercial || craft) && (
           <div className="mb-3 flex justify-end">
             <a
@@ -623,30 +618,18 @@ export default async function ManuscriptPage({
           </div>
         )}
 
-        {editorialIssues.length > 0 && literaryAgentHandoffPlan && (
-          <>
-            <RevisionCandidatesPreview
-              issues={editorialIssues}
-              candidates={revisionCandidates}
-              manuscriptId={id}
-            />
-            <LiteraryAgentHandoffPreview plan={literaryAgentHandoffPlan} />
-            {developmentalBrief && (
-              <DevelopmentalEditorComingSoonPanel
-                brief={developmentalBrief}
-                manuscriptId={id}
-                dryDraftUiAllowed={showDevelopmentalDryDraft}
-              />
-            )}
-            {lineBrief && (
-              <LineEditorComingSoonPanel
-                brief={lineBrief}
-                manuscriptId={id}
-                dryDraftUiAllowed={showLineEditorDryDraft}
-              />
-            )}
-          </>
-        )}
+      </section>
+      )}
+
+      {show("archivist") && (
+      <section id="archivist" className="mt-12 scroll-mt-20">
+        <h2 className="mb-4 text-2xl font-semibold">Archivist review</h2>
+        {candidateReview.ok ? <ArchivistCandidateReviewPanel model={candidateReview.model} /> : null}
+        {reviewRecommended.ok ? <ArchivistReviewRecommendedSection model={reviewRecommended.model} /> : null}
+        {showArchivistDryRun ? <ArchivistDryRunPanel manuscriptId={id} /> : null}
+        {!candidateReview.ok && !reviewRecommended.ok && !showArchivistDryRun ? (
+          <p className="text-sm text-black/55 dark:text-white/55">No Archivist review for this manuscript yet.</p>
+        ) : null}
       </section>
       )}
 
@@ -1017,6 +1000,15 @@ export default async function ManuscriptPage({
         )}
 
         <AddIssueForm manuscriptId={id} />
+        {editorialIssues.length > 0 && literaryAgentHandoffPlan && (
+          <div className="mt-8">
+            <RevisionCandidatesPreview
+              issues={editorialIssues}
+              candidates={revisionCandidates}
+              manuscriptId={id}
+            />
+          </div>
+        )}
       </section>
       )}
 

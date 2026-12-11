@@ -23,10 +23,10 @@ export default function ManuscriptSidebar({
     groups.flatMap((g) => g.items).find((i) => isActive(i.key, i.href))?.label ?? "Sections";
 
   const list = (
-    <div className="space-y-5">
+    <div className="space-y-6">
       {groups.map((group) => (
         <div key={group.title}>
-          <p className="mb-1 px-3 text-[11px] font-semibold uppercase tracking-wide text-black/45 dark:text-white/45">
+          <p className="mb-1.5 px-3 text-[11px] font-medium uppercase tracking-wider text-black/40 dark:text-white/40">
             {group.title}
           </p>
           <ul className="space-y-0.5">
@@ -39,18 +39,18 @@ export default function ManuscriptSidebar({
                     aria-current={active ? "page" : undefined}
                     className={`flex items-center justify-between gap-2 rounded-md px-3 py-1.5 text-sm transition-colors ${
                       active
-                        ? "bg-accent font-medium text-white"
-                        : "text-black/75 hover:bg-accent/10 hover:text-accent dark:text-white/75"
+                        ? "bg-accent/10 font-medium text-accent"
+                        : "text-black/65 hover:bg-black/[.04] hover:text-foreground dark:text-white/65 dark:hover:bg-white/[.06]"
                     }`}
                   >
                     <span>{item.label}</span>
                     {item.mark === "done" && (
-                      <span className={`text-[11px] ${active ? "text-white/80" : "text-emerald-700 dark:text-emerald-400"}`}>
+                      <span className={`text-[11px] text-emerald-700 dark:text-emerald-400`}>
                         Done
                       </span>
                     )}
                     {item.mark === "next" && (
-                      <span className={`text-[11px] font-semibold ${active ? "text-white" : "text-accent"}`}>
+                      <span className={`text-[11px] font-semibold text-accent`}>
                         Next
                       </span>
                     )}

@@ -24,6 +24,7 @@ export const TOOL_SECTIONS: Array<{ group: string; key: string; label: string }>
   { group: "Reviews and revision", key: "revisions", label: "Revisions and score" },
   { group: "Reviews and revision", key: "editorial", label: "Editorial analysis" },
   { group: "Reviews and revision", key: "continuity", label: "Continuity" },
+  { group: "Reviews and revision", key: "archivist", label: "Archivist review" },
   { group: "Reviews and revision", key: "opening", label: "Opening critique" },
   { group: "Reviews and revision", key: "linedit", label: "Quick line edit" },
   { group: "Story documents", key: "synopsis", label: "Synopsis" },
@@ -47,6 +48,7 @@ export function resolveToolSection(requested: string | undefined | null): string
 export function buildManuscriptNav(
   manuscriptId: string,
   marks: { literaryAgent: StepMark; developmentalEditor: StepMark; lineEditor: StepMark },
+  options: { showArchivist?: boolean } = {},
 ): NavGroup[] {
   const desk = `/manuscripts/${manuscriptId}/editors`;
   const groups: NavGroup[] = [
@@ -68,6 +70,7 @@ export function buildManuscriptNav(
     },
   ];
   for (const s of TOOL_SECTIONS) {
+    if (s.key === "archivist" && !options.showArchivist) continue;
     let g = groups.find((x) => x.title === s.group);
     if (!g) {
       g = { title: s.group, items: [] };

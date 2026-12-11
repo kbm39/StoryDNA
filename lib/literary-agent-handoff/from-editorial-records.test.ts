@@ -94,7 +94,7 @@ describe("buildLiteraryAgentHandoffPlanFromRecords", () => {
     assert.equal(plan.line.item_count, 1);
     assert.equal(plan.retained_by_literary_agent.item_count, 1);
     assert.equal(plan.developmental.items[0]?.candidates[0]?.id, "c1");
-    assert.equal(plan.developmental.execution_status, "queued_for_coming_soon_expert");
-    assert.equal(plan.line.execution_status, "queued_for_coming_soon_expert");
+    assert.equal(plan.developmental.execution_status, "ready_for_execute_expert");
+    assert.equal(plan.line.execution_status, "ready_for_execute_expert");
   });
 });

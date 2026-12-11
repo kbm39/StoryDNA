@@ -315,8 +315,8 @@ describe("Archivist localhost dry-run UI", () => {
     assert.equal(archivist.selectionEnabled, true);
     const military = getExpertCatalogEntry("military_expert");
     assert.ok(military);
-    assert.equal(military.availability, "coming_soon");
-    assert.equal(military.selectionEnabled, false);
+    assert.equal(military.availability, "available");
+    assert.equal(military.selectionEnabled, true);
   });
 
   it("ambiguous-alias scenario displays unresolved candidates", async () => {

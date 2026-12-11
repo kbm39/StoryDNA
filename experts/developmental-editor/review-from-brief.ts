@@ -133,7 +133,7 @@ export function buildDevelopmentalEditorReviewFromBrief(args: {
       "Commercial acquisition scoring → Literary Agent",
     ],
     next_step:
-      "Developmental Editor remains Coming Soon. Use this non-authoritative draft to plan structural revisions; do not treat it as a certified review.",
+      "This dry draft is non-authoritative. For a live Developmental Editor review, use Expert Team Execute Developmental Editor (hard-capped).",
     intake_brief_entry_count: args.brief.entry_count,
     memo_recommendation: args.brief.memo_recommendation,
     author_challenge_supported: true,

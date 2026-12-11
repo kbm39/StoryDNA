@@ -1,6 +1,6 @@
 /**
  * Deterministic Literary Agent handoff → Line Editor brief intake.
- * No provider calls. Does not enable Coming Soon execution.
+ * No provider calls. Authors run live reviews via Expert Team Execute Line Editor.
  */
 
 import type { ExpertHandoffPayload, LiteraryAgentHandoffPlan } from "@/lib/literary-agent-handoff";
@@ -66,13 +66,13 @@ export function buildLineBriefFromHandoff(
     expert_key: LINE_EDITOR_KEY,
     expert_version: LINE_EDITOR_VERSION,
     brief_version: "line_brief@v1",
-    status: "queued_for_coming_soon_expert",
+    status: "ready_for_execute_expert",
     memo_recommendation: args?.memoRecommendation ?? null,
     entry_count: entries.length,
     entries,
     memo_section_excerpts: [...payload.memo_section_excerpts],
     next_best_action:
-      "Line Editor reviews are Coming Soon. Use this prioritized intake from the Literary Agent handoff while the expert runtime is drafted.",
+      "Line Editor is available. Select it on Expert Team and use Execute Line Editor (ReviewScope required, hard-capped, non-authoritative). Run Literary Agent does not start it.",
   };
 }
 

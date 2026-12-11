@@ -11,11 +11,13 @@ import {
   createDefaultExpertSelection,
   hasLaunchableSelection,
   hasNonLiteraryAgentLaunchableSelection,
+  isDevelopmentalEditorSelected,
   isLibrarianSelected,
   isLineEditorSelected,
   isMilitaryExpertSelected,
   shouldStartLiteraryAgentWorkflow,
 } from "@/lib/expert-team-selection.ts";
+import ExecuteDevelopmentalEditorPanel from "./ExecuteDevelopmentalEditorPanel";
 import ExecuteLibrarianPanel from "./ExecuteLibrarianPanel";
 import ExecuteLineEditorPanel from "./ExecuteLineEditorPanel";
 import ExecuteMilitaryExpertPanel from "./ExecuteMilitaryExpertPanel";
@@ -66,11 +68,17 @@ export default function LiteraryAgentPublishingSection({
         literaryAgentSelected={shouldStartLiteraryAgentWorkflow(selectedExperts)}
         hasLaunchableSelection={hasLaunchableSelection(selectedExperts)}
         otherExpertsSelected={hasNonLiteraryAgentLaunchableSelection(selectedExperts)}
+        developmentalEditorSelected={isDevelopmentalEditorSelected(selectedExperts)}
         lineEditorSelected={isLineEditorSelected(selectedExperts)}
+        militaryExpertSelected={isMilitaryExpertSelected(selectedExperts)}
+        librarianSelected={isLibrarianSelected(selectedExperts)}
         onWorkflowStarted={() => {
           router.refresh();
         }}
       />
+      {isDevelopmentalEditorSelected(selectedExperts) ? (
+        <ExecuteDevelopmentalEditorPanel manuscriptId={manuscriptId} />
+      ) : null}
       {isLineEditorSelected(selectedExperts) ? (
         <ExecuteLineEditorPanel manuscriptId={manuscriptId} />
       ) : null}

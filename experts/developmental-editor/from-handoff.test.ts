@@ -8,7 +8,7 @@ import {
 import { DEVELOPMENTAL_EDITOR_KEY, DEVELOPMENTAL_EDITOR_VERSION } from "./contracts.ts";
 
 describe("developmental editor handoff intake", () => {
-  it("builds a prioritized Coming Soon brief from Dev handoff items", () => {
+  it("builds a prioritized Execute-ready brief from Dev handoff items", () => {
     const plan = routeLiteraryAgentIssuesToEditors({
       memoContent: "## Decision\n\n**REVISE & RESUBMIT**\n\n## Story Assessment\n\n1. Middle loses causal pressure after the ferry and stalls.\n",
       issues: [
@@ -51,7 +51,7 @@ describe("developmental editor handoff intake", () => {
     const brief = buildDevelopmentalBriefFromHandoffPlan(plan);
     assert.equal(brief.expert_key, DEVELOPMENTAL_EDITOR_KEY);
     assert.equal(brief.expert_version, DEVELOPMENTAL_EDITOR_VERSION);
-    assert.equal(brief.status, "queued_for_coming_soon_expert");
+    assert.equal(brief.status, "ready_for_execute_expert");
     assert.equal(brief.memo_recommendation, "REVISE & RESUBMIT");
     assert.equal(brief.entry_count, 2);
     assert.equal(brief.entries[0]?.issue_id, "i-high");
@@ -59,7 +59,8 @@ describe("developmental editor handoff intake", () => {
     assert.equal(brief.entries[0]?.linked_candidate_count, 1);
     assert.equal(brief.entries[0]?.issue_type, "structure");
     assert.equal(brief.entries[1]?.issue_id, "i-low");
-    assert.ok(brief.next_best_action.includes("Coming Soon"));
+    assert.ok(brief.next_best_action.includes("Execute Developmental Editor"));
+    assert.doesNotMatch(brief.next_best_action, /Coming Soon/i);
   });
 
   it("rejects non-developmental handoff payloads", () => {

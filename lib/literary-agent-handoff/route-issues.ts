@@ -155,7 +155,7 @@ function emptyExpertPayload(expertKey: ExpertHandoffPayload["expert_key"]): Expe
   return {
     expert_key: expertKey,
     handoff_version: LITERARY_AGENT_HANDOFF_VERSION,
-    execution_status: "queued_for_coming_soon_expert",
+    execution_status: "ready_for_execute_expert",
     item_count: 0,
     items: [],
     memo_section_excerpts: [],

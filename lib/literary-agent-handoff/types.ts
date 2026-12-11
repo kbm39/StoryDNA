@@ -1,6 +1,6 @@
 /**
  * Literary Agent → Developmental / Line Editor handoff payloads.
- * Routing only — does not execute Coming Soon experts.
+ * Routing / intake only — does not start Execute Expert (authors use Expert Team Execute panels).
  */
 
 export const LITERARY_AGENT_HANDOFF_VERSION = "literary_agent_memo_handoff@v1" as const;
@@ -67,8 +67,8 @@ export interface RoutedHandoffItem {
 export interface ExpertHandoffPayload {
   expert_key: HandoffExpertKey;
   handoff_version: typeof LITERARY_AGENT_HANDOFF_VERSION;
-  /** Experts remain Coming Soon — payload is queued for future runtime. */
-  execution_status: "queued_for_coming_soon_expert";
+  /** Certified experts are Execute-ready; intake is routed for Expert Team Execute panels. */
+  execution_status: "ready_for_execute_expert";
   item_count: number;
   items: RoutedHandoffItem[];
   memo_section_excerpts: string[];

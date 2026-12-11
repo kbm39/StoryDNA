@@ -31,6 +31,8 @@ export type DevelopmentalIssueType = (typeof DEVELOPMENTAL_ISSUE_TYPES)[number];
 
 export const DEVELOPMENTAL_BRIEF_STATUSES = [
   "intake_only",
+  "ready_for_execute_expert",
+  /** @deprecated Prefer ready_for_execute_expert — retained for dry-draft fixtures. */
   "queued_for_coming_soon_expert",
 ] as const;
 

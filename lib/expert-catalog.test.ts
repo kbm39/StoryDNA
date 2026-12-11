@@ -14,6 +14,7 @@ import { literaryAgentRegistryDefinitionV1 } from "@/lib/expert-registry/seed/li
 import {
   EXPERT_CATALOG_ENTRIES,
   EXPERT_CATALOG_KEY_ORDER,
+  getExpertCatalogEntry,
   getLiteraryAgentCatalogEntry,
   listExpertCatalogEntries,
   type ExpertCatalogKey,
@@ -23,6 +24,7 @@ import {
   createDefaultExpertSelection,
   hasLaunchableSelection,
   hasNonLiteraryAgentLaunchableSelection,
+  isDevelopmentalEditorSelected,
   isLibrarianSelected,
   isLineEditorSelected,
   isLiteraryAgentSelected,
@@ -171,6 +173,15 @@ describe("expert catalog", () => {
     assert.equal(shouldStartLiteraryAgentWorkflow(new Set(["developmental_editor"])), false);
   });
 
+  it("19b. Developmental Editor selection is detected for Execute Expert UI", () => {
+    assert.equal(isDevelopmentalEditorSelected(createDefaultExpertSelection()), false);
+    assert.equal(isDevelopmentalEditorSelected(new Set(["developmental_editor"])), true);
+    assert.equal(
+      isDevelopmentalEditorSelected(new Set(["literary_agent", "developmental_editor"])),
+      true,
+    );
+  });
+
   it("19c. Line Editor selection is detected for Execute Expert UI", () => {
     assert.equal(isLineEditorSelected(createDefaultExpertSelection()), false);
     assert.equal(isLineEditorSelected(new Set(["line_editor"])), true);
@@ -197,8 +208,12 @@ describe("expert catalog", () => {
     assert.match(source, /await startLiteraryAgentPublishingWorkflow\(manuscriptId\)/);
     assert.match(source, /Run Literary Agent/);
     assert.match(source, /otherExpertsSelected/);
+    assert.match(source, /developmentalEditorSelected/);
     assert.match(source, /lineEditorSelected/);
+    assert.match(source, /militaryExpertSelected/);
+    assert.match(source, /librarianSelected/);
     assert.match(source, /Execute Line Editor/);
+    assert.match(source, /Execute Developmental Editor/);
     assert.doesNotMatch(source, /runFreshEditorialGeneration/);
     assert.doesNotMatch(source, /runExpertReview/);
     assert.doesNotMatch(source, /executeExpert/);
@@ -284,6 +299,8 @@ describe("expert catalog", () => {
     assert.match(section, /shouldStartLiteraryAgentWorkflow/);
     assert.match(section, /literaryAgentSelected/);
     assert.match(section, /otherExpertsSelected/);
+    assert.match(section, /isDevelopmentalEditorSelected/);
+    assert.match(section, /ExecuteDevelopmentalEditorPanel/);
     assert.match(section, /isLineEditorSelected/);
     assert.match(section, /ExecuteLineEditorPanel/);
     assert.match(section, /isMilitaryExpertSelected/);
@@ -292,6 +309,21 @@ describe("expert catalog", () => {
     assert.match(section, /ExecuteLibrarianPanel/);
     assert.doesNotMatch(section, /runFreshEditorialGeneration/);
     assert.doesNotMatch(section, /executeExpert/);
+  });
+
+  it("28a. Developmental Editor Execute Expert UI is wired separately from Run", () => {
+    const panel = read("app/manuscripts/[id]/ExecuteDevelopmentalEditorPanel.tsx");
+    const action = read("app/actions/developmental-editor-execute.ts");
+    const runner = read("lib/developmental-editor-execute/run.ts");
+    const handoff = read("app/manuscripts/[id]/LiteraryAgentHandoffPreview.tsx");
+    assert.match(panel, /executeDevelopmentalEditorAction/);
+    assert.match(panel, /DEVELOPMENTAL_EDITOR_EXECUTE_ACK/);
+    assert.match(action, /runDevelopmentalEditorExecuteForManuscript/);
+    assert.match(runner, /executeExpert/);
+    assert.match(runner, /mode: "live"/);
+    assert.match(handoff, /Available · structure/);
+    assert.match(handoff, /Available · prose/);
+    assert.doesNotMatch(handoff, /Coming Soon/);
   });
 
   it("28b. Line Editor Execute Expert UI is wired separately from Run", () => {
@@ -377,6 +409,23 @@ describe("expert catalog", () => {
 });
 
 describe("expert catalog truthfulness", () => {
+  it("marks Execute-wired certified experts Available (not Coming Soon)", () => {
+    for (const key of [
+      "developmental_editor",
+      "line_editor",
+      "librarian",
+      "military_expert",
+    ] as const) {
+      const entry = getExpertCatalogEntry(key);
+      assert.ok(entry);
+      assert.equal(entry.availability, "available");
+      assert.equal(entry.certificationStatus, "certified");
+      assert.equal(entry.selectionEnabled, true);
+      assert.equal(entry.statusLabel, "Available");
+      assert.doesNotMatch(entry.statusLabel, /Coming Soon/i);
+    }
+  });
+
   it("keeps uncertified experts Coming Soon / Planned", () => {
     for (const entry of EXPERT_CATALOG_ENTRIES) {
       if (

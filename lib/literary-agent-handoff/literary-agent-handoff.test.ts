@@ -116,8 +116,8 @@ describe("literary-agent-handoff", () => {
     assert.equal(plan.summary.line_count, 1);
     assert.equal(plan.summary.retained_count, 1);
     assert.equal(plan.summary.unrouted_count, 1);
-    assert.equal(plan.developmental.execution_status, "queued_for_coming_soon_expert");
-    assert.equal(plan.line.execution_status, "queued_for_coming_soon_expert");
+    assert.equal(plan.developmental.execution_status, "ready_for_execute_expert");
+    assert.equal(plan.line.execution_status, "ready_for_execute_expert");
     assert.equal(plan.developmental.items[0]?.candidates.length, 1);
     assert.equal(plan.line.items[0]?.candidates[0]?.id, "cand-2");
     assert.equal(plan.retained_by_literary_agent.items[0]?.issue_id, "iss-market");

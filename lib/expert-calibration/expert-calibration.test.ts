@@ -583,22 +583,22 @@ describe("Expert Calibration Framework PR 3A", () => {
     assert.ok(MILITARY_EXPERT_CALIBRATION_SUITE.cases.some((c) => c.expected_contrary_evidence.length > 0));
   });
 
-  it("71 Military Expert remains draft", () => {
-    assert.equal(militaryExpertRuntimeDefinition().expert_version, "v1.0.0-draft");
+  it("71 Military Expert is certified runtime", () => {
+    assert.equal(militaryExpertRuntimeDefinition().expert_version, "v1.0.0-certified");
   });
 
-  it("72 Military Expert remains uncertified", () => {
-    assert.equal(militaryExpertRuntimeDefinition().enabled, false);
+  it("72 Military Expert runtime is enabled", () => {
+    assert.equal(militaryExpertRuntimeDefinition().enabled, true);
   });
 
-  it("73 runtime remains disabled", () => {
-    assert.equal(militaryExpertRuntimeDefinition().enabled, false);
-  });
-
-  it("74-76 UI/catalog unchanged", () => {
+  it("73 Psychologist remains Coming Soon; Military is Available", () => {
     const catalog = readFileSync(join(ROOT, "lib/expert-catalog.ts"), "utf8");
-    assert.match(catalog, /coming_soon|Coming Soon/i);
-    assert.doesNotMatch(readFileSync(join(ROOT, "lib/expert-team-selection.ts"), "utf8"), /military_expert.*selectionEnabled:\s*true/);
+    assert.match(catalog, /key: "psychologist"[\s\S]*?availability: "coming_soon"/);
+    assert.match(catalog, /key: "military_expert"[\s\S]*?availability: "available"/);
+    assert.match(
+      readFileSync(join(ROOT, "lib/expert-team-selection.ts"), "utf8"),
+      /isMilitaryExpertSelected/,
+    );
   });
 
   it("77 runExpertReview unchanged", () => {

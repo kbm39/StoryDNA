@@ -69,6 +69,11 @@ export default function ExecuteDevelopmentalEditorPanel({
 
       {result?.ok && (
         <div className="mt-4 space-y-3">
+          {result.persist_warning ? (
+            <p className="rounded-md border border-amber-300/70 bg-amber-50 px-3 py-2 text-sm text-amber-950">
+              {result.persist_warning}
+            </p>
+          ) : null}
 
           <dl className="grid gap-1 text-sm sm:grid-cols-2">
             <div>

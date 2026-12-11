@@ -35,6 +35,8 @@ export interface DevelopmentalEditorExecuteFindingView {
 
 export interface DevelopmentalEditorExecuteUiSuccess {
   ok: true;
+  /** Set when the review came back but could not be saved; findings are still shown. */
+  persist_warning?: string | null;
   banners: readonly string[];
   authoritative: false;
   published: boolean;

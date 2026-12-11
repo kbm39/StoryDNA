@@ -14,6 +14,7 @@ import {
   type LineEditorExecuteReviewScope,
 } from "@/experts/line-editor/execute-ui-constants.ts";
 import type { LineEditorExecuteUiResult } from "@/lib/line-editor-execute/types.ts";
+import FindingChoices, { type ChoosableFinding } from "./FindingChoices.tsx";
 
 const SCOPE_HELP: Record<LineEditorExecuteReviewScope, string> = {
   book: "Up to 2 CHAPTER headings (or truncated excerpt), hard-capped ≤ $2. Pick chapters or use the first two.",
@@ -338,50 +339,19 @@ export default function ExecuteLineEditorPanel({
             <p className="text-sm text-black/75 dark:text-white/75">{result.summary}</p>
           )}
 
-          {result.findings.length > 0 && (
+          {result.review?.findings?.length ? (
             <ol className="space-y-2">
-              {result.findings.map((finding) => (
-                <li
-                  key={finding.id}
-                  className="rounded-md border border-black/10 bg-black/[.02] p-3 text-sm dark:border-white/10 dark:bg-white/[.03]"
-                >
-                  <div className="mb-1 flex flex-wrap gap-1.5 text-[11px] text-black/55 dark:text-white/55">
-                    {finding.priority_rank != null && (
-                      <span className="rounded bg-accent/15 px-1.5 py-0.5 font-medium text-accent">
-                        #{finding.priority_rank}
-                      </span>
-                    )}
-                    <span className="rounded bg-black/[.06] px-1.5 py-0.5 dark:bg-white/10">
-                      {finding.issue_type}
-                    </span>
-                    {finding.severity && (
-                      <span className="rounded bg-black/[.06] px-1.5 py-0.5 dark:bg-white/10">
-                        {finding.severity}
-                      </span>
-                    )}
-                  </div>
-                  <p className="font-medium">{finding.observation}</p>
-                  {finding.recommendation && (
-                    <p className="mt-1 text-black/65 dark:text-white/65">
-                      {finding.recommendation}
-                    </p>
-                  )}
-                  {finding.suggested_alternatives.length > 0 && (
-                    <div className="mt-2">
-                      <p className="text-[11px] font-semibold uppercase tracking-wide text-black/50 dark:text-white/50">
-                        Suggested alternatives
-                      </p>
-                      <ul className="mt-1 list-disc space-y-1 pl-5 text-black/75 dark:text-white/75">
-                        {finding.suggested_alternatives.map((alternative) => (
-                          <li key={alternative}>{alternative}</li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
-                </li>
+              {result.review.findings.map((finding) => (
+                <FindingChoices
+                  key={finding.finding_id}
+                  manuscriptId={manuscriptId}
+                  expertKey="line_editor"
+                  finding={finding as ChoosableFinding}
+                  chapterLabel={null}
+                />
               ))}
             </ol>
-          )}
+          ) : null}
         </div>
       )}
     </div>

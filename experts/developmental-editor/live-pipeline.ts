@@ -17,6 +17,7 @@ import {
 } from "./contracts.ts";
 import {
   DEVELOPMENTAL_EDITOR_LIVE_CHAPTERS,
+  DEVELOPMENTAL_EDITOR_LIVE_WHOLE_BOOK_MAX_CHARS,
   DEVELOPMENTAL_EDITOR_LIVE_HARD_CAP_USD,
 } from "./live-constants.ts";
 import { extractFirstNChaptersOrTruncate } from "./live-hard-cap.ts";
@@ -72,6 +73,10 @@ export function excerptManuscriptForDevelopmentalEditorLive(
   manuscriptText: string,
   chapters = DEVELOPMENTAL_EDITOR_LIVE_CHAPTERS,
 ): string {
+  const whole = manuscriptText.trim();
+  if (whole.length > 0 && whole.length <= DEVELOPMENTAL_EDITOR_LIVE_WHOLE_BOOK_MAX_CHARS) {
+    return whole;
+  }
   return extractFirstNChaptersOrTruncate(manuscriptText, chapters);
 }
 

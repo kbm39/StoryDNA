@@ -16,7 +16,11 @@ import {
   isLineEditorSelected,
   isMilitaryExpertSelected,
   shouldStartLiteraryAgentWorkflow,
+  toggleExpertSelection,
 } from "@/lib/expert-team-selection.ts";
+import EditChoicesQueue from "./EditChoicesQueue";
+import EditorialOrderGuide, { type EditorialStepStatus } from "./EditorialOrderGuide";
+import WholeBookLineEditor from "./WholeBookLineEditor";
 import ExecuteDevelopmentalEditorPanel from "./ExecuteDevelopmentalEditorPanel";
 import ExecuteLibrarianPanel from "./ExecuteLibrarianPanel";
 import ExecuteLineEditorPanel from "./ExecuteLineEditorPanel";
@@ -30,12 +34,14 @@ export default function LiteraryAgentPublishingSection({
   generationStatus,
   workflowEnabled,
   initialActiveWorkflow,
+  stepStatus,
 }: {
   manuscriptId: string;
   hasReview: boolean;
   generationStatus: RevisionGenerationStatus;
   workflowEnabled: boolean;
   initialActiveWorkflow: WorkflowClientView | null;
+  stepStatus?: EditorialStepStatus;
 }) {
   const router = useRouter();
   const [selectedExperts, setSelectedExperts] = useState<SelectedExpertKeys>(() =>
@@ -47,8 +53,32 @@ export default function LiteraryAgentPublishingSection({
     !initialActiveWorkflow!.isTerminal &&
     ["queued", "preparing", "running", "waiting", "paused"].includes(initialActiveWorkflow!.status);
 
+  function openStep(key: "literary_agent" | "developmental_editor" | "line_editor") {
+    if (!selectedExperts.has(key)) {
+      setSelectedExperts(toggleExpertSelection(selectedExperts, key));
+    }
+    const anchor =
+      key === "developmental_editor"
+        ? "developmental-editor-execute"
+        : key === "line_editor"
+          ? "line-editor-whole-book"
+          : "expert-team-heading";
+    // Wait a frame so a newly selected panel has mounted before scrolling.
+    requestAnimationFrame(() =>
+      setTimeout(
+        () => document.getElementById(anchor)?.scrollIntoView({ behavior: "smooth", block: "start" }),
+        50,
+      ),
+    );
+  }
+
   return (
     <>
+      <EditorialOrderGuide
+        status={stepStatus ?? { literaryAgentDone: hasReview, developmentalEditorRuns: 0, lineEditorRuns: 0 }}
+        onOpenStep={openStep}
+      />
+      <EditChoicesQueue manuscriptId={manuscriptId} />
       <ExpertTeamSelector
         selectedExperts={selectedExperts}
         onSelectedExpertsChange={setSelectedExperts}
@@ -80,7 +110,10 @@ export default function LiteraryAgentPublishingSection({
         <ExecuteDevelopmentalEditorPanel manuscriptId={manuscriptId} />
       ) : null}
       {isLineEditorSelected(selectedExperts) ? (
-        <ExecuteLineEditorPanel manuscriptId={manuscriptId} />
+        <>
+          <WholeBookLineEditor manuscriptId={manuscriptId} />
+          <ExecuteLineEditorPanel manuscriptId={manuscriptId} />
+        </>
       ) : null}
       {isMilitaryExpertSelected(selectedExperts) ? (
         <ExecuteMilitaryExpertPanel manuscriptId={manuscriptId} />

@@ -3,13 +3,14 @@
  * Pure planning; the browser runner executes the jobs one at a time.
  *
  * Experts with a two-chapter limit per call (Line Editor, Humanizer, Military
- * Expert, Librarian) become one job per two chapters so they cover the whole
+ * Expert, Librarian) and the Archivist (a whole novel runs past the hosting
+ * time limit in one call) become one job per two chapters so they cover the whole
  * book. The others are one job each.
  */
 
 import type { TeamPlanStep } from "./team-plan.ts";
 
-export const BATCHED_EXPERTS = new Set(["line_editor", "humanizer", "military_expert", "librarian"]);
+export const BATCHED_EXPERTS = new Set(["line_editor", "humanizer", "military_expert", "librarian", "archivist"]);
 export const BATCH_CAP_USD = 2;
 
 export interface Chapter {

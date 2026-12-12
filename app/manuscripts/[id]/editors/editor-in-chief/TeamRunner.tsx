@@ -8,12 +8,12 @@ import { listHumanizerChapters, runHumanizerBatch } from "@/app/actions/humanize
 import { executeLibrarianAction, listLibrarianChaptersAction } from "@/app/actions/librarian-execute.ts";
 import { executeLineEditorAction, listLineEditorChaptersAction } from "@/app/actions/line-editor-execute.ts";
 import { executeMilitaryExpertAction, listMilitaryExpertChaptersAction } from "@/app/actions/military-expert-execute.ts";
-import { runArchivistForBible } from "@/app/actions/story-bible.ts";
+import { listArchivistChapters, runArchivistForBible } from "@/app/actions/story-bible.ts";
 import { DEVELOPMENTAL_EDITOR_EXECUTE_ACK } from "@/experts/developmental-editor/execute-ui-constants.ts";
 import { LIBRARIAN_EXECUTE_ACK } from "@/experts/librarian/execute-ui-constants.ts";
 import { LINE_EDITOR_EXECUTE_ACK } from "@/experts/line-editor/execute-ui-constants.ts";
 import { MILITARY_EXPERT_EXECUTE_ACK } from "@/experts/military-expert/execute-ui-constants.ts";
-import { canAffordJob, planTeamJobs, type Chapter, type TeamJob } from "@/lib/editor-in-chief/run-team.ts";
+import { BATCHED_EXPERTS, canAffordJob, planTeamJobs, type Chapter, type TeamJob } from "@/lib/editor-in-chief/run-team.ts";
 
 type JobState = { status: "waiting" | "running" | "done" | "failed" | "skipped"; note?: string; cost?: number };
 type Outcome = { ok: true; cost: number; note?: string } | { ok: false; error: string };
@@ -49,7 +49,9 @@ async function chaptersFor(manuscriptId: string, expertKey: string): Promise<Cha
         ? await listMilitaryExpertChaptersAction(manuscriptId)
         : expertKey === "librarian"
           ? await listLibrarianChaptersAction(manuscriptId)
-          : await listHumanizerChapters(manuscriptId);
+          : expertKey === "archivist"
+            ? await listArchivistChapters(manuscriptId)
+            : await listHumanizerChapters(manuscriptId);
   return res.ok ? res.chapters : [];
 }
 
@@ -67,7 +69,10 @@ async function runJob(manuscriptId: string, job: TeamJob): Promise<Outcome> {
         return r.ok ? { ok: true, cost: r.cost_usd ?? 0, note: r.persist_warning ?? undefined } : { ok: false, error: r.error_message };
       }
       case "archivist": {
-        const r = await runArchivistForBible(manuscriptId, true);
+        const r = await runArchivistForBible(manuscriptId, true, {
+          chapterIndices: job.chapter_indices.length ? job.chapter_indices : undefined,
+          replace: job.id.endsWith(":0") || job.id === "archivist",
+        });
         return r.ok
           ? { ok: true, cost: r.cost_usd ?? 0, note: `${r.proposed} continuity proposals for the story bible.` }
           : { ok: false, error: r.error };
@@ -115,7 +120,7 @@ export default function TeamRunner({ manuscriptId, saved }: { manuscriptId: stri
     setStatus("Getting the chapter list…");
     const chaptersByExpert: Record<string, Chapter[]> = {};
     for (const s of saved.plan.steps) {
-      if (["line_editor", "humanizer", "military_expert", "librarian"].includes(s.expert_key)) {
+      if (BATCHED_EXPERTS.has(s.expert_key)) {
         chaptersByExpert[s.expert_key] = await chaptersFor(manuscriptId, s.expert_key);
       }
     }

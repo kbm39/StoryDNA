@@ -8,6 +8,8 @@ import { isValidContentHash } from "@/lib/execute-expert/pin.ts";
 import { ARCHIVIST_DRAFT_EXPERT_VERSION_ID } from "@/lib/archivist-dry-run/types.ts";
 import { BIBLE_KINDS, type BibleEntry, type BibleKind } from "@/lib/story-bible/kinds.ts";
 import { proposalsFromArchivistReview } from "@/lib/story-bible/from-archivist.ts";
+import { mergeProposals } from "@/lib/story-bible/merge-proposals.ts";
+import { listLineEditorChapterHeadings } from "@/experts/line-editor/live-hard-cap.ts";
 
 export interface StoryBible {
   id: string;
@@ -173,8 +175,27 @@ export async function decideBibleEntry(manuscriptId: string, entryId: string, de
   return { ok: true as const };
 }
 
-/** Run the Archivist on the whole manuscript and add its findings as proposals. */
-export async function runArchivistForBible(manuscriptId: string, approved: boolean) {
+/** Chapter list for running the Archivist a few chapters at a time. */
+export async function listArchivistChapters(manuscriptId: string) {
+  const ctx = await getManuscriptReviewContext(manuscriptId);
+  if (!ctx?.extractedText?.trim()) return { ok: false as const, error: "This manuscript has no text." };
+  return {
+    ok: true as const,
+    chapters: listLineEditorChapterHeadings(ctx.extractedText).map((c) => ({ index: c.index, title: c.title })),
+  };
+}
+
+/**
+ * Run the Archivist and add its findings as proposals. A whole novel in one
+ * request runs past the hosting time limit, so callers pass a few chapters at
+ * a time; the first batch of a run passes replace=true to clear this book's
+ * earlier unreviewed proposals, and later batches merge into what is there.
+ */
+export async function runArchivistForBible(
+  manuscriptId: string,
+  approved: boolean,
+  opts: { chapterIndices?: number[]; replace?: boolean } = {},
+) {
   if (!approved) return { ok: false as const, error: "Approve the AI cost first." };
   const ensured = await ensureBible(manuscriptId);
   if (!ensured.ok) return ensured;
@@ -187,6 +208,13 @@ export async function runArchivistForBible(manuscriptId: string, approved: boole
   }
   const m = meta as { series_id?: string | null; series_order?: number | null };
   const supabase = getSupabaseAdmin();
+  let passage = ctx.extractedText;
+  if (opts.chapterIndices?.length) {
+    const wanted = new Set(opts.chapterIndices);
+    const picked = listLineEditorChapterHeadings(ctx.extractedText).filter((h) => wanted.has(h.index));
+    if (picked.length === 0) return { ok: false as const, error: "Those chapters were not found." };
+    passage = picked.map((h) => ctx.extractedText!.slice(h.start, h.end)).join("\n\n");
+  }
 
   let result;
   try {
@@ -198,7 +226,7 @@ export async function runArchivistForBible(manuscriptId: string, approved: boole
         manuscript_version_id: ctx.manuscriptVersionId,
         content_hash: ctx.contentHash!.trim(),
         mode: "live",
-        manuscript_text: ctx.extractedText,
+        manuscript_text: passage,
         series_id: m.series_id ?? null,
         series_order: m.series_order ?? null,
         prior_authoritative_manuscript_versions: [],
@@ -246,17 +274,37 @@ export async function runArchivistForBible(manuscriptId: string, approved: boole
     return { ok: false as const, error: (r.diagnostics ?? [])[0] ?? `The Archivist failed (${r.error_code ?? "unknown"}).` };
   }
 
-  // Replace this book's earlier unreviewed Archivist proposals, keep everything the author decided.
-  await supabase
+  // On a fresh run, clear this book's earlier unreviewed Archivist proposals;
+  // keep everything the author decided.
+  const replace = opts.replace ?? !opts.chapterIndices?.length;
+  if (replace) {
+    await supabase
+      .from("story_bible_entries")
+      .delete()
+      .eq("bible_id", ensured.bible.id)
+      .eq("status", "proposed")
+      .eq("source", "archivist")
+      .eq("source_manuscript_id", manuscriptId);
+  }
+  // Later batches often re-propose the same person or place: merge into the
+  // existing proposal instead of adding a duplicate.
+  const { data: existingRows } = await supabase
     .from("story_bible_entries")
-    .delete()
+    .select("id, kind, name, fields, evidence")
     .eq("bible_id", ensured.bible.id)
     .eq("status", "proposed")
     .eq("source", "archivist")
     .eq("source_manuscript_id", manuscriptId);
-  if (proposals.length > 0) {
+  const { updates, inserts } = mergeProposals(
+    (existingRows ?? []) as Array<{ id: string; kind: string; name: string; fields: Record<string, unknown>; evidence: Array<{ excerpt: string; locator?: string }> }>,
+    proposals,
+  );
+  for (const u of updates) {
+    await supabase.from("story_bible_entries").update({ fields: u.fields, evidence: u.evidence }).eq("id", u.id);
+  }
+  if (inserts.length > 0) {
     const { error } = await supabase.from("story_bible_entries").insert(
-      proposals.map((p) => ({
+      inserts.map((p) => ({
         bible_id: ensured.bible.id,
         kind: p.kind,
         name: p.name,

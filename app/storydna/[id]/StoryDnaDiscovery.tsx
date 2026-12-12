@@ -66,7 +66,7 @@ export default function StoryDnaDiscovery({
     runStoryDnaDiscovery(manuscriptId).then((r) => {
       setReading(false);
       if (!r.ok || !r.data) {
-        setError(r.error ?? "StoryDNA could not read this manuscript.");
+        setError(r.error ?? "Marginalia House could not read this manuscript.");
         return;
       }
       setData(r.data);
@@ -89,7 +89,7 @@ export default function StoryDnaDiscovery({
     });
   }
 
-  const headline = cardShown ? "Story DNA extracted" : "Reading manuscript…";
+  const headline = cardShown ? "Story profile ready" : "Reading manuscript…";
 
   return (
     <div className="space-y-8">
@@ -172,7 +172,7 @@ export default function StoryDnaDiscovery({
 
         return (
         <div className="animate-[fadeIn_0.6s_ease] space-y-5">
-          {/* StoryDNA Understanding Report — above the protagonist card */}
+          {/* Marginalia House Understanding Report — above the protagonist card */}
           <UnderstandingReport
             manuscriptId={manuscriptId}
             data={data}
@@ -196,7 +196,7 @@ export default function StoryDnaDiscovery({
 
             <div className="mt-5 rounded-xl border border-black/5 bg-white/50 p-4 dark:border-white/10 dark:bg-white/[.03]">
               <p className="mb-2 font-sans text-xs font-semibold uppercase tracking-wide text-black/45 dark:text-white/45">
-                Why StoryDNA believes {first} is the protagonist
+                Why Marginalia House believes {first} is the protagonist
               </p>
               <ul className="space-y-1.5 text-sm leading-relaxed text-black/75 dark:text-white/75">
                 {bullets.map((b, i) => (
@@ -211,7 +211,7 @@ export default function StoryDnaDiscovery({
             {/* Confidence, shown separately beneath */}
             <div className="mt-4 max-w-xs">
               <div className="mb-1 flex items-center justify-between text-xs text-black/55 dark:text-white/55">
-                <span>StoryDNA confidence</span>
+                <span>Marginalia House confidence</span>
                 <span className="font-semibold tabular-nums text-accent">{pct}%</span>
               </div>
               <div className="h-1.5 w-full overflow-hidden rounded-full bg-black/10 dark:bg-white/10">
@@ -238,7 +238,7 @@ export default function StoryDnaDiscovery({
             <div className="animate-[fadeIn_0.4s_ease] rounded-2xl border border-black/10 bg-paper p-6 shadow-sm dark:border-white/15 dark:bg-white/5">
               <div className="mb-4 flex items-center gap-2">
                 <span className="font-sans text-xs font-semibold uppercase tracking-[0.18em] text-accent">
-                  StoryDNA Interview
+                  Marginalia House Interview
                 </span>
                 <span className="text-xs text-black/40 dark:text-white/40">Question 1</span>
               </div>

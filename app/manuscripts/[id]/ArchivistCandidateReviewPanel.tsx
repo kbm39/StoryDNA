@@ -52,7 +52,7 @@ function FindingCard({ finding }: { finding: PresentedCandidateFinding }) {
       </div>
       <div className="mt-4 space-y-2 text-sm leading-relaxed">
         <p>
-          <span className="font-semibold">Why StoryDNA thinks this may conflict: </span>
+          <span className="font-semibold">Why Marginalia House thinks this may conflict: </span>
           {finding.explanation}
         </p>
         <p>
@@ -66,18 +66,18 @@ function FindingCard({ finding }: { finding: PresentedCandidateFinding }) {
       </div>
       {finding.classification_changed ? (
         <details className="mt-4 rounded-md border border-black/10 bg-white/60 p-3 text-sm dark:border-white/15 dark:bg-black/20">
-          <summary className="cursor-pointer font-medium">Why did StoryDNA change this?</summary>
+          <summary className="cursor-pointer font-medium">Why did Marginalia House change this?</summary>
           <dl className="mt-2 space-y-1">
             <div>
               <dt className="text-black/50 dark:text-white/50">Model assessment</dt>
               <dd>{finding.model_classification_label}</dd>
             </div>
             <div>
-              <dt className="text-black/50 dark:text-white/50">StoryDNA final assessment</dt>
+              <dt className="text-black/50 dark:text-white/50">Marginalia House final assessment</dt>
               <dd>{finding.final_classification_label}</dd>
             </div>
             <div>
-              <dt className="text-black/50 dark:text-white/50">Why StoryDNA changed it</dt>
+              <dt className="text-black/50 dark:text-white/50">Why Marginalia House changed it</dt>
               <dd>{finding.classification_adjustment_reason}</dd>
             </div>
           </dl>
@@ -170,7 +170,7 @@ export default function ArchivistCandidateReviewPanel({
         </div>
       </div>
       <p className="mt-3 text-sm text-black/65 dark:text-white/65">
-        Zero confirmed does not mean the manuscript has no continuity issues. StoryDNA requires
+        Zero confirmed does not mean the manuscript has no continuity issues. Marginalia House requires
         verified evidence and sufficient identity/temporal support before calling a contradiction
         confirmed.
       </p>

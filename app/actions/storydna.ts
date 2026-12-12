@@ -27,7 +27,7 @@ export interface SaveAnswerResult {
 }
 
 /**
- * Run StoryDNA discovery for a manuscript and persist it. Prefers Claude (it
+ * Run Marginalia House discovery for a manuscript and persist it. Prefers Claude (it
  * reads the whole novel in one context, which matters for protagonist ID);
  * falls back to OpenAI. Idempotent-ish: re-running replaces the stored DNA.
  */
@@ -75,13 +75,13 @@ export async function runStoryDnaDiscovery(manuscriptId: string): Promise<Discov
     },
     { onConflict: "manuscript_id" },
   );
-  if (error) return { ok: false, error: `Saving StoryDNA failed: ${error.message}` };
+  if (error) return { ok: false, error: `Saving Marginalia House failed: ${error.message}` };
 
   revalidatePath(`/storydna/${manuscriptId}`);
   return { ok: true, data };
 }
 
-/** Store an interview answer in StoryDNA's persistent memory. */
+/** Store an interview answer in Marginalia House's persistent memory. */
 export async function saveInterviewAnswer(
   manuscriptId: string,
   input: {
@@ -140,7 +140,7 @@ export async function alignConclusion(
   payload: AlignPayload = {},
 ): Promise<AlignResult> {
   const dna = await getStoryDna(manuscriptId);
-  if (!dna) return { ok: false, error: "No StoryDNA analysis found." };
+  if (!dna) return { ok: false, error: "No Marginalia House analysis found." };
 
   const data = dna.data;
   const now = new Date().toISOString();
@@ -178,7 +178,7 @@ export async function alignConclusion(
   return { ok: true, alignmentStatus };
 }
 
-/** Store the author's overall "Did StoryDNA understand your story?" answer. */
+/** Store the author's overall "Did Marginalia House understand your story?" answer. */
 export async function saveUnderstandingFeedback(
   manuscriptId: string,
   feedback: "yes" | "mostly" | "no",

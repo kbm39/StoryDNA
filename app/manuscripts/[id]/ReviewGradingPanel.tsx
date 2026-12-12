@@ -154,7 +154,7 @@ export function ReviewGradingPanel({
         </div>
         <p className="mt-2 text-xs text-black/60 dark:text-white/60">
           This review predates structured rubric grading. Any letter grade in the memo prose is not
-          calculated or validated by StoryDNA. Regenerate the Literary Agent review to receive a
+          calculated or validated by Marginalia House. Regenerate the Literary Agent review to receive a
           verified grade.
         </p>
       </div>
@@ -222,7 +222,7 @@ export function ReviewGradingPanel({
       <dl className="grid grid-cols-1 gap-x-4 gap-y-1 text-xs sm:grid-cols-2">
         {review.canonical_word_count != null && (
           <div>
-            <dt className="inline text-black/45 dark:text-white/45">StoryDNA analytical count: </dt>
+            <dt className="inline text-black/45 dark:text-white/45">Marginalia House analytical count: </dt>
             <dd className="inline font-medium">{review.canonical_word_count.toLocaleString()} words</dd>
           </div>
         )}

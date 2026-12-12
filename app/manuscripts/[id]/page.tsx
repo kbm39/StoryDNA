@@ -197,7 +197,7 @@ function TransparencyHeader({ meta }: { meta: ReviewMeta }) {
         </span>
       </div>
       <p className="mb-2 text-[10px] font-medium uppercase tracking-[0.12em] text-black/35 dark:text-white/35">
-        Reviewed under StoryDNA Constitution v{meta.constitution_version}
+        Reviewed under Marginalia House Constitution v{meta.constitution_version}
       </p>
       <dl className="grid grid-cols-1 gap-x-4 gap-y-1 sm:grid-cols-2">
         <MetaRow k="Reviewer" v={meta.reviewer} />

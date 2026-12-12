@@ -128,8 +128,8 @@ export default async function StoryDnaPage({
       <main className="mx-auto w-full max-w-3xl flex-1 px-6 py-12">
         {nav}
         <header className="mb-8">
-          <p className="font-sans text-xs font-semibold uppercase tracking-[0.2em] text-accent">StoryDNA</p>
-          <h1 className="mt-1 text-3xl font-semibold tracking-tight">Tell StoryDNA About This Manuscript</h1>
+          <p className="font-sans text-xs font-semibold uppercase tracking-[0.2em] text-accent">Marginalia House</p>
+          <h1 className="mt-1 text-3xl font-semibold tracking-tight">Tell Marginalia House About This Manuscript</h1>
         </header>
         <ManuscriptIntake
           manuscriptId={id}

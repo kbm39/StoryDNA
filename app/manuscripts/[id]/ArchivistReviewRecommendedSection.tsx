@@ -49,7 +49,7 @@ function PassageActions({
         {label}
       </p>
       {reviewState === "needs_fix" ? (
-        <p className="mt-1 text-sm">Marked as needs fix. StoryDNA will keep this passage for later editorial work.</p>
+        <p className="mt-1 text-sm">Marked as needs fix. Marginalia House will keep this passage for later editorial work.</p>
       ) : null}
       {reviewState === "not_an_issue" ? (
         <p className="mt-1 text-sm">Marked as not an issue for this passage.</p>
@@ -187,7 +187,7 @@ export default function ArchivistReviewRecommendedSection({
         </span>
       </div>
       <p className="mt-3 text-sm leading-relaxed text-black/70 dark:text-white/70">
-        StoryDNA noticed these verified passages but cannot decide them from the
+        Marginalia House noticed these verified passages but cannot decide them from the
         manuscript evidence. You can mark each passage separately. Your choice does
         not change the book or accepted canon.
       </p>

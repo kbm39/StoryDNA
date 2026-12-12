@@ -123,7 +123,7 @@ export default function PublishingWorkflowCard({
 
       {isActive && (
         <p className="mt-3 text-sm text-black/75 dark:text-white/75">
-          You can leave this page — StoryDNA will keep working and save your results here.
+          You can leave this page — Marginalia House will keep working and save your results here.
         </p>
       )}
 

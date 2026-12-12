@@ -64,7 +64,7 @@ const OBJECTIVE: Opt<ReviewObjective>[] = [
   { value: "dialogue", label: "Dialogue improvement" },
   { value: "reality_check", label: "Reality checking" },
   { value: "final_proof", label: "Final proof" },
-  { value: "knowledge_only", label: "Build StoryDNA knowledge only" },
+  { value: "knowledge_only", label: "Build Marginalia House knowledge only" },
 ];
 const OPTIMIZATION: Opt<Optimization>[] = [
   { value: "best_book", label: "Best possible book" },
@@ -278,7 +278,7 @@ export default function ManuscriptIntake({
       <div className="rounded-2xl border border-accent/25 bg-gradient-to-br from-accent/[.07] via-paper to-paper p-6 shadow-md dark:from-accent/[.12] dark:via-white/5 dark:to-white/5">
         <div className="mb-4 flex items-center justify-between gap-2">
           <p className="font-sans text-xs font-semibold uppercase tracking-[0.18em] text-accent">
-            StoryDNA · situating your manuscript
+            Marginalia House · situating your manuscript
           </p>
           {idx > 0 && step.id !== "summary" && (
             <button type="button" onClick={back} className="text-xs text-black/50 hover:text-accent dark:text-white/50">
@@ -312,7 +312,7 @@ export default function ManuscriptIntake({
           <Question prompt="Which series does it belong to?">
             {series.length === 0 ? (
               <p className="text-sm text-black/55 dark:text-white/55">
-                No StoryDNA series yet — go back and choose “The beginning of a new series.”
+                No Marginalia House series yet — go back and choose “The beginning of a new series.”
               </p>
             ) : (
               <div className="space-y-2">
@@ -496,7 +496,7 @@ export default function ManuscriptIntake({
               {reviewers.length ? reviewers.map((r) => <li key={r}>{r}</li>) : <li>To be determined after reading</li>}
             </ul>
             <p className="mt-2 text-[11px] italic text-black/45 dark:text-white/45">
-              Preliminary — based on your answers only. Confirmed after StoryDNA reads the manuscript.
+              Preliminary — based on your answers only. Confirmed after Marginalia House reads the manuscript.
             </p>
           </div>
         )}
@@ -520,7 +520,7 @@ export default function ManuscriptIntake({
             disabled={saving}
             className="rounded-xl bg-accent px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-accent-hover disabled:opacity-60"
           >
-            {saving ? "Starting…" : "Begin StoryDNA Analysis"}
+            {saving ? "Starting…" : "Begin Marginalia House Analysis"}
           </button>
           <button type="button" onClick={back} className="text-sm text-black/50 hover:underline dark:text-white/50">
             ← Edit answers

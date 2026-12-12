@@ -31,7 +31,7 @@ export default function UploadForm() {
   const [dragging, setDragging] = useState(false);
   const [dropError, setDropError] = useState<string | null>(null);
 
-  // On success, jump straight into StoryDNA discovery (this unmounts the form).
+  // On success, jump straight into Marginalia House discovery (this unmounts the form).
   useEffect(() => {
     if (state.ok && state.id) router.push(`/storydna/${state.id}`);
   }, [state.ok, state.id, router]);

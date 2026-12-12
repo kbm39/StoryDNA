@@ -78,15 +78,30 @@ async function runJob(manuscriptId: string, job: TeamJob): Promise<Outcome> {
           : { ok: false, error: r.error };
       }
       case "line_editor": {
-        const r = await executeLineEditorAction(manuscriptId, "chapter", LINE_EDITOR_EXECUTE_ACK, job.chapter_indices);
+        const r = await executeLineEditorAction(
+          manuscriptId,
+          job.chapter_indices.length ? "chapter" : "book",
+          LINE_EDITOR_EXECUTE_ACK,
+          job.chapter_indices.length ? job.chapter_indices : undefined,
+        );
         return r.ok ? { ok: true, cost: r.cost_usd ?? 0 } : { ok: false, error: r.error_message };
       }
       case "military_expert": {
-        const r = await executeMilitaryExpertAction(manuscriptId, "chapter", MILITARY_EXPERT_EXECUTE_ACK, job.chapter_indices);
+        const r = await executeMilitaryExpertAction(
+          manuscriptId,
+          job.chapter_indices.length ? "chapter" : "book",
+          MILITARY_EXPERT_EXECUTE_ACK,
+          job.chapter_indices.length ? job.chapter_indices : undefined,
+        );
         return r.ok ? { ok: true, cost: r.cost_usd ?? 0 } : { ok: false, error: r.error_message };
       }
       case "librarian": {
-        const r = await executeLibrarianAction(manuscriptId, "chapter", LIBRARIAN_EXECUTE_ACK, job.chapter_indices);
+        const r = await executeLibrarianAction(
+          manuscriptId,
+          job.chapter_indices.length ? "chapter" : "book",
+          LIBRARIAN_EXECUTE_ACK,
+          job.chapter_indices.length ? job.chapter_indices : undefined,
+        );
         return r.ok ? { ok: true, cost: r.cost_usd ?? 0 } : { ok: false, error: r.error_message };
       }
       case "humanizer": {

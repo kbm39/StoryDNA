@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import {
   executeMilitaryExpertAction,
@@ -40,6 +41,7 @@ export default function ExecuteMilitaryExpertPanel({
   const [selectedChapterIndices, setSelectedChapterIndices] = useState<number[]>([]);
   const [result, setResult] = useState<MilitaryExpertExecuteUiResult | null>(null);
   const [pending, startTransition] = useTransition();
+  const router = useRouter();
 
   useEffect(() => {
     let cancelled = false;
@@ -117,6 +119,7 @@ export default function ExecuteMilitaryExpertPanel({
         selectedChapterIndices,
       );
       setResult(next);
+      if (next.ok && next.published) router.refresh();
     });
   }
 
@@ -318,41 +321,7 @@ export default function ExecuteMilitaryExpertPanel({
           )}
 
           {result.findings.length > 0 && (
-            <ol className="space-y-2">
-              {result.findings.map((finding) => (
-                <li
-                  key={finding.id}
-                  className="rounded-md border border-black/10 bg-black/[.02] p-3 text-sm dark:border-white/10 dark:bg-white/[.03]"
-                >
-                  <div className="mb-1 flex flex-wrap gap-1.5 text-[11px] text-black/55 dark:text-white/55">
-                    <span className="rounded bg-black/[.06] px-1.5 py-0.5 dark:bg-white/10">
-                      {finding.category}
-                    </span>
-                    {finding.realism_status && (
-                      <span className="rounded bg-black/[.06] px-1.5 py-0.5 dark:bg-white/10">
-                        {finding.realism_status}
-                      </span>
-                    )}
-                    {finding.severity && (
-                      <span className="rounded bg-black/[.06] px-1.5 py-0.5 dark:bg-white/10">
-                        {finding.severity}
-                      </span>
-                    )}
-                  </div>
-                  <p className="font-medium">{finding.observation}</p>
-                  {finding.recommendation && (
-                    <p className="mt-1 text-black/65 dark:text-white/65">
-                      {finding.recommendation}
-                    </p>
-                  )}
-                  {finding.operational_impact && (
-                    <p className="mt-1 text-xs text-black/55 dark:text-white/55">
-                      Operational impact: {finding.operational_impact}
-                    </p>
-                  )}
-                </li>
-              ))}
-            </ol>
+            <p className="text-sm">The findings, with their passages and proposed fixes, are saved below.</p>
           )}
         </div>
       )}

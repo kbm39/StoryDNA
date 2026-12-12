@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import {
   executeLibrarianAction,
@@ -40,6 +41,7 @@ export default function ExecuteLibrarianPanel({
   const [selectedChapterIndices, setSelectedChapterIndices] = useState<number[]>([]);
   const [result, setResult] = useState<LibrarianExecuteUiResult | null>(null);
   const [pending, startTransition] = useTransition();
+  const router = useRouter();
 
   useEffect(() => {
     let cancelled = false;
@@ -117,6 +119,7 @@ export default function ExecuteLibrarianPanel({
         selectedChapterIndices,
       );
       setResult(next);
+      if (next.ok && next.published) router.refresh();
     });
   }
 
@@ -318,41 +321,7 @@ export default function ExecuteLibrarianPanel({
           )}
 
           {result.findings.length > 0 && (
-            <ol className="space-y-2">
-              {result.findings.map((finding) => (
-                <li
-                  key={finding.id}
-                  className="rounded-md border border-black/10 bg-black/[.02] p-3 text-sm dark:border-white/10 dark:bg-white/[.03]"
-                >
-                  <div className="mb-1 flex flex-wrap gap-1.5 text-[11px] text-black/55 dark:text-white/55">
-                    <span className="rounded bg-black/[.06] px-1.5 py-0.5 dark:bg-white/10">
-                      {finding.category}
-                    </span>
-                    {finding.accuracy_status && (
-                      <span className="rounded bg-black/[.06] px-1.5 py-0.5 dark:bg-white/10">
-                        {finding.accuracy_status}
-                      </span>
-                    )}
-                    {finding.severity && (
-                      <span className="rounded bg-black/[.06] px-1.5 py-0.5 dark:bg-white/10">
-                        {finding.severity}
-                      </span>
-                    )}
-                  </div>
-                  <p className="font-medium">{finding.observation}</p>
-                  {finding.recommendation && (
-                    <p className="mt-1 text-black/65 dark:text-white/65">
-                      {finding.recommendation}
-                    </p>
-                  )}
-                  {finding.research_impact && (
-                    <p className="mt-1 text-xs text-black/55 dark:text-white/55">
-                      Research impact: {finding.research_impact}
-                    </p>
-                  )}
-                </li>
-              ))}
-            </ol>
+            <p className="text-sm">The findings, with their passages and proposed fixes, are saved below.</p>
           )}
         </div>
       )}

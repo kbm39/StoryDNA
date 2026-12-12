@@ -17,6 +17,7 @@ const EXPERT_ROLES: Record<string, string> = {
   line_editor: "Line Editor, who owns sentences, rhythm and dialogue",
   humanizer: "Humanizer, who removes writing that sounds machine-made",
   military_expert: "Military Expert, who owns military realism and terminology",
+  medical_expert: "Medical Expert, an emergency physician and former combat medic who owns medical realism",
   librarian: "Librarian, who owns real-world facts",
   archivist: "Archivist, who owns series continuity",
 };

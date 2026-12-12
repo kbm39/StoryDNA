@@ -63,6 +63,14 @@ export const EXPERT_ROSTER: RosterExpert[] = [
     costUsd: 2,
   },
   {
+    key: "medical_expert",
+    name: "Medical Expert",
+    path: "medical-expert",
+    does: "Medical realism: wounds, blood loss, field and hospital care, drugs, recovery times, death and forensics, with an injury tracker across chapters. Only useful when the book has injuries, illness or medical scenes.",
+    costModel: "per_two_chapters",
+    costUsd: 2,
+  },
+  {
     key: "librarian",
     name: "Librarian",
     path: "librarian",

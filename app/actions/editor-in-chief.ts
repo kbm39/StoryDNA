@@ -39,25 +39,23 @@ function resolveModel(): string {
 /** Which experts already have saved work on this book, and on which draft. */
 async function loadPriorRuns(manuscriptId: string, currentVersionId: string | null): Promise<PriorRun[]> {
   const supabase = getSupabaseAdmin();
-  const sources: Array<{ key: string; table: string; versioned: boolean }> = [
+  const sources: Array<{ key: string; table: string; versioned: boolean; expertKey?: string }> = [
     { key: "literary_agent", table: "reviews", versioned: true },
     { key: "developmental_editor", table: "developmental_editor_draft_reviews", versioned: true },
     { key: "line_editor", table: "line_editor_draft_reviews", versioned: true },
     { key: "military_expert", table: "military_expert_draft_reviews", versioned: true },
     { key: "librarian", table: "librarian_draft_reviews", versioned: true },
     { key: "humanizer", table: "humanizer_passes", versioned: true },
+    { key: "medical_expert", table: "expert_passes", versioned: true, expertKey: "medical_expert" },
     { key: "archivist", table: "archivist_runs", versioned: false },
   ];
   const out: PriorRun[] = [];
   await Promise.all(
     sources.map(async (s) => {
       const cols = s.versioned ? "created_at, manuscript_version_id" : "created_at";
-      const { data, error } = await supabase
-        .from(s.table)
-        .select(cols)
-        .eq("manuscript_id", manuscriptId)
-        .order("created_at", { ascending: false })
-        .limit(200);
+      let query = supabase.from(s.table).select(cols).eq("manuscript_id", manuscriptId);
+      if (s.expertKey) query = query.eq("expert_key", s.expertKey);
+      const { data, error } = await query.order("created_at", { ascending: false }).limit(200);
       if (error || !data?.length) return;
       const rows = data as unknown as Array<{ created_at: string; manuscript_version_id?: string | null }>;
       out.push({

@@ -5,6 +5,7 @@ import type { SavedTeamPlan } from "@/app/actions/editor-in-chief.ts";
 import { executeDevelopmentalEditorAction } from "@/app/actions/developmental-editor-execute.ts";
 import { startLiteraryAgentPublishingWorkflow } from "@/app/actions/editorial-workflows.ts";
 import { listHumanizerChapters, runHumanizerBatch } from "@/app/actions/humanizer.ts";
+import { listMedicalChapters, runMedicalBatch } from "@/app/actions/medical-expert.ts";
 import { executeLibrarianAction, listLibrarianChaptersAction } from "@/app/actions/librarian-execute.ts";
 import { executeLineEditorAction, listLineEditorChaptersAction } from "@/app/actions/line-editor-execute.ts";
 import { executeMilitaryExpertAction, listMilitaryExpertChaptersAction } from "@/app/actions/military-expert-execute.ts";
@@ -51,7 +52,9 @@ async function chaptersFor(manuscriptId: string, expertKey: string): Promise<Cha
           ? await listLibrarianChaptersAction(manuscriptId)
           : expertKey === "archivist"
             ? await listArchivistChapters(manuscriptId)
-            : await listHumanizerChapters(manuscriptId);
+            : expertKey === "medical_expert"
+              ? await listMedicalChapters(manuscriptId)
+              : await listHumanizerChapters(manuscriptId);
   return res.ok ? res.chapters : [];
 }
 
@@ -106,6 +109,10 @@ async function runJob(manuscriptId: string, job: TeamJob): Promise<Outcome> {
       }
       case "humanizer": {
         const r = await runHumanizerBatch(manuscriptId, job.chapter_indices, job.label);
+        return r.ok ? { ok: true, cost: r.pass.cost_usd ?? 0, note: `${r.pass.findings.length} proposed fixes.` } : { ok: false, error: r.error };
+      }
+      case "medical_expert": {
+        const r = await runMedicalBatch(manuscriptId, job.chapter_indices, job.label);
         return r.ok ? { ok: true, cost: r.pass.cost_usd ?? 0, note: `${r.pass.findings.length} proposed fixes.` } : { ok: false, error: r.error };
       }
       default:

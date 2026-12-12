@@ -33,3 +33,10 @@ test("budget check leaves room for one more job's cap", () => {
   assert.equal(canAffordJob(7.5, 10), true);
   assert.equal(canAffordJob(8.5, 10), false);
 });
+
+test("the Medical Expert runs two chapters at a time", () => {
+  const chapters = [0, 1, 2].map((i) => ({ index: i, title: `Chapter ${i + 1}` }));
+  const jobs = planTeamJobs([step("medical_expert", "Medical Expert", 1)], { medical_expert: chapters });
+  assert.deepEqual(jobs.map((j) => j.id), ["medical_expert:0", "medical_expert:1"]);
+  assert.deepEqual(jobs[1]!.chapter_indices, [2]);
+});

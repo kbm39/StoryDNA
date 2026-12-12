@@ -30,7 +30,7 @@ function Finding({ f, manuscriptId, note }: { f: ExpertFinding; manuscriptId: st
       <div>
         <p className="mb-1 text-xs text-black/55">{f.expert}{note ? `. ${note}` : ""}</p>
         <ul>
-          <FindingChoices manuscriptId={manuscriptId} expertKey={f.expert_key} finding={toChoosable(f)} chapterLabel={f.locator} />
+          <FindingChoices manuscriptId={manuscriptId} expertKey={f.expert_key} finding={toChoosable(f)} chapterLabel={f.locator} countRaises={false} />
         </ul>
       </div>
     );

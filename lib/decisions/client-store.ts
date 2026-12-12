@@ -1,7 +1,7 @@
 "use client";
 
 import { listDecisionRecords } from "@/app/actions/decisions.ts";
-import { currentDecisions, type DecisionRecord } from "./decisions.ts";
+import { currentDecisions, raiseSightings, type DecisionRecord } from "./decisions.ts";
 
 /**
  * One fetch per manuscript per page view, shared by every finding card.
@@ -9,20 +9,39 @@ import { currentDecisions, type DecisionRecord } from "./decisions.ts";
  */
 export const DECISIONS_CHANGED_EVENT = "storydna:decisions-changed";
 
-const cache = new Map<string, Promise<Map<string, DecisionRecord>>>();
+interface DecisionState {
+  current: Map<string, DecisionRecord>;
+  sightings: Map<string, Set<string>>;
+}
 
-export function decisionsFor(manuscriptId: string): Promise<Map<string, DecisionRecord>> {
+const cache = new Map<string, Promise<DecisionState>>();
+
+export function decisionStateFor(manuscriptId: string): Promise<DecisionState> {
   let p = cache.get(manuscriptId);
   if (!p) {
-    p = listDecisionRecords(manuscriptId).then((res) => (res.ok ? currentDecisions(res.records) : new Map()));
+    p = listDecisionRecords(manuscriptId).then((res) =>
+      res.ok
+        ? { current: currentDecisions(res.records), sightings: raiseSightings(res.records) }
+        : { current: new Map(), sightings: new Map() },
+    );
     cache.set(manuscriptId, p);
   }
   return p;
 }
 
+export async function decisionsFor(manuscriptId: string): Promise<Map<string, DecisionRecord>> {
+  return (await decisionStateFor(manuscriptId)).current;
+}
+
 export async function rememberDecision(manuscriptId: string, record: DecisionRecord): Promise<void> {
-  const map = await decisionsFor(manuscriptId);
-  if (record.decision === "reopened") map.delete(record.finding_key);
-  else map.set(record.finding_key, record);
+  const state = await decisionStateFor(manuscriptId);
+  if (record.finding_id) {
+    if (!state.sightings.has(record.finding_key)) state.sightings.set(record.finding_key, new Set());
+    state.sightings.get(record.finding_key)!.add(`${record.expert_key}:${record.finding_id}`);
+  }
+  if (record.decision === "raised_again") {
+    // A sighting only; the current decision stands.
+  } else if (record.decision === "reopened") state.current.delete(record.finding_key);
+  else state.current.set(record.finding_key, record);
   window.dispatchEvent(new CustomEvent(DECISIONS_CHANGED_EVENT, { detail: { manuscriptId } }));
 }

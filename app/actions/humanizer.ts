@@ -16,7 +16,7 @@ import {
 import { getManuscriptMeta, getManuscriptReviewContext } from "@/lib/reviews.ts";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { loadCurrentDecisions } from "@/app/actions/decisions.ts";
-import { findingKey, settledLinesFromDecisions } from "@/lib/decisions/decisions.ts";
+import { findingKey, SETTLED_AGAINST, settledLinesFromDecisions } from "@/lib/decisions/decisions.ts";
 
 type Fail = { ok: false; error: string };
 
@@ -141,7 +141,7 @@ export async function runHumanizerBatch(
   const prefix = `h${Date.now().toString(36)}`;
   const findings = parseHumanizerFindings(raw, passage, prefix).filter((f) => {
     const d = decided.get(findingKey("humanizer", f.title, f.manuscript_evidence[0]?.excerpt));
-    return !d || (d.decision !== "rejected" && d.decision !== "deferred");
+    return !d || !SETTLED_AGAINST.includes(d.decision);
   });
   const { data, error } = await getSupabaseAdmin()
     .from("humanizer_passes")

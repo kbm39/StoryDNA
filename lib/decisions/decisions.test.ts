@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { currentDecisions, findingKey, settledLinesFromDecisions, type DecisionRecord } from "./decisions.ts";
+import { currentDecisions, findingKey, raiseSightings, settledLinesFromDecisions, type DecisionRecord } from "./decisions.ts";
 
 test("same quoted passage gives the same key across experts and quote styles", () => {
   const a = findingKey("line_editor", "Tag clutter", "He said, “Run now,”  and left.");
@@ -38,4 +38,20 @@ test("settled lines cover rejected and deferred only", () => {
   assert.equal(lines.length, 2);
   assert.match(lines[0]!, /rejected a change to "It wasn't fear\." \(reason: It's his voice\)/);
   assert.match(lines[1]!, /deferred a change to Act two sags/);
+});
+
+test("raised_again never changes the current decision, and sightings count distinct findings", () => {
+  const recs = [
+    rec("k", "rejected", "2026-12-01T00:00:00Z", { finding_id: "F1" }),
+    rec("k", "raised_again", "2026-12-05T00:00:00Z", { finding_id: "F7" }),
+    rec("k", "raised_again", "2026-12-06T00:00:00Z", { finding_id: "F7" }),
+    rec("k", "raised_again", "2026-12-07T00:00:00Z", { finding_id: "h9-2" }),
+  ];
+  assert.equal(currentDecisions(recs).get("k")!.decision, "rejected");
+  assert.equal(raiseSightings(recs).get("k")!.size, 3);
+});
+
+test("suppressed points tell experts never to raise them", () => {
+  const lines = settledLinesFromDecisions([rec("s", "suppressed", "x", { excerpt: "Not X. Y." })]);
+  assert.match(lines[0]!, /never to raise again any change to "Not X\. Y\."/);
 });

@@ -8,13 +8,13 @@ type Fail = { ok: false; error: string };
 
 const MIGRATION_HINT = "Database migration required. Apply supabase/migrations/0048_finding_decisions.sql.";
 const friendly = (m: string) => (m.includes("finding_decisions") ? MIGRATION_HINT : m);
-const DECISIONS: Decision[] = ["accepted", "accepted_modified", "rejected", "deferred", "reopened"];
+const DECISIONS: Decision[] = ["accepted", "accepted_modified", "rejected", "deferred", "reopened", "suppressed", "raised_again"];
 
 /** Every decision the author has made on this book, newest first. */
 export async function listDecisionRecords(manuscriptId: string): Promise<{ ok: true; records: DecisionRecord[] } | Fail> {
   const { data, error } = await getSupabaseAdmin()
     .from("finding_decisions")
-    .select("finding_key, expert_key, finding_title, excerpt, decision, chosen_text, note, created_at")
+    .select("finding_key, finding_id, expert_key, finding_title, excerpt, decision, chosen_text, note, created_at")
     .eq("manuscript_id", manuscriptId)
     .order("created_at", { ascending: false })
     .limit(5000);
@@ -56,7 +56,7 @@ export async function recordDecision(input: {
   const { data, error } = await getSupabaseAdmin()
     .from("finding_decisions")
     .insert(row)
-    .select("finding_key, expert_key, finding_title, excerpt, decision, chosen_text, note, created_at")
+    .select("finding_key, finding_id, expert_key, finding_title, excerpt, decision, chosen_text, note, created_at")
     .single();
   if (error) return { ok: false, error: friendly(error.message) };
   return { ok: true, record: data as DecisionRecord };

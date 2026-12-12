@@ -3,7 +3,20 @@
  * shared by the server and the browser.
  */
 
-export type Decision = "accepted" | "accepted_modified" | "rejected" | "deferred" | "reopened";
+export type Decision =
+  | "accepted"
+  | "accepted_modified"
+  | "rejected"
+  | "deferred"
+  | "reopened"
+  | "suppressed"
+  | "raised_again";
+
+/** Decisions that mean "the author does not want this change". */
+export const SETTLED_AGAINST: Decision[] = ["rejected", "deferred", "suppressed"];
+
+/** Show "Don't ask me again" once a settled point has been raised this many times. */
+export const DONT_ASK_AGAIN_AFTER_RAISES = 3;
 
 export const DECISION_LABELS: Record<Decision, string> = {
   accepted: "Accepted",
@@ -11,10 +24,13 @@ export const DECISION_LABELS: Record<Decision, string> = {
   rejected: "Rejected",
   deferred: "Deferred",
   reopened: "Reopened",
+  suppressed: "Don't ask me again",
+  raised_again: "Raised again",
 };
 
 export interface DecisionRecord {
   finding_key: string;
+  finding_id?: string | null;
   expert_key: string;
   finding_title: string | null;
   excerpt: string | null;
@@ -62,9 +78,24 @@ export function currentDecisions(records: DecisionRecord[]): Map<string, Decisio
   const out = new Map<string, DecisionRecord>();
   const seen = new Set<string>();
   for (const r of sorted) {
+    if (r.decision === "raised_again") continue;
     if (seen.has(r.finding_key)) continue;
     seen.add(r.finding_key);
     if (r.decision !== "reopened") out.set(r.finding_key, r);
+  }
+  return out;
+}
+
+/**
+ * How many times each point has been raised: the distinct expert findings
+ * (expert plus finding id) that carried it, across every logged record.
+ */
+export function raiseSightings(records: DecisionRecord[]): Map<string, Set<string>> {
+  const out = new Map<string, Set<string>>();
+  for (const r of records) {
+    if (!r.finding_id) continue;
+    if (!out.has(r.finding_key)) out.set(r.finding_key, new Set());
+    out.get(r.finding_key)!.add(`${r.expert_key}:${r.finding_id}`);
   }
   return out;
 }
@@ -73,9 +104,14 @@ export function currentDecisions(records: DecisionRecord[]): Map<string, Decisio
 export function settledLinesFromDecisions(decisions: Iterable<DecisionRecord>, max = 60): string[] {
   const lines: string[] = [];
   for (const d of decisions) {
-    if (d.decision !== "rejected" && d.decision !== "deferred") continue;
+    if (!SETTLED_AGAINST.includes(d.decision)) continue;
     const what = d.excerpt ? `"${d.excerpt.slice(0, 200)}"` : d.finding_title ?? "a finding";
-    const verb = d.decision === "rejected" ? "The author rejected a change to" : "The author deferred a change to";
+    const verb =
+      d.decision === "suppressed"
+        ? "The author said never to raise again any change to"
+        : d.decision === "rejected"
+          ? "The author rejected a change to"
+          : "The author deferred a change to";
     lines.push(`${verb} ${what}${d.note ? ` (reason: ${d.note.slice(0, 200)})` : ""}. Do not raise it again.`);
     if (lines.length >= max) break;
   }

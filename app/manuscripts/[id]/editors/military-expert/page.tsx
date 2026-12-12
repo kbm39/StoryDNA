@@ -1,5 +1,7 @@
 import ExecuteMilitaryExpertPanel from "../../ExecuteMilitaryExpertPanel";
 import SectionIntro from "../SectionIntro";
+import { SavedSpecialistReviews } from "../SavedReviews";
+import EditChoicesQueue from "../../EditChoicesQueue";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -13,6 +15,8 @@ export default async function MilitaryExpertPage({ params }: { params: Promise<{
         or the Developmental Editor flags something in this area.
       </SectionIntro>
       <ExecuteMilitaryExpertPanel manuscriptId={id} />
+      <SavedSpecialistReviews manuscriptId={id} table="military_expert_draft_reviews" expertKey="military_expert" title="Saved Military Expert findings" />
+      <EditChoicesQueue manuscriptId={id} />
     </div>
   );
 }

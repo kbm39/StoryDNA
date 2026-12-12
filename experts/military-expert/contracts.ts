@@ -157,6 +157,12 @@ export interface MilitaryExpertFinding {
   score_impact?: number;
   uncertainty_note?: string;
   source_requirements?: string;
+  /**
+   * Constitution Amendment 004: one or two drop-in rewrites of the quoted
+   * manuscript_evidence excerpt, or a single "Note: ..." line when the fix is
+   * research or a decision rather than new wording.
+   */
+  suggested_alternatives?: string[];
 }
 
 export interface MilitaryExpertCategoryAssessment {

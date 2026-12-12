@@ -1,5 +1,7 @@
 import ExecuteLibrarianPanel from "../../ExecuteLibrarianPanel";
 import SectionIntro from "../SectionIntro";
+import { SavedSpecialistReviews } from "../SavedReviews";
+import EditChoicesQueue from "../../EditChoicesQueue";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -13,6 +15,8 @@ export default async function LibrarianPage({ params }: { params: Promise<{ id: 
         check. Run it when a finding needs research.
       </SectionIntro>
       <ExecuteLibrarianPanel manuscriptId={id} />
+      <SavedSpecialistReviews manuscriptId={id} table="librarian_draft_reviews" expertKey="librarian" title="Saved Librarian findings" />
+      <EditChoicesQueue manuscriptId={id} />
     </div>
   );
 }

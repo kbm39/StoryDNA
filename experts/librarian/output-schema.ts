@@ -467,6 +467,9 @@ function parseFinding(raw: unknown, index: number, errors: string[]): LibrarianF
     score_impact: scoreImpact,
     uncertainty_note: str(record.uncertainty_note) || undefined,
     source_requirements: str(record.source_requirements) || undefined,
+    suggested_alternatives: strArray(record.suggested_alternatives)
+      .map((alt) => alt.replace(/\s*[\u2013\u2014]\s*/g, ", "))
+      .slice(0, 3),
   };
 }
 
@@ -748,6 +751,10 @@ export function librarianOutputSchemaPromptBlock(): string {
     "",
     "Finding object required fields:",
     "- finding_id, category, title, observation, manuscript_evidence[], confidence, severity, accuracy_status, research_impact, story_impact, recommendation, recommendation_type, preservation_note, author_challenge_allowed (true)",
+    "Proposed fixes (Constitution Amendment 004, required for every negative finding):",
+    "- suggested_alternatives: an array of one or two drop-in rewrites of exactly the text quoted in manuscript_evidence[0].excerpt, each fixing the problem while keeping the author's voice, tense and facts. Quote that excerpt verbatim from the manuscript so the rewrite can replace it.",
+    "- When the fix is research or an author decision rather than new wording, give one entry starting with \"Note: \" that says what to check or decide.",
+    "- The author never uses em dashes or en dashes; use commas, periods or semicolons in rewrites.",
     `Evidence excerpts must be <= ${LIBRARIAN_MAX_EVIDENCE_EXCERPT_WORDS} words.`,
     "Do not assign letter grades or school-style percentages.",
     "Do not claim personal specialist credentials or classified knowledge.",

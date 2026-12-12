@@ -137,3 +137,96 @@ export async function SavedLineEditorReviews({ manuscriptId }: { manuscriptId: s
     </section>
   );
 }
+
+const STATUS_WORDS: Record<string, string> = {
+  accurate: "accurate",
+  credible: "credible",
+  plausible_but_unusual: "plausible but unusual",
+  context_dependent: "depends on context",
+  likely_inaccurate: "likely inaccurate",
+  inaccurate: "inaccurate",
+  outside_expertise: "needs another specialist",
+  insufficient_evidence: "not enough to judge",
+};
+
+interface SpecialistFinding extends SavedFinding {
+  category?: string;
+  realism_status?: string;
+  accuracy_status?: string;
+  operational_impact?: string;
+  research_impact?: string;
+  preservation_note?: string;
+}
+
+/**
+ * Saved Military Expert or Librarian runs, newest first. Findings show in
+ * plain words with their quoted passage and choosable fixes (Amendment 004).
+ */
+export async function SavedSpecialistReviews({
+  manuscriptId,
+  table,
+  expertKey,
+  title,
+}: {
+  manuscriptId: string;
+  table: "military_expert_draft_reviews" | "librarian_draft_reviews";
+  expertKey: "military_expert" | "librarian";
+  title: string;
+}) {
+  const rows = await latest(table, manuscriptId, 20);
+  if (rows.length === 0) return null;
+  return (
+    <section className="mt-8">
+      <h3 className="text-xl">{title}</h3>
+      <p className="mt-0.5 text-sm text-muted">
+        {rows.length} saved {rows.length === 1 ? "run" : "runs"}. Newest first.
+      </p>
+      {rows.map((row) => {
+        const findings = (row.review_json?.findings ?? []) as SpecialistFinding[];
+        return (
+          <div key={row.id} className="mt-6">
+            <p className="text-sm font-medium">
+              Run saved {when(row.created_at)}, {findings.length} findings
+            </p>
+            {row.review_json?.summary && (
+              <p className="mt-1 max-w-[70ch] text-sm text-muted">{row.review_json.summary}</p>
+            )}
+            <ol className="mt-3 space-y-5">
+              {findings.map((f, i) => {
+                const status = f.realism_status ?? f.accuracy_status ?? "";
+                const label = [
+                  (f.category ?? "").replace(/_/g, " "),
+                  STATUS_WORDS[status] ?? status.replace(/_/g, " "),
+                ]
+                  .filter(Boolean)
+                  .join(", ");
+                const impact = f.operational_impact ?? f.research_impact;
+                const finding: ChoosableFinding = {
+                  finding_id: `${row.id}:${f.finding_id ?? i}`,
+                  title: f.title,
+                  observation: [f.observation, impact ? `Why it matters: ${impact}` : ""].filter(Boolean).join(" "),
+                  recommendation: [f.recommendation, f.preservation_note ? `Keep: ${f.preservation_note}` : ""]
+                    .filter(Boolean)
+                    .join(" "),
+                  severity: f.severity,
+                  issue_type: label || null,
+                  manuscript_evidence: f.manuscript_evidence ?? [],
+                  suggested_alternatives: f.suggested_alternatives ?? [],
+                };
+                return (
+                  <FindingChoices
+                    key={finding.finding_id}
+                    manuscriptId={manuscriptId}
+                    expertKey={expertKey}
+                    finding={finding}
+                    chapterLabel={f.manuscript_evidence?.[0]?.locator ?? null}
+                  />
+                );
+              })}
+            </ol>
+          </div>
+        );
+      })}
+    </section>
+  );
+}

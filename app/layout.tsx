@@ -22,7 +22,7 @@ const newsreader = Newsreader({
 });
 
 export const metadata: Metadata = {
-  title: "StoryDNA",
+  title: "Galleywright",
   description: "Review and revise novel manuscripts",
 };
 
@@ -56,7 +56,7 @@ export default async function RootLayout({
               href="/"
               className="font-serif text-xl font-medium tracking-tight hover:text-accent"
             >
-              StoryDNA
+              Galleywright
             </Link>
             <div className="flex items-center gap-4 text-sm">
               <Link href="/" className="text-black/55 hover:text-accent dark:text-white/55">

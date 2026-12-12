@@ -143,7 +143,7 @@ export default function RunAgentReviewButton({
     helperText =
       "Starts a Publishing Workflow, checks for author responses, then prepares your Literary Agent review in the background.";
   } else {
-    helperText = "Starts Literary Agent Publishing Workflow. You may leave this page while StoryDNA works.";
+    helperText = "Starts Literary Agent Publishing Workflow. You may leave this page while Galleywright works.";
   }
 
   const idleLabel = !hasLaunchableSelection

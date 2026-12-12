@@ -80,7 +80,7 @@ export function buildManuscriptNav(
       groups.push(g);
     }
     if (s.key === "synopsis") {
-      g.items.push({ key: "storydna", label: "Story DNA", href: `/storydna/${manuscriptId}` });
+      g.items.push({ key: "storydna", label: "Story profile", href: `/storydna/${manuscriptId}` });
     }
     g.items.push({
       key: `tool:${s.key}`,

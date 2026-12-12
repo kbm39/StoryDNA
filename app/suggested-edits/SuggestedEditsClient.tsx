@@ -469,7 +469,7 @@ export default function SuggestedEditsClient({
                 htmlFor="author-note"
                 className="mb-2 block font-serif text-[15px] text-black/60 dark:text-white/60"
               >
-                Optional note to StoryDNA
+                Optional note to Galleywright
               </label>
               <textarea
                 key={`author-note-${current.id}-${noteFieldKey}`}
@@ -546,7 +546,7 @@ function Greeting({ title }: { title: string }) {
   return (
     <header className="mb-10">
       <p className="font-sans text-xs font-semibold uppercase tracking-[0.2em] text-accent">
-        StoryDNA · Editorial Review
+        Galleywright · Editorial Review
       </p>
       <h1 className="mt-3 font-serif text-[26px] leading-snug text-black/90 dark:text-white/95">
         Let’s Strengthen <em>{title}</em>

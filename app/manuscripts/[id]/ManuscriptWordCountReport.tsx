@@ -20,7 +20,7 @@ export function ManuscriptWordCountReport({
     <div className="mt-2 max-w-xl rounded-lg border border-black/10 bg-black/[.02] px-3 py-2 text-xs dark:border-white/10 dark:bg-white/[.03]">
       <dl className="space-y-0.5">
         <div>
-          <dt className="inline text-black/45 dark:text-white/45">StoryDNA analytical count: </dt>
+          <dt className="inline text-black/45 dark:text-white/45">Galleywright analytical count: </dt>
           <dd className="inline font-medium tabular-nums text-black/75 dark:text-white/75">
             {report.canonicalWordCount.toLocaleString()}
           </dd>

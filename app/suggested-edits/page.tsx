@@ -55,7 +55,7 @@ async function ManuscriptPicker() {
     <main className="mx-auto w-full max-w-2xl flex-1 px-6 py-16">
       <header className="mb-10">
         <p className="font-sans text-xs font-semibold uppercase tracking-[0.2em] text-accent">
-          StoryDNA · Editorial Review
+          Galleywright · Editorial Review
         </p>
         <h1 className="mt-3 font-serif text-[26px] leading-snug text-black/90 dark:text-white/95">
           Suggested Edits

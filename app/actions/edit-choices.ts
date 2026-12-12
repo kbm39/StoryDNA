@@ -146,7 +146,7 @@ export async function exportTrackedChangesDocx(
     result = await applyTrackedEditsToDocx(
       Buffer.from(await blob.arrayBuffer()),
       listed.choices.map((c) => ({ id: c.id, before: c.before_text, after: c.after_text })),
-      { author: "StoryDNA" },
+      { author: "Galleywright" },
     );
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : String(e) };
@@ -157,7 +157,7 @@ export async function exportTrackedChangesDocx(
     .replace(/[^a-zA-Z0-9 ._-]/g, "_");
   return {
     ok: true,
-    filename: `${base} - StoryDNA tracked changes.docx`,
+    filename: `${base} - Galleywright tracked changes.docx`,
     base64: result.buffer.toString("base64"),
     appliedCount: result.applied.length,
     failed: result.failed.map((f) => byId.get(f.id)!).filter(Boolean),
@@ -222,7 +222,7 @@ export async function saveChoicesAsNewVersion(
   const versionNumber = ((last as { version_number?: number } | null)?.version_number ?? 0) + 1;
 
   const baseName = (manuscript.original_filename || `${manuscript.title || "manuscript"}.docx`).replace(/\.docx$/i, "");
-  const filename = `${baseName} (StoryDNA v${versionNumber}).docx`;
+  const filename = `${baseName} (Galleywright v${versionNumber}).docx`;
   const storagePath = `${manuscriptId}/v${versionNumber}-${filename.replace(/[^a-zA-Z0-9._-]/g, "_")}`;
   const { error: upErr } = await supabase.storage
     .from(MANUSCRIPTS_BUCKET)
@@ -235,7 +235,7 @@ export async function saveChoicesAsNewVersion(
     .insert({
       manuscript_id: manuscriptId,
       version_number: versionNumber,
-      label: `StoryDNA edits applied (${result.applied.length})`,
+      label: `Galleywright edits applied (${result.applied.length})`,
       source_filename: filename,
       storage_path: storagePath,
       file_size: result.buffer.length,

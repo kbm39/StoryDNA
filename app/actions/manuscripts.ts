@@ -13,7 +13,7 @@ export interface UploadState {
   ok: boolean;
   error?: string;
   message?: string;
-  /** Set on success so the client can jump into StoryDNA discovery. */
+  /** Set on success so the client can jump into Galleywright discovery. */
   id?: string;
 }
 

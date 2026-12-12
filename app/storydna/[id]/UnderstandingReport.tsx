@@ -89,7 +89,7 @@ function EvidenceReveal({ evidence }: { evidence: Evidence[] }) {
         onClick={() => setOpen((v) => !v)}
         className="text-xs font-medium text-accent hover:underline"
       >
-        {open ? "Hide supporting evidence" : "Why does StoryDNA believe this?"}
+        {open ? "Hide supporting evidence" : "Why does Galleywright believe this?"}
       </button>
       {open && (
         <ul className="mt-2 space-y-1.5">
@@ -247,9 +247,9 @@ export default function UnderstandingReport({
               rows={keyName === "emotional_promise" ? 4 : 3}
               placeholder={
                 editing?.response === "augmented"
-                  ? "What did StoryDNA miss? Add it here…"
+                  ? "What did Galleywright miss? Add it here…"
                   : editing?.response === "realigned"
-                    ? "Tell StoryDNA what you actually intended…"
+                    ? "Tell Galleywright what you actually intended…"
                     : "Refine the wording…"
               }
               className="w-full rounded-lg border border-black/15 bg-transparent p-2 text-sm outline-none focus:border-accent dark:border-white/20"
@@ -309,7 +309,7 @@ export default function UnderstandingReport({
         <section>
           <SectionHeading response={align.summary.response}>Story Summary</SectionHeading>
           <p className="mb-2 text-[11px] italic text-black/40 dark:text-white/40">
-            StoryDNA’s current interpretation.
+            Galleywright’s current interpretation.
           </p>
           <p className="text-sm leading-relaxed text-black/80 dark:text-white/80">{summaryText}</p>
           <div className="mt-2">
@@ -324,10 +324,10 @@ export default function UnderstandingReport({
         {/* What the story is about */}
         <section className="border-t border-black/5 pt-5 dark:border-white/10">
           <SectionHeading response={align.about.response}>
-            StoryDNA Believes Your Story Is About
+            Galleywright Believes Your Story Is About
           </SectionHeading>
           <p className="mb-2 text-[11px] italic text-black/40 dark:text-white/40">
-            StoryDNA’s current interpretation.
+            Galleywright’s current interpretation.
           </p>
           <p className="text-sm leading-relaxed text-black/80 dark:text-white/80">{aboutText}</p>
           <div className="mt-2">
@@ -338,9 +338,9 @@ export default function UnderstandingReport({
 
         {/* Themes */}
         <section className="border-t border-black/5 pt-5 dark:border-white/10">
-          <SectionHeading response={align.themes.response}>Themes StoryDNA Found</SectionHeading>
+          <SectionHeading response={align.themes.response}>Themes Galleywright Found</SectionHeading>
           <p className="mb-2 text-[11px] italic text-black/40 dark:text-white/40">
-            StoryDNA’s current interpretation.
+            Galleywright’s current interpretation.
           </p>
           <div className="flex flex-wrap gap-2">
             {themeNames.map((theme) => (
@@ -371,7 +371,7 @@ export default function UnderstandingReport({
         <section className="border-t border-black/5 pt-5 dark:border-white/10">
           <SectionHeading response={align.emotional_promise.response}>Emotional Promise</SectionHeading>
           <p className="mb-2 text-[11px] italic text-black/40 dark:text-white/40">
-            StoryDNA’s current interpretation.
+            Galleywright’s current interpretation.
           </p>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             {EMO_STAGES.map((stage) => (
@@ -392,10 +392,10 @@ export default function UnderstandingReport({
           {renderAlignmentBar("emotional_promise")}
         </section>
 
-        {/* StoryDNA Confidence — real, evidence-derived */}
+        {/* Galleywright Confidence — real, evidence-derived */}
         <section className="border-t border-black/5 pt-5 dark:border-white/10">
           <SectionHeading response={null}>
-            {allAligned ? "StoryDNA Confidence" : "Preliminary Confidence"}
+            {allAligned ? "Galleywright Confidence" : "Preliminary Confidence"}
           </SectionHeading>
           <div className="space-y-3">
             {[
@@ -428,7 +428,7 @@ export default function UnderstandingReport({
 
         {/* Overall feedback */}
         <section className="border-t border-black/5 pt-5 text-center dark:border-white/10">
-          <p className="text-base font-medium">Did StoryDNA understand your story?</p>
+          <p className="text-base font-medium">Did Galleywright understand your story?</p>
           <div className="mt-4 flex flex-wrap justify-center gap-2">
             {(["yes", "mostly", "no"] as const).map((value) => {
               const selected = feedback === value;
@@ -481,7 +481,7 @@ export default function UnderstandingReport({
 
           {feedback && (
             <p className="mt-3 text-xs text-emerald-700 dark:text-emerald-300">
-              ✓ Thanks — noted in StoryDNA’s memory.
+              ✓ Thanks — noted in Galleywright’s memory.
             </p>
           )}
         </section>

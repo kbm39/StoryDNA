@@ -193,6 +193,8 @@ export function buildEicReportUserPrompt(args: {
   authorNote: string;
   bibleSummary: string | null;
   findings: ExpertFinding[];
+  /** Points the author already rejected or deferred; context only. */
+  authorDecisions?: string[];
 }): string {
   const full = args.findings.filter((f) => f.level !== "line");
   const line = args.findings.filter((f) => f.level === "line");
@@ -219,6 +221,9 @@ export function buildEicReportUserPrompt(args: {
 AUTHOR'S GOAL: ${args.intentLabel}
 AUTHOR'S NOTE: ${args.authorNote.trim() || "(none)"}
 SERIES BIBLE: ${args.bibleSummary?.trim() || "No bible on file."}
+
+THE AUTHOR'S DECISIONS ALREADY ON FILE (do not rank these points again):
+${args.authorDecisions?.length ? args.authorDecisions.map((d) => `- ${d}`).join("\n") : "- None yet."}
 
 STORY AND SCENE FINDINGS (${full.length}):
 ${fullBlock}

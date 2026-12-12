@@ -150,7 +150,8 @@ Write for a novelist: plain words, no jargon, no dashes of any kind. Every recom
 
 Return only JSON:
 {"summary":"<three to five sentences: what this book needs for this goal and why this order>","steps":[{"expert_key":"<key>","reason":"<one or two sentences tied to this book>","focus":"<what this expert should look at hardest in this book>"}],"skipped":[{"expert_key":"<key>","reason":"<one sentence>"}]}
-Every expert in the roster must appear exactly once, either in steps (in the order to run them) or in skipped.`;
+Every expert in the roster must appear exactly once, either in steps (in the order to run them) or in skipped.
+Put an expert in steps only if you recommend running it now. If you would hold it, skip it, or run it only under some condition, it goes in skipped with that reason, never in steps: the author may press one button that runs every expert in steps.`;
 
 export function buildTeamPlanUserPrompt(ctx: TeamPlanContext): string {
   const intent = AUTHOR_INTENTS.find((i) => i.key === ctx.intentKey) ?? AUTHOR_INTENTS[0];

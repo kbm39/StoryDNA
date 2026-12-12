@@ -59,7 +59,7 @@ export const EXPERT_ROSTER: RosterExpert[] = [
     name: "Military Expert",
     path: "military-expert",
     does: "Military realism: tactics, command, equipment, terminology, operations. Only useful when the book has military or special-operations content.",
-    costModel: "flat",
+    costModel: "per_two_chapters",
     costUsd: 2,
   },
   {
@@ -67,7 +67,7 @@ export const EXPERT_ROSTER: RosterExpert[] = [
     name: "Librarian",
     path: "librarian",
     does: "Factual accuracy: real places, law, technology, history, geography, research questions.",
-    costModel: "flat",
+    costModel: "per_two_chapters",
     costUsd: 2,
   },
   {

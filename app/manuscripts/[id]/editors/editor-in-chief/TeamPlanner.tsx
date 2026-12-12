@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
 import { createTeamPlan, latestTeamPlan, type SavedTeamPlan } from "@/app/actions/editor-in-chief.ts";
 import { AUTHOR_INTENTS } from "@/lib/editor-in-chief/team-plan.ts";
+import TeamRunner from "./TeamRunner";
 
 /**
  * Editor-in-Chief, step one: the author names the goal, the EIC recommends
@@ -127,6 +128,7 @@ export default function TeamPlanner({ manuscriptId }: { manuscriptId: string }) 
           <p className="mt-3 text-sm">
             Estimated total if you run every recommended expert: about ${p.estimated_total_usd}.
           </p>
+          {p.steps.length > 0 && <TeamRunner key={saved!.id} manuscriptId={manuscriptId} saved={saved!} />}
 
           {p.skipped.length > 0 && (
             <div className="mt-5">

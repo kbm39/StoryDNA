@@ -1,0 +1,35 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { canAffordJob, chapterBatches, planTeamJobs } from "./run-team.ts";
+import type { TeamPlanStep } from "./team-plan.ts";
+
+const step = (expert_key: string, name: string, order: number): TeamPlanStep => ({
+  expert_key, name, path: "", order, reason: "", focus: "", estimated_cost_usd: 2,
+});
+const chapters = [
+  { index: 0, title: "PROLOGUE" },
+  { index: 1, title: "CHAPTER ONE" },
+  { index: 2, title: "CHAPTER TWO" },
+];
+
+test("batches chapters two at a time with readable labels", () => {
+  assert.deepEqual(chapterBatches(chapters), [
+    { indices: [0, 1], label: "PROLOGUE to CHAPTER ONE" },
+    { indices: [2], label: "CHAPTER TWO" },
+  ]);
+});
+
+test("whole-book experts get one job; batched experts cover every chapter in plan order", () => {
+  const jobs = planTeamJobs(
+    [step("developmental_editor", "Developmental Editor", 1), step("line_editor", "Line Editor", 2), step("humanizer", "Humanizer", 3)],
+    { line_editor: chapters, humanizer: [] },
+  );
+  assert.deepEqual(jobs.map((j) => j.id), ["developmental_editor", "line_editor:0", "line_editor:1", "humanizer:0"]);
+  assert.deepEqual(jobs[2]!.chapter_indices, [2]);
+  assert.equal(jobs[3]!.label, "Whole book");
+});
+
+test("budget check leaves room for one more job's cap", () => {
+  assert.equal(canAffordJob(7.5, 10), true);
+  assert.equal(canAffordJob(8.5, 10), false);
+});

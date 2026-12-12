@@ -81,3 +81,12 @@ Implements the Constitution's delta review policy ("Expert re-review policy" and
 - **Continuity experts check changed chapters against the whole book:** the Archivist reads every changed chapter against the full story bible, so a new detail is compared with everything already established. The Medical Expert carries its injury tracker forward from unchanged chapters in the same way.
 - **Whole-book experts always read the whole book:** Developmental Editor (and Literary Agent when run), because structure, pacing and arcs depend on the full shape of the story.
 - A full reread of every expert still happens on a new author goal, a major draft change, or a regression (a fixed problem returning), as the Constitution requires.
+
+## Screen Adaptation Expert (next after the Medical Expert; not built yet)
+
+Requested by the author on December 12, 2026. Reads the book the way a showrunner would.
+
+- Maps the book into a season: episode breaks, storylines that carry across episodes, act breaks.
+- Flags what is too internal to film and scenes that would be costly or hard to shoot; suggests characters to combine or expand.
+- Drafts a logline, a series pitch and a pilot outline, building on the existing producer read and treatment tools.
+- **Episode to teleplay:** the author picks one mapped episode and the expert rewrites those chapters as a full teleplay in screenplay format (scene headings, action lines, dialogue, TV act breaks), turning inner thought into action or dialogue. Downloadable as a Word file and in Final Draft format. Every page is a proposal the author approves.

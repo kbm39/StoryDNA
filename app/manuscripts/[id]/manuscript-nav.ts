@@ -70,6 +70,7 @@ export function buildManuscriptNav(
         { key: "desk:military-expert", label: "Military Expert", href: `${desk}/military-expert` },
         { key: "desk:medical-expert", label: "Medical Expert", href: `${desk}/medical-expert` },
         { key: "desk:librarian", label: "Librarian", href: `${desk}/librarian` },
+        { key: "desk:screen-adaptation", label: "Screen Adaptation", href: `${desk}/screen-adaptation` },
         { key: "desk:story-bible", label: "Archivist and Story Bible", href: `${desk}/story-bible` },
       ],
     },

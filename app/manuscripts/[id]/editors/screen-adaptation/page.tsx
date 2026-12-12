@@ -1,0 +1,22 @@
+import SectionIntro from "../SectionIntro";
+import ScreenAdaptationClient from "./ScreenAdaptationClient";
+
+export const dynamic = "force-dynamic";
+export const maxDuration = 300;
+
+export default async function ScreenAdaptationPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  return (
+    <div>
+      <SectionIntro title="Screen Adaptation">
+        Reads your book the way a showrunner would. First it maps the book into a season: the logline and
+        pitch, which chapters become which episode, the main and second plot of each episode, the storylines
+        that run across the season, characters to keep, expand or combine, and scenes that are hard to film
+        or costly to shoot, each with ways to solve it. Then pick any episode and it writes a full teleplay in
+        screenplay format, one act at a time, that you can download as a Word file or a Final Draft file.
+        Everything here is a proposal for the screen version; your novel is never changed.
+      </SectionIntro>
+      <ScreenAdaptationClient manuscriptId={id} />
+    </div>
+  );
+}

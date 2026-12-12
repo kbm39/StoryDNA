@@ -18,6 +18,7 @@ const EXPERT_ROLES: Record<string, string> = {
   humanizer: "Humanizer, who removes writing that sounds machine-made",
   military_expert: "Military Expert, who owns military realism and terminology",
   medical_expert: "Medical Expert, an emergency physician and former combat medic who owns medical realism",
+  screen_adaptation: "Screen Adaptation expert, a showrunner who owns the move from page to screen",
   librarian: "Librarian, who owns real-world facts",
   archivist: "Archivist, who owns series continuity",
 };

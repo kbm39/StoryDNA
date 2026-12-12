@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
   decideBibleEntry,
+  listArchivistChapters,
   runArchivistForBible,
   saveBibleEntry,
   saveBibleSection,
@@ -28,7 +29,7 @@ export function ArchivistRunner({
       <p className="mt-1 text-sm text-muted">
         Reads the whole manuscript and proposes Story Bible entries: characters, places, organizations,
         equipment and timeline events, each with the passage it came from, plus any continuity flags.
-        Nothing becomes canon until you confirm it. Expect a few minutes and roughly a dollar or two.
+        Nothing becomes canon until you confirm it. It reads three chapters at a time; keep this page open. Expect several minutes and a few dollars for a full novel.
       </p>
       {lastRun && (
         <p className="mt-2 text-xs text-muted">
@@ -46,13 +47,33 @@ export function ArchivistRunner({
         disabled={!ack || pending}
         onClick={() =>
           start(async () => {
-            setMessage(null);
-            const res = await runArchivistForBible(manuscriptId, ack);
-            if (!res.ok) setMessage(res.error);
-            else {
-              setMessage(`Done. ${res.proposed} proposals to review below${res.cost_usd != null ? `, cost $${res.cost_usd.toFixed(2)}` : ""}.`);
-              router.refresh();
+            setMessage("Getting the chapter list…");
+            const listed = await listArchivistChapters(manuscriptId);
+            if (!listed.ok) return setMessage(listed.error);
+            const batches: number[][] = [];
+            for (let i = 0; i < listed.chapters.length; i += 3) {
+              batches.push(listed.chapters.slice(i, i + 3).map((c) => c.index));
             }
+            if (batches.length === 0) batches.push([]);
+            let proposed = 0;
+            let cost = 0;
+            for (let i = 0; i < batches.length; i++) {
+              const first = listed.chapters.find((c) => c.index === batches[i]![0]);
+              setMessage(`Reading part ${i + 1} of ${batches.length}${first ? `, from ${first.title}` : ""}…`);
+              const res = await runArchivistForBible(manuscriptId, ack, {
+                chapterIndices: batches[i]!.length ? batches[i] : undefined,
+                replace: i === 0,
+              }).catch((e: unknown) => ({ ok: false as const, error: e instanceof Error ? e.message : "The request failed." }));
+              if (!res.ok) {
+                setMessage(`Stopped at part ${i + 1} of ${batches.length}: ${res.error} Proposals from the earlier parts are saved below.`);
+                router.refresh();
+                return;
+              }
+              proposed += res.proposed;
+              cost += res.cost_usd ?? 0;
+            }
+            setMessage(`Done. ${proposed} proposals to review below, about $${cost.toFixed(2)}.`);
+            router.refresh();
           })
         }
         className="mt-3 rounded-md bg-accent px-4 py-2 text-sm font-semibold text-white hover:bg-accent-hover disabled:opacity-60"

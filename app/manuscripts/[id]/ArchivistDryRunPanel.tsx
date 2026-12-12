@@ -181,7 +181,7 @@ function AmbiguityCard({ row }: { row: PresentedEntityAmbiguity }) {
       </p>
       <p className="mt-1 text-sm">{row.recommended_author_verification}</p>
       <p className="mt-2 text-xs font-medium uppercase tracking-wide text-black/50 dark:text-white/50">
-        Marginalia House did not guess
+        Galleywright did not guess
       </p>
     </article>
   );
@@ -348,7 +348,7 @@ export default function ArchivistDryRunPanel({ manuscriptId }: { manuscriptId: s
             <div>
               <h3 className="font-semibold">Entity Ambiguities</h3>
               <p className="mt-1 text-sm text-black/65 dark:text-white/65">
-                Marginalia House did not guess which character these names belong to.
+                Galleywright did not guess which character these names belong to.
               </p>
               <div className="mt-3 space-y-3">
                 {result.ambiguities.map((row) => (

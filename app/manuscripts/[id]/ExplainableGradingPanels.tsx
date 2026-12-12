@@ -143,7 +143,7 @@ export function ExplainableGradingPanels({
       {adj && (
         <div className="rounded-lg border border-black/10 bg-black/[.02] p-3 dark:border-white/10 dark:bg-white/[.03]">
           <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-black/45 dark:text-white/45">
-            Adjustments made by Marginalia House validation
+            Adjustments made by Galleywright validation
           </p>
           <dl className="grid grid-cols-1 gap-x-4 gap-y-1 text-xs sm:grid-cols-2">
             <div>
@@ -271,7 +271,7 @@ export function ExplainableGradingPanels({
           </ul>
         ) : (
           <p className="text-xs text-black/55 dark:text-white/55">
-            No scored deductions remain after Marginalia House validation.
+            No scored deductions remain after Galleywright validation.
           </p>
         )}
       </div>

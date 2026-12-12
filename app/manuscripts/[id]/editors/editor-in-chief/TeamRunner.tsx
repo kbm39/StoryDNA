@@ -6,6 +6,7 @@ import { executeDevelopmentalEditorAction } from "@/app/actions/developmental-ed
 import { startLiteraryAgentPublishingWorkflow } from "@/app/actions/editorial-workflows.ts";
 import { listHumanizerChapters, runHumanizerBatch } from "@/app/actions/humanizer.ts";
 import { listMedicalChapters, runMedicalBatch } from "@/app/actions/medical-expert.ts";
+import { createSeasonMap } from "@/app/actions/screen-adaptation.ts";
 import { executeLibrarianAction, listLibrarianChaptersAction } from "@/app/actions/librarian-execute.ts";
 import { executeLineEditorAction, listLineEditorChaptersAction } from "@/app/actions/line-editor-execute.ts";
 import { executeMilitaryExpertAction, listMilitaryExpertChaptersAction } from "@/app/actions/military-expert-execute.ts";
@@ -110,6 +111,12 @@ async function runJob(manuscriptId: string, job: TeamJob): Promise<Outcome> {
       case "humanizer": {
         const r = await runHumanizerBatch(manuscriptId, job.chapter_indices, job.label);
         return r.ok ? { ok: true, cost: r.pass.cost_usd ?? 0, note: `${r.pass.findings.length} proposed fixes.` } : { ok: false, error: r.error };
+      }
+      case "screen_adaptation": {
+        const r = await createSeasonMap(manuscriptId, {});
+        return r.ok
+          ? { ok: true, cost: r.map.cost_usd ?? 0, note: `Season mapped into ${r.map.map.episodes.length} episodes. Write teleplays on the Screen Adaptation page.` }
+          : { ok: false, error: r.error };
       }
       case "medical_expert": {
         const r = await runMedicalBatch(manuscriptId, job.chapter_indices, job.label);

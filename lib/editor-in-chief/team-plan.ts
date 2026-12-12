@@ -87,6 +87,14 @@ export const EXPERT_ROSTER: RosterExpert[] = [
     costUsd: 2,
   },
   {
+    key: "screen_adaptation",
+    name: "Screen Adaptation",
+    path: "screen-adaptation",
+    does: "Maps the book into a TV season: logline, pitch, episodes, storylines, character choices, and scenes hard to film or costly to shoot. Teleplays for single episodes are written afterwards on its page. Only for a screen adaptation goal, and best once the story is settled.",
+    costModel: "flat",
+    costUsd: 3,
+  },
+  {
     key: "humanizer",
     name: "Humanizer",
     path: "humanizer",

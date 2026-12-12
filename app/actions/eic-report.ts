@@ -91,6 +91,19 @@ export async function gatherExpertFindings(
   const humanizer: ExpertFinding[] = [];
   for (const r of huPicked) humanizer.push(...findingsFromReviewJson("humanizer", r.findings ?? [], humanizer.length + 1));
 
+  const med = await supabase
+    .from("expert_passes")
+    .select("findings, manuscript_version_id, created_at")
+    .eq("manuscript_id", manuscriptId)
+    .eq("expert_key", "medical_expert")
+    .order("created_at", { ascending: true });
+  const medRows = (med.data ?? []) as Array<{ findings: unknown[]; manuscript_version_id: string | null }>;
+  const medPicked = medRows.some((r) => current && r.manuscript_version_id === current)
+    ? medRows.filter((r) => r.manuscript_version_id === current)
+    : medRows;
+  const medical: ExpertFinding[] = [];
+  for (const r of medPicked) medical.push(...findingsFromReviewJson("medical_expert", r.findings ?? [], medical.length + 1));
+
   const issues = await supabase
     .from("editorial_issues")
     .select("text, area, severity, source_section, owning_reviewer, success_criterion, resolution_status, manuscript_version_id")
@@ -127,6 +140,7 @@ export async function gatherExpertFindings(
     ...findingsFromEditorialIssues(laIssues),
     ...flatten("developmental_editor", pick(deRows, false)),
     ...flatten("military_expert", pick(milRows, false)),
+    ...medical,
     ...flatten("librarian", pick(libRows, false)),
     ...flags,
     ...flatten("line_editor", pick(leRows, true)),

@@ -68,6 +68,7 @@ export function buildManuscriptNav(
         { key: "desk:line-editor", label: "3. Line Editor", href: `${desk}/line-editor`, mark: marks.lineEditor },
         { key: "desk:humanizer", label: "Humanizer", href: `${desk}/humanizer` },
         { key: "desk:military-expert", label: "Military Expert", href: `${desk}/military-expert` },
+        { key: "desk:medical-expert", label: "Medical Expert", href: `${desk}/medical-expert` },
         { key: "desk:librarian", label: "Librarian", href: `${desk}/librarian` },
         { key: "desk:story-bible", label: "Archivist and Story Bible", href: `${desk}/story-bible` },
       ],

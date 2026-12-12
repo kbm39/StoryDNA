@@ -72,3 +72,12 @@ Implemented foundation (feature flag off by default):
 - Editorial Decision Log persistence
 - Author-guidance pause mid-workflow
 - Next Best Action panel on completion
+
+## Review only what changed (decided December 12, 2026; not built yet)
+
+Implements the Constitution's delta review policy ("Expert re-review policy" and "Delta analysis"). When the author saves a new draft, the experts are split by how far a change can reach. The author's concern that drove this split: a partial reread must never miss continuity errors.
+
+- **Sentence experts reread only the chapters that changed:** Line Editor and Humanizer. A sentence fix does not ripple outward.
+- **Continuity experts check changed chapters against the whole book:** the Archivist reads every changed chapter against the full story bible, so a new detail is compared with everything already established. The Medical Expert carries its injury tracker forward from unchanged chapters in the same way.
+- **Whole-book experts always read the whole book:** Developmental Editor (and Literary Agent when run), because structure, pacing and arcs depend on the full shape of the story.
+- A full reread of every expert still happens on a new author goal, a major draft change, or a regression (a fixed problem returning), as the Constitution requires.

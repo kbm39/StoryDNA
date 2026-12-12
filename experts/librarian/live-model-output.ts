@@ -219,7 +219,29 @@ function pruneIncompleteFindings(value: unknown): unknown {
   if (!value || typeof value !== "object" || Array.isArray(value)) return value;
   const record = value as Record<string, unknown>;
   if (!Array.isArray(record.findings)) return value;
-  const findings = record.findings.filter((item) => {
+  const validEvidence = (list: unknown) =>
+    Array.isArray(list)
+      ? list.filter(
+          (e) =>
+            e != null &&
+            typeof e === "object" &&
+            !Array.isArray(e) &&
+            nonEmptyString((e as Record<string, unknown>).excerpt),
+        )
+      : list;
+  const findings = record.findings
+    .map((item) => {
+      if (!item || typeof item !== "object" || Array.isArray(item)) return item;
+      const f = item as Record<string, unknown>;
+      // Malformed evidence entries (bare strings, missing excerpts) would fail
+      // schema validation for the whole review; keep only well-formed ones.
+      return {
+        ...f,
+        manuscript_evidence: validEvidence(f.manuscript_evidence),
+        ...(f.contrary_evidence !== undefined ? { contrary_evidence: validEvidence(f.contrary_evidence) } : {}),
+      };
+    })
+    .filter((item) => {
     if (!item || typeof item !== "object" || Array.isArray(item)) return false;
     const finding = item as Record<string, unknown>;
     if (
@@ -239,6 +261,7 @@ function pruneIncompleteFindings(value: unknown): unknown {
       return false;
     }
     const realism = finding.accuracy_status;
+    if (realism === "outside_expertise" && !nonEmptyString(finding.escalation_expert)) return false;
     const isNegative = (LIBRARIAN_NEGATIVE_ACCURACY_STATUSES as readonly string[]).includes(
       realism,
     );
@@ -353,7 +376,7 @@ export function extractLibrarianJson(
     return {
       ok: true,
       jsonText: trimmed,
-      value: identity,
+      value: pruneIncompleteFindings(identity),
       method: "identity",
       failure_class: null,
       repaired: false,
@@ -385,7 +408,7 @@ export function extractLibrarianJson(
       return {
         ok: true,
         jsonText: fenced,
-        value: fencedValue,
+        value: pruneIncompleteFindings(fencedValue),
         method: "fenced",
         failure_class: null,
         repaired: false,
@@ -401,7 +424,7 @@ export function extractLibrarianJson(
       return {
         ok: true,
         jsonText: isolated,
-        value: isolatedValue,
+        value: pruneIncompleteFindings(isolatedValue),
         method: "isolated",
         failure_class: null,
         repaired: false,

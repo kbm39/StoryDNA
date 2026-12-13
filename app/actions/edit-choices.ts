@@ -65,6 +65,17 @@ export async function listEditChoices(
   return { ok: true, choices: (data ?? []) as EditChoice[] };
 }
 
+/**
+ * For each quoted passage, whether it is still in the current draft. Expert
+ * pages use this to mark findings whose passage was already changed, so the
+ * same fix is not offered again after a saved round.
+ */
+export async function passagesInCurrentDraft(manuscriptId: string, passages: string[]): Promise<boolean[]> {
+  const text = (await getManuscriptReviewContext(manuscriptId))?.extractedText ?? "";
+  if (!text.trim()) return passages.map(() => true);
+  return passages.slice(0, 2000).map((p) => passageInDraft(p, text));
+}
+
 export async function queueEditChoice(
   input: QueueEditChoiceInput,
 ): Promise<Ok<{ choice: EditChoice; replaced: Array<{ expert_key: string; finding_title: string | null }> }> | Fail> {

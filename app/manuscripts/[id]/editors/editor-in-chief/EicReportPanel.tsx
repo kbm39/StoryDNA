@@ -30,7 +30,7 @@ function Finding({ f, manuscriptId, note, changed }: { f: ExpertFinding; manuscr
       <div className="border-l-2 border-black/15 py-1 pl-4 text-sm text-black/55">
         <p className="text-xs">
           {f.expert}
-          {f.locator ? `, ${f.locator}` : ""}. Already changed in your current draft, so no fix is offered again.
+          {f.locator ? `, ${f.locator}` : ""}. No longer in your current draft word for word, usually because you already changed it, so no fix is offered again.
         </p>
         <p className="line-through decoration-black/30">{f.title}</p>
       </div>

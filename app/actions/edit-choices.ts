@@ -7,6 +7,9 @@ import { getSupabaseAdmin, MANUSCRIPTS_BUCKET } from "@/lib/supabase/server";
 import { applyTrackedEditsToDocx } from "@/lib/docx-track-changes";
 import { readDocxSourceWordCount } from "@/lib/docx-properties";
 import { countManuscriptWords } from "@/lib/word-count";
+import { dedupeChoices, passageInDraft, passagesOverlap } from "@/lib/edit-choices/overlap.ts";
+import { getManuscriptReviewContext } from "@/lib/reviews.ts";
+import { baseDraftName } from "@/lib/draft-name.ts";
 
 const DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
@@ -64,7 +67,7 @@ export async function listEditChoices(
 
 export async function queueEditChoice(
   input: QueueEditChoiceInput,
-): Promise<Ok<{ choice: EditChoice }> | Fail> {
+): Promise<Ok<{ choice: EditChoice; replaced: Array<{ expert_key: string; finding_title: string | null }> }> | Fail> {
   const before = input.before?.trim();
   if (!input.manuscriptId || !input.expertKey || !input.findingId) {
     return { ok: false, error: "Missing manuscript, expert or finding." };
@@ -72,17 +75,32 @@ export async function queueEditChoice(
   if (!before) return { ok: false, error: "This option has no manuscript text to replace." };
   const after = (input.after ?? "").trim() === "[CUT]" ? "" : (input.after ?? "").trim();
 
+  // A passage already changed in an earlier round must not be edited again.
+  const ctx = await getManuscriptReviewContext(input.manuscriptId);
+  if (ctx?.extractedText?.trim() && !passageInDraft(before, ctx.extractedText)) {
+    return {
+      ok: false,
+      error:
+        "This passage has already changed in your current draft, most likely from an edit you saved in an earlier round, so this fix can't be applied.",
+    };
+  }
+
   const supabase = getSupabaseAdmin();
-  // Choosing another option for the same passage replaces the earlier choice.
-  const { error: delErr } = await supabase
-    .from("expert_edit_choices")
-    .delete()
-    .eq("manuscript_id", input.manuscriptId)
-    .eq("expert_key", input.expertKey)
-    .eq("finding_id", input.findingId)
-    .eq("before_text", before)
-    .eq("status", "queued");
-  if (delErr) return { ok: false, error: friendly(delErr.message) };
+  // One edit per passage: a new choice replaces any queued choice, from this or
+  // another expert, that covers the same words.
+  const queued = await listEditChoices(input.manuscriptId);
+  if (!queued.ok) return queued;
+  const overlapping = queued.choices.filter((c) => passagesOverlap(c.before_text, before));
+  if (overlapping.length) {
+    const { error: delErr } = await supabase
+      .from("expert_edit_choices")
+      .delete()
+      .in("id", overlapping.map((c) => c.id));
+    if (delErr) return { ok: false, error: friendly(delErr.message) };
+  }
+  const replaced = overlapping
+    .filter((c) => !(c.expert_key === input.expertKey && c.finding_id === input.findingId))
+    .map((c) => ({ expert_key: c.expert_key, finding_title: c.finding_title }));
 
   const { data, error } = await supabase
     .from("expert_edit_choices")
@@ -98,7 +116,7 @@ export async function queueEditChoice(
     .select("id, expert_key, finding_id, finding_title, chapter_label, before_text, after_text, created_at")
     .single();
   if (error) return { ok: false, error: friendly(error.message) };
-  return { ok: true, choice: data as EditChoice };
+  return { ok: true, choice: data as EditChoice, replaced };
 }
 
 export async function removeEditChoice(
@@ -141,11 +159,12 @@ export async function exportTrackedChangesDocx(
   }
 
   const byId = new Map(listed.choices.map((c) => [c.id, c]));
+  const { kept } = dedupeChoices(listed.choices);
   let result;
   try {
     result = await applyTrackedEditsToDocx(
       Buffer.from(await blob.arrayBuffer()),
-      listed.choices.map((c) => ({ id: c.id, before: c.before_text, after: c.after_text })),
+      kept.map((c) => ({ id: c.id, before: c.before_text, after: c.after_text })),
       { author: "Galleywright" },
     );
   } catch (e) {
@@ -191,11 +210,13 @@ export async function saveChoicesAsNewVersion(
   if (dlErr || !blob) return { ok: false, error: `Could not load the .docx: ${dlErr?.message ?? "missing file"}` };
 
   const byId = new Map(listed.choices.map((c) => [c.id, c]));
+  // Never apply two edits to the same passage; the later choice wins.
+  const { kept, dropped } = dedupeChoices(listed.choices);
   let result;
   try {
     result = await applyTrackedEditsToDocx(
       Buffer.from(await blob.arrayBuffer()),
-      listed.choices.map((c) => ({ id: c.id, before: c.before_text, after: c.after_text })),
+      kept.map((c) => ({ id: c.id, before: c.before_text, after: c.after_text })),
       { mode: "accepted" },
     );
   } catch (e) {
@@ -221,7 +242,7 @@ export async function saveChoicesAsNewVersion(
     .maybeSingle();
   const versionNumber = ((last as { version_number?: number } | null)?.version_number ?? 0) + 1;
 
-  const baseName = (manuscript.original_filename || `${manuscript.title || "manuscript"}.docx`).replace(/\.docx$/i, "");
+  const baseName = baseDraftName(manuscript.original_filename || `${manuscript.title || "manuscript"}.docx`);
   const filename = `${baseName} (Galleywright v${versionNumber}).docx`;
   const storagePath = `${manuscriptId}/v${versionNumber}-${filename.replace(/[^a-zA-Z0-9._-]/g, "_")}`;
   const { error: upErr } = await supabase.storage
@@ -260,7 +281,10 @@ export async function saveChoicesAsNewVersion(
     .eq("id", manuscriptId);
   if (curErr) return { ok: false, error: `The new version was saved but could not be made current: ${curErr.message}` };
 
-  await supabase.from("expert_edit_choices").delete().in("id", result.applied.map((a) => a.id));
+  await supabase
+    .from("expert_edit_choices")
+    .delete()
+    .in("id", [...result.applied.map((a) => a.id), ...dropped.map((d) => d.choice.id)]);
   revalidatePath(`/manuscripts/${manuscriptId}`, "layout");
 
   return {

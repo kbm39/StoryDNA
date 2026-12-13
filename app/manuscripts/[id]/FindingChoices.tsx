@@ -17,6 +17,18 @@ import type { ReworkTurn } from "@/lib/rework/rework.ts";
 
 export const EDIT_CHOICES_CHANGED_EVENT = "storydna:edit-choices-changed";
 
+const EXPERT_NAMES: Record<string, string> = {
+  literary_agent: "Literary Agent",
+  developmental_editor: "Developmental Editor",
+  line_editor: "Line Editor",
+  humanizer: "Humanizer",
+  military_expert: "Military Expert",
+  medical_expert: "Medical Expert",
+  librarian: "Librarian",
+  archivist: "Archivist",
+  editor_in_chief: "Editor-in-Chief",
+};
+
 export interface ChoosableFinding {
   finding_id: string;
   title?: string | null;
@@ -188,7 +200,12 @@ export default function FindingChoices({
       setChosen(after);
       setDraft(null);
       await record(alternatives.includes(after) ? "accepted" : "accepted_modified", after);
-      setMessage("Added to your tracked-changes file.");
+      const replacedNote = res.replaced.length
+        ? ` It replaces the edit you had chosen for the same passage${res.replaced
+            .map((r) => ` from the ${EXPERT_NAMES[r.expert_key] ?? "other expert"}${r.finding_title ? ` ("${r.finding_title}")` : ""}`)
+            .join(" and")}, so the passage is only changed once.`
+        : "";
+      setMessage(`Added to your chosen edits.${replacedNote}`);
       window.dispatchEvent(new Event(EDIT_CHOICES_CHANGED_EVENT));
     });
   }

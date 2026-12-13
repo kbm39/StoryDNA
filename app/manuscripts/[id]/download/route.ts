@@ -1,10 +1,11 @@
 import { getSupabaseAdmin, MANUSCRIPTS_BUCKET } from "@/lib/supabase/server";
+import { draftFileName } from "@/lib/draft-name.ts";
 
 const DOCX_MIME =
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
 function asciiName(name: string): string {
-  const base = name.replace(/[^a-zA-Z0-9._ -]+/g, "").trim() || "manuscript.docx";
+  const base = name.replace(/[^a-zA-Z0-9._ ()-]+/g, "").trim() || "manuscript.docx";
   return base.toLowerCase().endsWith(".docx") ? base : `${base}.docx`;
 }
 
@@ -33,7 +34,7 @@ export async function GET(
   return new Response(new Uint8Array(buffer), {
     headers: {
       "Content-Type": DOCX_MIME,
-      "Content-Disposition": `attachment; filename="${asciiName(manuscript.original_filename)}"`,
+      "Content-Disposition": `attachment; filename="${asciiName(draftFileName(manuscript.original_filename || "manuscript.docx"))}"`,
       "Content-Length": String(buffer.byteLength),
       "Cache-Control": "no-store",
     },

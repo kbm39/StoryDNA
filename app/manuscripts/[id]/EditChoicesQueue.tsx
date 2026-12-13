@@ -28,6 +28,7 @@ export default function EditChoicesQueue({ manuscriptId }: { manuscriptId: strin
   const [choices, setChoices] = useState<EditChoice[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
+  const [savedDraft, setSavedDraft] = useState(false);
   const [pending, startTransition] = useTransition();
   const [confirming, setConfirming] = useState(false);
 
@@ -84,6 +85,7 @@ export default function EditChoicesQueue({ manuscriptId }: { manuscriptId: strin
         return;
       }
       await refresh();
+      setSavedDraft(true);
       setNote(
         `Saved as version ${res.versionNumber} with ${res.appliedCount} edit${res.appliedCount === 1 ? "" : "s"} applied. The earlier version is kept.` +
           (res.failed.length ? ` ${res.failed.length} could not be found word for word and are still listed below.` : ""),
@@ -146,7 +148,24 @@ export default function EditChoicesQueue({ manuscriptId }: { manuscriptId: strin
         </div>
       )}
       {error && <p className="mt-2 text-sm text-red-700 dark:text-red-300">{error}</p>}
-      {note && <p className="mt-2 text-sm text-emerald-800 dark:text-emerald-200">{note}</p>}
+      {note && (
+        <p className="mt-2 text-sm text-emerald-800 dark:text-emerald-200">
+          {note}
+          {savedDraft && (
+            <>
+              {" "}
+              <a href={`/manuscripts/${manuscriptId}/download`} className="underline">
+                Download the new draft
+              </a>{" "}
+              or see{" "}
+              <a href={`/manuscripts/${manuscriptId}/editors/drafts`} className="underline">
+                all your drafts
+              </a>
+              .
+            </>
+          )}
+        </p>
+      )}
       {choices.length > 0 && (
         <ol className="mt-3 space-y-2">
           {choices.map((c) => (

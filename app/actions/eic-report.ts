@@ -18,7 +18,8 @@ import {
   type ExpertFinding,
 } from "@/lib/editor-in-chief/consolidate.ts";
 import { AUTHOR_INTENTS } from "@/lib/editor-in-chief/team-plan.ts";
-import { getManuscriptMeta } from "@/lib/reviews.ts";
+import { getManuscriptMeta, getManuscriptReviewContext } from "@/lib/reviews.ts";
+import { passageInDraft } from "@/lib/edit-choices/overlap.ts";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { loadCurrentDecisions } from "@/app/actions/decisions.ts";
 import { findingKey, settledLinesFromDecisions } from "@/lib/decisions/decisions.ts";
@@ -136,7 +137,7 @@ export async function gatherExpertFindings(
     flags = findingsFromBibleFlags((data ?? []) as Array<{ name: string; fields: Record<string, unknown> }>);
   }
 
-  const findings = [
+  const all = [
     ...findingsFromEditorialIssues(laIssues),
     ...flatten("developmental_editor", pick(deRows, false)),
     ...flatten("military_expert", pick(milRows, false)),
@@ -146,12 +147,20 @@ export async function gatherExpertFindings(
     ...flatten("line_editor", pick(leRows, true)),
     ...humanizer,
   ];
+  // Findings from an earlier draft whose passage has since changed were
+  // already handled (usually by an edit saved in an earlier round); offering
+  // them again would repeat the change.
+  const draftText = (await getManuscriptReviewContext(manuscriptId))?.extractedText ?? "";
+  const findings = draftText.trim() ? all.filter((f) => !f.excerpt || passageInDraft(f.excerpt, draftText)) : all;
   return { findings, currentVersionId: current, seriesId, title: meta.title.replace(/_/g, " ") };
 }
 
 export async function latestEicReport(
   manuscriptId: string,
-): Promise<{ ok: true; report: SavedEicReport | null; available: Record<string, number>; currentVersionId: string | null } | Fail> {
+): Promise<
+  | { ok: true; report: SavedEicReport | null; available: Record<string, number>; currentVersionId: string | null; changedRefs: string[] }
+  | Fail
+> {
   const gathered = await gatherExpertFindings(manuscriptId);
   if (!gathered) return { ok: false, error: "Manuscript not found." };
   const available: Record<string, number> = {};
@@ -164,7 +173,14 @@ export async function latestEicReport(
     .limit(1)
     .maybeSingle();
   if (error) return { ok: false, error: friendly(error.message) };
-  return { ok: true, report: (data as SavedEicReport | null) ?? null, available, currentVersionId: gathered.currentVersionId };
+  const report = (data as SavedEicReport | null) ?? null;
+  // Report findings whose passage is no longer in the current draft.
+  const draftText = (await getManuscriptReviewContext(manuscriptId))?.extractedText ?? "";
+  const changedRefs =
+    report && draftText.trim()
+      ? (report.findings ?? []).filter((f) => f.excerpt && !passageInDraft(f.excerpt, draftText)).map((f) => f.ref)
+      : [];
+  return { ok: true, report, available, currentVersionId: gathered.currentVersionId, changedRefs };
 }
 
 /** Read every expert's saved findings and adjudicate them into one plan. */

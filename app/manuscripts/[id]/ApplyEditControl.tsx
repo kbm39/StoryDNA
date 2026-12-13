@@ -25,7 +25,7 @@ export default function ApplyEditControl({
   const [failed, setFailed] = useState<{ find: string; replace: string }[]>([]);
   const [appliedCount, setAppliedCount] = useState(0);
 
-  const downloadHref = `/manuscripts/${manuscriptId}/download`;
+  const chosenHref = `/manuscripts/${manuscriptId}/editors/editor-in-chief#chosen-edits`;
   const acceptedCount = edits.filter((e) => e.accepted && e.find.trim()).length;
 
   function prepare() {
@@ -73,10 +73,10 @@ export default function ApplyEditControl({
     return (
       <div className="mt-2 flex items-center gap-3 text-xs">
         <span className="rounded bg-green-100 px-1.5 py-0.5 font-medium text-green-700 dark:bg-green-500/20 dark:text-green-300">
-          ✓ Applied
+          Added to your chosen edits
         </span>
-        <a href={downloadHref} className="text-accent hover:underline">
-          Download updated .docx
+        <a href={chosenHref} className="text-accent hover:underline">
+          See your chosen edits
         </a>
         <button
           type="button"
@@ -84,7 +84,7 @@ export default function ApplyEditControl({
           disabled={pending}
           className="text-black/45 hover:underline disabled:opacity-50 dark:text-white/45"
         >
-          Apply again
+          Choose again
         </button>
       </div>
     );
@@ -99,7 +99,7 @@ export default function ApplyEditControl({
           disabled={pending}
           className="rounded border border-black/20 px-2 py-1 font-medium hover:bg-black/[.04] disabled:opacity-50 dark:border-white/20 dark:hover:bg-white/10"
         >
-          {pending ? "Reading your manuscript & preparing edits…" : "Review & insert edits into .docx →"}
+          {pending ? "Reading your manuscript and preparing edits…" : "Review and choose edits"}
         </button>
       )}
 
@@ -108,7 +108,7 @@ export default function ApplyEditControl({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-black/55 dark:text-white/55">
               {edits.length > 0
-                ? "Accept, reject, or edit each change. Only accepted edits are inserted."
+                ? "Accept, reject, or edit each change. Accepted edits join your chosen edits, one per passage."
                 : "No line-level edits were auto-extracted (this fix is mostly structural). Add your own below."}
             </p>
             <button type="button" onClick={addManual} className="font-medium text-accent hover:underline">
@@ -192,8 +192,8 @@ export default function ApplyEditControl({
               className="rounded-md bg-accent px-3 py-1 font-medium text-white hover:bg-accent-hover disabled:opacity-60"
             >
               {pending
-                ? "Inserting…"
-                : `Insert ${acceptedCount} accepted edit${acceptedCount === 1 ? "" : "s"} & save`}
+                ? "Adding…"
+                : `Add ${acceptedCount} accepted edit${acceptedCount === 1 ? "" : "s"} to my chosen edits`}
             </button>
             <button
               type="button"
@@ -209,15 +209,16 @@ export default function ApplyEditControl({
       {phase === "done" && (
         <div className="space-y-1 rounded-md border border-green-600/30 bg-green-50/50 p-3 dark:bg-green-500/10">
           <p className="font-medium text-green-700 dark:text-green-300">
-            Inserted {appliedCount} edit{appliedCount === 1 ? "" : "s"} into a new version.
+            Added {appliedCount} edit{appliedCount === 1 ? "" : "s"} to your chosen edits. Save them as a new draft with
+            everything else you picked.
           </p>
-          <a href={downloadHref} className="inline-block text-accent hover:underline">
-            Download updated .docx
+          <a href={chosenHref} className="inline-block text-accent hover:underline">
+            See your chosen edits
           </a>
           {failed.length > 0 && (
             <p className="text-amber-700 dark:text-amber-300">
-              {failed.length} edit{failed.length === 1 ? "" : "s"} couldn’t be located and were
-              skipped — re-open and fix the “Find” text to match exactly.
+              {failed.length} edit{failed.length === 1 ? "" : "s"} could not be added because the passage is not in
+              your current draft word for word, or has already changed.
             </p>
           )}
         </div>

@@ -24,7 +24,18 @@ function toChoosable(f: ExpertFinding): ChoosableFinding {
   };
 }
 
-function Finding({ f, manuscriptId, note }: { f: ExpertFinding; manuscriptId: string; note?: string }) {
+function Finding({ f, manuscriptId, note, changed }: { f: ExpertFinding; manuscriptId: string; note?: string; changed?: boolean }) {
+  if (changed) {
+    return (
+      <div className="border-l-2 border-black/15 py-1 pl-4 text-sm text-black/55">
+        <p className="text-xs">
+          {f.expert}
+          {f.locator ? `, ${f.locator}` : ""}. No longer in your current draft word for word, usually because you already changed it, so no fix is offered again.
+        </p>
+        <p className="line-through decoration-black/30">{f.title}</p>
+      </div>
+    );
+  }
   if (f.excerpt && f.alternatives.length) {
     return (
       <div>
@@ -65,6 +76,7 @@ export default function EicReportPanel({ manuscriptId }: { manuscriptId: string 
   const [saved, setSaved] = useState<SavedEicReport | null>(null);
   const [available, setAvailable] = useState<Record<string, number>>({});
   const [currentVersionId, setCurrentVersionId] = useState<string | null>(null);
+  const [changed, setChanged] = useState<Set<string>>(new Set());
   const [intent, setIntent] = useState("general");
   const [note, setNote] = useState("");
   const [message, setMessage] = useState<string | null>(null);
@@ -78,6 +90,7 @@ export default function EicReportPanel({ manuscriptId }: { manuscriptId: string 
       setSaved(res.report);
       setAvailable(res.available);
       setCurrentVersionId(res.currentVersionId);
+      setChanged(new Set(res.changedRefs));
       if (res.report) setIntent(res.report.intent_key);
     });
     return () => {
@@ -91,6 +104,7 @@ export default function EicReportPanel({ manuscriptId }: { manuscriptId: string 
       const res = await createEicReport(manuscriptId, intent, note);
       if (!res.ok) return setMessage(res.error);
       setSaved(res.report);
+      setChanged(new Set());
       setMessage(null);
     });
   }
@@ -176,7 +190,7 @@ export default function EicReportPanel({ manuscriptId }: { manuscriptId: string 
           <p className="text-xs text-black/55">
             Built {saved.created_at.slice(0, 10)} from {saved.findings.length} findings, for:{" "}
             {AUTHOR_INTENTS.find((i) => i.key === saved.intent_key)?.label}.
-            {currentVersionId && saved.manuscript_version_id !== currentVersionId && " A newer draft has been uploaded since."}
+            {currentVersionId && saved.manuscript_version_id !== currentVersionId && " A newer draft has been saved since. Passages you already changed are marked and offer no fix; build the plan again for a fresh one."}
           </p>
           {r.summary && <p className="mt-3 max-w-[70ch] leading-relaxed">{r.summary}</p>}
 
@@ -198,7 +212,7 @@ export default function EicReportPanel({ manuscriptId }: { manuscriptId: string 
                 <div className="mt-3 space-y-3">
                   {p.refs.map((ref) => {
                     const f = byRef.get(ref);
-                    return f ? <Finding key={ref} f={f} manuscriptId={manuscriptId} /> : null;
+                    return f ? <Finding key={ref} f={f} manuscriptId={manuscriptId} changed={changed.has(ref)} /> : null;
                   })}
                 </div>
               </li>
@@ -220,7 +234,7 @@ export default function EicReportPanel({ manuscriptId }: { manuscriptId: string 
                       <div className="mt-2 space-y-3">
                         {c.refs.map((ref) => {
                           const f = byRef.get(ref);
-                          return f ? <Finding key={ref} f={f} manuscriptId={manuscriptId} /> : null;
+                          return f ? <Finding key={ref} f={f} manuscriptId={manuscriptId} changed={changed.has(ref)} /> : null;
                         })}
                       </div>
                     </details>
@@ -240,12 +254,12 @@ export default function EicReportPanel({ manuscriptId }: { manuscriptId: string 
                 {r.set_aside.map((a) => {
                   const f = byRef.get(a.ref);
                   return f ? (
-                    <Finding key={a.ref} f={f} manuscriptId={manuscriptId} note={`${a.action.replace("_", " ")}: ${a.reason}`} />
+                    <Finding key={a.ref} f={f} manuscriptId={manuscriptId} changed={changed.has(a.ref)} note={`${a.action.replace("_", " ")}: ${a.reason}`} />
                   ) : null;
                 })}
                 {r.unplaced_refs.map((ref) => {
                   const f = byRef.get(ref);
-                  return f ? <Finding key={ref} f={f} manuscriptId={manuscriptId} note="Not ranked by the Editor-in-Chief" /> : null;
+                  return f ? <Finding key={ref} f={f} manuscriptId={manuscriptId} changed={changed.has(ref)} note="Not ranked by the Editor-in-Chief" /> : null;
                 })}
               </div>
             </>

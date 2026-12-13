@@ -11,11 +11,51 @@ import {
   type Decision,
   type DecisionRecord,
 } from "@/lib/decisions/decisions.ts";
-import { queueEditChoice } from "@/app/actions/edit-choices.ts";
+import { passagesInCurrentDraft, queueEditChoice } from "@/app/actions/edit-choices.ts";
 import { reworkFinding } from "@/app/actions/rework.ts";
 import type { ReworkTurn } from "@/lib/rework/rework.ts";
 
 export const EDIT_CHOICES_CHANGED_EVENT = "storydna:edit-choices-changed";
+
+/**
+ * One round trip per page: every finding on screen asks whether its passage
+ * is still in the current draft, and the questions are sent together.
+ */
+const draftChecks = new Map<string, Promise<boolean>>();
+let pendingBatch: { manuscriptId: string; items: Array<{ passage: string; resolve: (v: boolean) => void }> } | null = null;
+
+function stillInDraft(manuscriptId: string, passage: string): Promise<boolean> {
+  const key = `${manuscriptId}\u0000${passage}`;
+  const cached = draftChecks.get(key);
+  if (cached) return cached;
+  const promise = new Promise<boolean>((resolve) => {
+    if (!pendingBatch || pendingBatch.manuscriptId !== manuscriptId) {
+      const batch = { manuscriptId, items: [] as Array<{ passage: string; resolve: (v: boolean) => void }> };
+      pendingBatch = batch;
+      setTimeout(() => {
+        if (pendingBatch === batch) pendingBatch = null;
+        passagesInCurrentDraft(batch.manuscriptId, batch.items.map((i) => i.passage))
+          .then((res) => batch.items.forEach((i, n) => i.resolve(res[n] ?? true)))
+          .catch(() => batch.items.forEach((i) => i.resolve(true)));
+      }, 60);
+    }
+    pendingBatch.items.push({ passage, resolve });
+  });
+  draftChecks.set(key, promise);
+  return promise;
+}
+
+const EXPERT_NAMES: Record<string, string> = {
+  literary_agent: "Literary Agent",
+  developmental_editor: "Developmental Editor",
+  line_editor: "Line Editor",
+  humanizer: "Humanizer",
+  military_expert: "Military Expert",
+  medical_expert: "Medical Expert",
+  librarian: "Librarian",
+  archivist: "Archivist",
+  editor_in_chief: "Editor-in-Chief",
+};
 
 export interface ChoosableFinding {
   finding_id: string;
@@ -68,6 +108,18 @@ export default function FindingChoices({
   const [reasonFor, setReasonFor] = useState<"rejected" | "deferred" | null>(null);
   const [reason, setReason] = useState("");
   const [showDecided, setShowDecided] = useState(false);
+  const [alreadyChanged, setAlreadyChanged] = useState(false);
+
+  useEffect(() => {
+    if (!before) return;
+    let live = true;
+    stillInDraft(manuscriptId, before).then((present) => {
+      if (live) setAlreadyChanged(!present);
+    });
+    return () => {
+      live = false;
+    };
+  }, [manuscriptId, before]);
   const [raises, setRaises] = useState(0);
 
   useEffect(() => {
@@ -188,9 +240,25 @@ export default function FindingChoices({
       setChosen(after);
       setDraft(null);
       await record(alternatives.includes(after) ? "accepted" : "accepted_modified", after);
-      setMessage("Added to your tracked-changes file.");
+      const replacedNote = res.replaced.length
+        ? ` It replaces the edit you had chosen for the same passage${res.replaced
+            .map((r) => ` from the ${EXPERT_NAMES[r.expert_key] ?? "other expert"}${r.finding_title ? ` ("${r.finding_title}")` : ""}`)
+            .join(" and")}, so the passage is only changed once.`
+        : "";
+      setMessage(`Added to your chosen edits.${replacedNote}`);
       window.dispatchEvent(new Event(EDIT_CHOICES_CHANGED_EVENT));
     });
+  }
+
+  if (alreadyChanged && !chosen) {
+    return (
+      <li className="border-l-2 border-black/15 py-1 pl-4 text-sm text-black/55 dark:border-white/15 dark:text-white/55">
+        <p className="text-[11px]">
+          {chapterLabel ? `${chapterLabel}. ` : ""}No longer in your current draft word for word, usually because you already changed it, so no fix is offered again.
+        </p>
+        <p className="line-through decoration-black/30">{finding.title}</p>
+      </li>
+    );
   }
 
   return (

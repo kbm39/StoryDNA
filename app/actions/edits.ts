@@ -1,17 +1,12 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import mammoth from "mammoth";
-import { getSupabaseAdmin, MANUSCRIPTS_BUCKET } from "@/lib/supabase/server";
-import { countManuscriptWords } from "@/lib/word-count";
+import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { getManuscriptText } from "@/lib/reviews";
-import { applyEditsToDocx } from "@/lib/docx-edit";
 import { proposeEdits as proposeOpenAI } from "@/lib/ai/openai";
 import { proposeEdits as proposeClaude } from "@/lib/ai/anthropic";
 import type { EditPair } from "@/lib/ai/shared";
-
-const DOCX_MIME =
-  "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+import { queueEditChoice } from "@/app/actions/edit-choices.ts";
 
 export interface ProposeEditsResult {
   ok: boolean;
@@ -25,10 +20,6 @@ export interface ApplyEditsResult {
   appliedCount?: number;
   failed?: EditPair[];
   error?: string;
-}
-
-function sanitizeFilename(name: string): string {
-  return name.replace(/[^a-zA-Z0-9._-]/g, "_").replace(/_+/g, "_");
 }
 
 /** Ask the suggestion's model to turn it into concrete find/replace edits. */
@@ -75,71 +66,41 @@ export async function proposeEditsForSuggestion(
   }
 }
 
-/** Apply approved edits to the manuscript's .docx, save a new version, mark applied. */
+/**
+ * Add approved edits to the author's chosen edits. They are applied with
+ * every other expert's picks through "Apply all and save as a new draft" (or
+ * the tracked-changes download), so the one-edit-per-passage rule and the
+ * drafts history cover them too. The Word file is not changed here.
+ */
 export async function applyEditsToManuscript(
   manuscriptId: string,
   suggestionId: string,
   edits: EditPair[],
 ): Promise<ApplyEditsResult> {
   const clean = edits.filter((e) => e.find?.trim() && typeof e.replace === "string");
-  if (clean.length === 0) return { ok: false, error: "No edits to apply." };
+  if (clean.length === 0) return { ok: false, error: "No edits to add." };
 
-  const supabase = getSupabaseAdmin();
-  const { data: manuscript, error: mErr } = await supabase
-    .from("manuscripts")
-    .select("storage_path, original_filename")
-    .eq("id", manuscriptId)
-    .maybeSingle();
-  if (mErr) return { ok: false, error: mErr.message };
-  if (!manuscript) return { ok: false, error: "Manuscript not found." };
-
-  const { data: blob, error: dlErr } = await supabase.storage
-    .from(MANUSCRIPTS_BUCKET)
-    .download(manuscript.storage_path);
-  if (dlErr || !blob) {
-    return { ok: false, error: `Could not load the .docx: ${dlErr?.message ?? "missing file"}` };
+  let added = 0;
+  const failed: EditPair[] = [];
+  const reasons = new Set<string>();
+  for (const [i, e] of clean.entries()) {
+    const res = await queueEditChoice({
+      manuscriptId,
+      expertKey: "literary_agent",
+      findingId: `suggestion:${suggestionId}:${i}`,
+      findingTitle: "Literary Agent suggestion",
+      before: e.find,
+      after: e.replace,
+    });
+    if (res.ok) added++;
+    else {
+      failed.push(e);
+      reasons.add(res.error);
+    }
   }
+  if (added === 0) return { ok: false, failed, error: [...reasons].join(" ") || "None of the edits could be added." };
 
-  const input = Buffer.from(await blob.arrayBuffer());
-
-  let applied, failed, edited;
-  try {
-    ({ buffer: edited, applied, failed } = await applyEditsToDocx(input, clean));
-  } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : String(e) };
-  }
-
-  if (applied.length === 0) {
-    return {
-      ok: false,
-      failed,
-      error:
-        "None of the edits could be located in the document. The find text must match the manuscript exactly — tweak it and try again.",
-    };
-  }
-
-  // Save as a new version (the previous file is kept in storage).
-  const newPath = `${manuscriptId}/edited-${crypto.randomUUID()}-${sanitizeFilename(manuscript.original_filename)}`;
-  const { error: upErr } = await supabase.storage
-    .from(MANUSCRIPTS_BUCKET)
-    .upload(newPath, edited, { contentType: DOCX_MIME, upsert: false });
-  if (upErr) return { ok: false, error: `Saving the edited file failed: ${upErr.message}` };
-
-  const newText = (await mammoth.extractRawText({ buffer: edited })).value ?? "";
-
-  const { error: updErr } = await supabase
-    .from("manuscripts")
-    .update({
-      storage_path: newPath,
-      extracted_text: newText,
-      word_count: countManuscriptWords(newText),
-      file_size: edited.byteLength,
-    })
-    .eq("id", manuscriptId);
-  if (updErr) return { ok: false, error: `Updating the manuscript failed: ${updErr.message}` };
-
-  await supabase.from("suggestions").update({ applied: true }).eq("id", suggestionId);
-
+  await getSupabaseAdmin().from("suggestions").update({ applied: true }).eq("id", suggestionId);
   revalidatePath(`/manuscripts/${manuscriptId}`);
-  return { ok: true, appliedCount: applied.length, failed };
+  return { ok: true, appliedCount: added, failed };
 }

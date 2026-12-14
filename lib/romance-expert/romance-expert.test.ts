@@ -64,3 +64,15 @@ test("a choreography fix that expands the line is kept, and continuity is caught
   assert.match(r.findings[0]!.issue_type, /^romance/);
   assert.equal(r.cases[0]!.item, "first kiss");
 });
+
+test("scene writer keeps the limits and cleans output", async () => {
+  const { SCENE_SYSTEM, buildScenePrompt, cleanScene, normalizeSceneLength } = await import("./romance-expert.ts");
+  assert.match(SCENE_SYSTEM, /Never write graphic sex/);
+  assert.match(SCENE_SYSTEM, /under 18/);
+  assert.match(ROMANCE_SYSTEM, /Insert scene/);
+  const p = buildScenePrompt({ heatLevel: "closed_door", brief: "They argue, then almost kiss.", words: 600, placement: "In Chapter 9", contextText: "x", relationshipLog: [] });
+  assert.match(p, /^HEAT LEVEL: CLOSED DOOR/);
+  assert.match(p, /about 600 words/);
+  assert.equal(cleanScene("## Scene\n\nShe waited — then left.\n\n\n\nHe stayed."), "She waited, then left.\n\nHe stayed.");
+  assert.equal(normalizeSceneLength(9999), 1200);
+});

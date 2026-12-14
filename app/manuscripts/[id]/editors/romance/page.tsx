@@ -1,6 +1,7 @@
 import EditChoicesQueue from "../../EditChoicesQueue";
 import SectionIntro from "../SectionIntro";
 import RomanceRunner from "./RomanceRunner";
+import ScenesPanel from "./ScenesPanel";
 import { manuscriptPageAccess } from "@/lib/auth/dal.ts";
 
 export const dynamic = "force-dynamic";
@@ -20,6 +21,7 @@ export default async function RomancePage({ params }: { params: Promise<{ id: st
         couple from chapter to chapter. Pick the fixes you want, then download your Word file with every
         choice as a tracked change.
       </SectionIntro>
+      <ScenesPanel manuscriptId={id} />
       <RomanceRunner manuscriptId={id} />
       <EditChoicesQueue manuscriptId={id} />
     </div>

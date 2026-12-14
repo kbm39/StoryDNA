@@ -1,0 +1,210 @@
+"use server";
+
+import { assertManuscriptAccess } from "@/lib/auth/dal.ts";
+
+import { listLineEditorChapterHeadings } from "@/experts/line-editor/live-hard-cap.ts";
+import {
+  estimateCallCostUsd,
+  usageFromAnthropicMessage,
+} from "@/lib/editorial-generation/literary-agent-cost.ts";
+import {
+  buildLawEnforcementUserPrompt,
+  LAW_ENFORCEMENT_KEY,
+  LE_MAX_TOKENS,
+  LE_SYSTEM,
+  lawEnforcementSettledFromBible,
+  mergeCaseLog,
+  parseLawEnforcementResult,
+  type CaseLogEntry,
+  type LawEnforcementFinding,
+} from "@/lib/law-enforcement-expert/law-enforcement-expert.ts";
+import { getManuscriptMeta, getManuscriptReviewContext } from "@/lib/reviews.ts";
+import { getSupabaseAdmin } from "@/lib/supabase/server";
+import { loadCurrentDecisions } from "@/app/actions/decisions.ts";
+import { findingKey, SETTLED_AGAINST, settledLinesFromDecisions } from "@/lib/decisions/decisions.ts";
+
+type Fail = { ok: false; error: string };
+
+const MIGRATION_HINT = "Database migration required. Apply supabase/migrations/0049_expert_passes.sql.";
+const friendly = (m: string) => (m.includes("expert_passes") ? MIGRATION_HINT : m);
+const COLS = "id, batch_label, chapter_indices, findings, notes, cost_usd, manuscript_version_id, created_at";
+
+export interface LawEnforcementPass {
+  id: string;
+  batch_label: string;
+  chapter_indices: number[];
+  findings: LawEnforcementFinding[];
+  notes: { cases?: CaseLogEntry[]; strengths?: string[] };
+  cost_usd: number | null;
+  manuscript_version_id: string | null;
+  created_at: string;
+}
+
+function resolveModel(): string {
+  return (
+    process.env.LAW_ENFORCEMENT_MODEL?.trim() ||
+    process.env.ANTHROPIC_MODEL?.trim() ||
+    "claude-opus-4-8"
+  );
+}
+
+function toPass(r: Record<string, unknown>): LawEnforcementPass {
+  return {
+    ...(r as unknown as LawEnforcementPass),
+    notes: (r.notes ?? {}) as LawEnforcementPass["notes"],
+    cost_usd: r.cost_usd == null ? null : Number(r.cost_usd),
+  };
+}
+
+export async function listLawEnforcementChapters(
+  manuscriptId: string,
+): Promise<{ ok: true; chapters: Array<{ index: number; title: string }> } | Fail> {
+  await assertManuscriptAccess(manuscriptId);
+  const ctx = await getManuscriptReviewContext(manuscriptId);
+  if (!ctx?.extractedText?.trim()) return { ok: false, error: "This manuscript has no text yet." };
+  return {
+    ok: true,
+    chapters: listLineEditorChapterHeadings(ctx.extractedText).map((c) => ({ index: c.index, title: c.title })),
+  };
+}
+
+export async function listLawEnforcementPasses(
+  manuscriptId: string,
+): Promise<{ ok: true; passes: LawEnforcementPass[] } | Fail> {
+  await assertManuscriptAccess(manuscriptId);
+  const { data, error } = await getSupabaseAdmin()
+    .from("expert_passes")
+    .select(COLS)
+    .eq("manuscript_id", manuscriptId)
+    .eq("expert_key", LAW_ENFORCEMENT_KEY)
+    .order("created_at", { ascending: true });
+  if (error) return { ok: false, error: friendly(error.message) };
+  return { ok: true, passes: (data ?? []).map((r) => toPass(r as Record<string, unknown>)) };
+}
+
+async function settledDecisions(manuscriptId: string): Promise<string[]> {
+  const meta = await getManuscriptMeta(manuscriptId);
+  if (!meta) return [];
+  const seriesId = (meta as { series_id?: string | null }).series_id ?? null;
+  const supabase = getSupabaseAdmin();
+  const bible = await supabase
+    .from("story_bibles")
+    .select("id")
+    .eq(seriesId ? "series_id" : "standalone_manuscript_id", seriesId ?? manuscriptId)
+    .maybeSingle();
+  const bibleId = (bible.data as { id?: string } | null)?.id;
+  if (!bibleId) return [];
+  const { data } = await supabase
+    .from("story_bible_entries")
+    .select("kind, name, fields")
+    .eq("bible_id", bibleId)
+    .eq("status", "confirmed")
+    .in("kind", ["rule", "decision"]);
+  return lawEnforcementSettledFromBible((data ?? []) as Array<{ kind: string; name: string; fields: Record<string, unknown> }>);
+}
+
+/** The case log from every batch that covered earlier chapters of this draft. */
+function priorCaseLog(passes: LawEnforcementPass[], firstIndex: number, versionId: string | null): CaseLogEntry[] {
+  const sameDraft = passes.filter((p) => !versionId || p.manuscript_version_id === versionId);
+  const pool = sameDraft.length ? sameDraft : passes;
+  let log: CaseLogEntry[] = [];
+  for (const p of pool) {
+    const last = Math.max(-1, ...p.chapter_indices);
+    if (p.chapter_indices.length && last < firstIndex) log = mergeCaseLog(log, p.notes.cases ?? []);
+  }
+  return log;
+}
+
+/**
+ * Read one batch of chapters for law enforcement realism, save the findings and the
+ * updated case log, and return them. One call per batch keeps each request
+ * inside the hosting time limit.
+ */
+export async function runLawEnforcementBatch(
+  manuscriptId: string,
+  chapterIndices: number[],
+  batchLabel: string,
+): Promise<{ ok: true; pass: LawEnforcementPass } | Fail> {
+  await assertManuscriptAccess(manuscriptId);
+  if (!process.env.ANTHROPIC_API_KEY?.trim()) return { ok: false, error: "ANTHROPIC_API_KEY is not set." };
+  const ctx = await getManuscriptReviewContext(manuscriptId);
+  const text = ctx?.extractedText ?? "";
+  if (!text.trim()) return { ok: false, error: "This manuscript has no text yet." };
+
+  const headings = listLineEditorChapterHeadings(text);
+  const wanted = new Set(chapterIndices);
+  const passage = headings.length
+    ? headings.filter((h) => wanted.has(h.index)).map((h) => text.slice(h.start, h.end)).join("\n\n")
+    : text.slice(0, 120_000);
+  if (!passage.trim()) return { ok: false, error: "Those chapters were not found." };
+
+  const prior = await listLawEnforcementPasses(manuscriptId);
+  if (!prior.ok) return prior;
+  const versionId = ctx?.manuscriptVersionId ?? null;
+  const caseLog = priorCaseLog(prior.passes, Math.min(...(chapterIndices.length ? chapterIndices : [0])), versionId);
+
+  const decided = await loadCurrentDecisions(manuscriptId);
+  const user = buildLawEnforcementUserPrompt({
+    batchLabel,
+    chapterText: passage,
+    settledDecisions: [...(await settledDecisions(manuscriptId)), ...settledLinesFromDecisions(decided.values())],
+    caseLog,
+  });
+
+  const model = resolveModel();
+  let raw = "";
+  let costUsd: number | null = null;
+  let resolvedModel = model;
+  try {
+    const { default: Anthropic } = await import("@anthropic-ai/sdk");
+    const response = await new Anthropic()
+      .messages.stream({
+        model,
+        max_tokens: LE_MAX_TOKENS,
+        system: LE_SYSTEM,
+        messages: [{ role: "user", content: user }],
+      })
+      .finalMessage();
+    raw = response.content.map((b) => (b.type === "text" ? b.text : "")).join("");
+    resolvedModel = response.model || model;
+    costUsd = estimateCallCostUsd(resolvedModel, usageFromAnthropicMessage(response.usage));
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : "The Law Enforcement Expert request failed." };
+  }
+
+  const result = parseLawEnforcementResult(raw, passage, `le${Date.now().toString(36)}`);
+  const findings = result.findings.filter((f) => {
+    const d = decided.get(findingKey(LAW_ENFORCEMENT_KEY, f.title, f.manuscript_evidence[0]?.excerpt));
+    return !d || !SETTLED_AGAINST.includes(d.decision);
+  });
+  const cases = mergeCaseLog(caseLog, result.cases);
+
+  const { data, error } = await getSupabaseAdmin()
+    .from("expert_passes")
+    .insert({
+      expert_key: LAW_ENFORCEMENT_KEY,
+      manuscript_id: manuscriptId,
+      manuscript_version_id: versionId,
+      batch_label: batchLabel,
+      chapter_indices: chapterIndices,
+      findings,
+      notes: { cases, strengths: result.strengths },
+      model: resolvedModel,
+      cost_usd: costUsd,
+    })
+    .select(COLS)
+    .single();
+  if (error) return { ok: false, error: friendly(error.message) };
+  return { ok: true, pass: toPass(data as Record<string, unknown>) };
+}
+
+export async function clearLawEnforcementPasses(manuscriptId: string): Promise<{ ok: true } | Fail> {
+  await assertManuscriptAccess(manuscriptId);
+  const { error } = await getSupabaseAdmin()
+    .from("expert_passes")
+    .delete()
+    .eq("manuscript_id", manuscriptId)
+    .eq("expert_key", LAW_ENFORCEMENT_KEY);
+  if (error) return { ok: false, error: friendly(error.message) };
+  return { ok: true };
+}

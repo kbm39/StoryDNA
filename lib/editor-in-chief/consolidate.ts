@@ -70,6 +70,7 @@ const EXPERT_LABELS: Record<string, string> = {
   humanizer: "Humanizer",
   medical_expert: "Medical Expert",
   us_law_enforcement: "US Law Enforcement Expert",
+  romance_expert: "Romance Expert",
   archivist: "Archivist",
 };
 
@@ -82,6 +83,7 @@ const REF_PREFIX: Record<string, string> = {
   humanizer: "hu",
   medical_expert: "med",
   us_law_enforcement: "le",
+  romance_expert: "rom",
   archivist: "arc",
 };
 
@@ -176,7 +178,7 @@ You may not: rewrite an expert's finding or proposed fix, add a finding no exper
 How to rule:
 - The author's goal decides priority.
 - Story before scene before line. Never rank sentence polish above an unresolved structural problem.
-- When experts disagree, rule by evidence first, then by domain: the Developmental Editor owns structure and arcs, the Literary Agent owns market and positioning, the Military Expert owns military realism, the Medical Expert owns medical realism and injury continuity, the US Law Enforcement Expert owns police and federal procedure, jurisdiction and legal limits, the Librarian owns real-world facts, the Archivist and the series bible own canon, the Line Editor and Humanizer own sentences. Say which basis you used.
+- When experts disagree, rule by evidence first, then by domain: the Developmental Editor owns structure and arcs, the Literary Agent owns market and positioning, the Military Expert owns military realism, the Medical Expert owns medical realism and injury continuity, the US Law Enforcement Expert owns police and federal procedure, jurisdiction and legal limits, the Romance Expert owns the romantic thread and the staging of intimate scenes, the Librarian owns real-world facts, the Archivist and the series bible own canon, the Line Editor and Humanizer own sentences. Say which basis you used.
 - Published or bible canon beats a suggestion that contradicts it; flag the clash instead of silently picking.
 - Merge only true duplicates, and keep every merged ref.
 - Set something aside only with a concrete reason (contradicts canon, contradicts the author's settled decision, already fixed, outside the goal, duplicated by a stronger finding).

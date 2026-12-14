@@ -10,7 +10,7 @@
 
 import type { TeamPlanStep } from "./team-plan.ts";
 
-export const BATCHED_EXPERTS = new Set(["line_editor", "humanizer", "military_expert", "librarian", "archivist", "medical_expert", "us_law_enforcement"]);
+export const BATCHED_EXPERTS = new Set(["line_editor", "humanizer", "military_expert", "librarian", "archivist", "medical_expert", "us_law_enforcement", "romance_expert"]);
 export const BATCH_CAP_USD = 2;
 
 export interface Chapter {

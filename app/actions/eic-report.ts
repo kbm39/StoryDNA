@@ -111,7 +111,11 @@ export async function gatherExpertFindings(
     for (const r of picked) out.push(...findingsFromReviewJson(expertKey, r.findings ?? [], out.length + 1));
     return out;
   };
-  const medical = [...(await passFindings("medical_expert")), ...(await passFindings("us_law_enforcement"))];
+  const medical = [
+    ...(await passFindings("medical_expert")),
+    ...(await passFindings("us_law_enforcement")),
+    ...(await passFindings("romance_expert")),
+  ];
 
   const issues = await supabase
     .from("editorial_issues")

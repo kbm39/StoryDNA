@@ -79,6 +79,14 @@ export const EXPERT_ROSTER: RosterExpert[] = [
     costUsd: 2,
   },
   {
+    key: "romance_expert",
+    name: "Romance Expert",
+    path: "romance",
+    does: "The romantic thread: arc from first spark to payoff, chemistry shown not told, intimate dialogue, pacing against the plot, and choreography of romantic scenes (staging, touch, continuity), with a relationship log across chapters. Rewrites stay closed door or open door but not explicit. Only useful when the book has a romantic thread.",
+    costModel: "per_two_chapters",
+    costUsd: 2,
+  },
+  {
     key: "librarian",
     name: "Librarian",
     path: "librarian",

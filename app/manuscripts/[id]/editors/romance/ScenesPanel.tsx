@@ -1,0 +1,280 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { queueEditChoice } from "@/app/actions/edit-choices.ts";
+import {
+  deleteRomanceScene,
+  listRomanceChapters,
+  listRomancePasses,
+  listRomanceScenes,
+  writeRomanceScene,
+  type RomanceScene,
+} from "@/app/actions/romance-expert.ts";
+import { ROMANCE_KEY, SCENE_LENGTHS, type HeatLevel } from "@/lib/romance-expert/romance-expert.ts";
+import { EDIT_CHOICES_CHANGED_EVENT } from "../../FindingChoices";
+
+interface Suggestion {
+  key: string;
+  anchor: string;
+  chapter: string;
+  outline: string;
+}
+
+const NOTE_PREFIX = /^note:\s*insert a scene here:\s*/i;
+
+function outlineOf(fix: string): string {
+  return fix.replace(NOTE_PREFIX, "").replace(/\s*want it written\?\s*$/i, "").trim();
+}
+
+const field = "mt-1 w-full rounded border border-black/15 bg-paper px-2 py-1 text-sm";
+
+/**
+ * Scenes to insert: the expert's suggestions (from its reading) and the
+ * author's own requests. A drafted scene reaches the book only when the
+ * author adds it to the chosen edits, where it is inserted right after the
+ * chosen spot.
+ */
+export default function ScenesPanel({ manuscriptId }: { manuscriptId: string }) {
+  const [chapters, setChapters] = useState<Array<{ index: number; title: string }>>([]);
+  const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
+  const [scenes, setScenes] = useState<RomanceScene[]>([]);
+  const [anchor, setAnchor] = useState("");
+  const [anchorLabel, setAnchorLabel] = useState("");
+  const [chapterIndex, setChapterIndex] = useState<number | "">("");
+  const [brief, setBrief] = useState("");
+  const [heat, setHeat] = useState<HeatLevel>("sensual");
+  const [words, setWords] = useState<number>(1200);
+  const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState<string | null>(null);
+  const [open, setOpen] = useState<string | null>(null);
+
+  async function refresh() {
+    const [c, p, s] = await Promise.all([
+      listRomanceChapters(manuscriptId),
+      listRomancePasses(manuscriptId),
+      listRomanceScenes(manuscriptId),
+    ]);
+    if (c.ok) setChapters(c.chapters);
+    if (s.ok) setScenes(s.scenes);
+    if (p.ok) {
+      const list: Suggestion[] = [];
+      for (const pass of p.passes) {
+        for (const f of pass.findings) {
+          const fix = f.suggested_alternatives.find((x) => NOTE_PREFIX.test(x));
+          const excerpt = f.manuscript_evidence[0]?.excerpt;
+          if (fix && excerpt) {
+            list.push({ key: f.finding_id, anchor: excerpt, chapter: f.manuscript_evidence[0]?.locator ?? "", outline: outlineOf(fix) });
+          }
+        }
+      }
+      setSuggestions(list);
+    }
+  }
+
+  useEffect(() => {
+    let live = true;
+    Promise.all([listRomanceChapters(manuscriptId), listRomancePasses(manuscriptId), listRomanceScenes(manuscriptId)]).then(
+      ([c, p, s]) => {
+        if (!live) return;
+        if (c.ok) setChapters(c.chapters);
+        if (s.ok) setScenes(s.scenes);
+        if (p.ok) {
+          const list: Suggestion[] = [];
+          for (const pass of p.passes) {
+            for (const f of pass.findings) {
+              const fix = f.suggested_alternatives.find((x) => NOTE_PREFIX.test(x));
+              const excerpt = f.manuscript_evidence[0]?.excerpt;
+              if (fix && excerpt) {
+                list.push({ key: f.finding_id, anchor: excerpt, chapter: f.manuscript_evidence[0]?.locator ?? "", outline: outlineOf(fix) });
+              }
+            }
+          }
+          setSuggestions(list);
+        }
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [manuscriptId]);
+
+  function pickSuggestion(s: Suggestion) {
+    setAnchor(s.anchor);
+    setAnchorLabel(`${s.chapter ? `${s.chapter}, ` : ""}right after: "${s.anchor.slice(0, 120)}${s.anchor.length > 120 ? "…" : ""}"`);
+    setChapterIndex("");
+    setBrief(s.outline);
+    setStatus("The suggestion is in the form below. Adjust it if you like, then write the scene.");
+  }
+
+  async function write() {
+    setBusy(true);
+    setStatus("Writing the scene in your voice. This takes about a minute.");
+    const res = await writeRomanceScene(manuscriptId, {
+      anchor: anchor || undefined,
+      afterChapterIndex: chapterIndex === "" ? undefined : chapterIndex,
+      brief,
+      heatLevel: heat,
+      words,
+    }).catch((e: unknown) => ({ ok: false as const, error: e instanceof Error ? e.message : "The request failed." }));
+    setBusy(false);
+    if (!res.ok) return setStatus(res.error);
+    setScenes((list) => [res.scene, ...list]);
+    setOpen(res.scene.id);
+    setStatus(`Scene drafted, about ${res.scene.scene.split(/\s+/).length} words. Read it below, then add it to your chosen edits if you want it.`);
+  }
+
+  async function addToEdits(scene: RomanceScene) {
+    const res = await queueEditChoice({
+      manuscriptId,
+      expertKey: ROMANCE_KEY,
+      findingId: `scene:${scene.id}`,
+      findingTitle: "Inserted romance scene",
+      before: scene.anchor,
+      after: `${scene.anchor}\n\n${scene.scene}`,
+    });
+    if (!res.ok) return setStatus(res.error);
+    window.dispatchEvent(new Event(EDIT_CHOICES_CHANGED_EVENT));
+    setStatus("Added to your chosen edits. It will be inserted right after its spot when you save or download.");
+  }
+
+  async function remove(scene: RomanceScene) {
+    const res = await deleteRomanceScene(manuscriptId, scene.id);
+    if (!res.ok) return setStatus(res.error);
+    setScenes((list) => list.filter((s) => s.id !== scene.id));
+  }
+
+  return (
+    <section className="mb-6 rounded-lg border border-black/10 p-3">
+      <h3 className="font-semibold">Scenes to insert</h3>
+      <p className="mb-3 text-xs text-black/55">
+        New romantic scenes, written in your voice and choreographed. The expert suggests where the arc needs one, and
+        you can ask for your own. A scene only reaches your book if you add it to your chosen edits.
+      </p>
+
+      {suggestions.length > 0 && (
+        <div className="mb-4">
+          <h4 className="mb-1 text-sm font-medium">The expert suggests adding</h4>
+          <ul className="space-y-2">
+            {suggestions.map((s) => (
+              <li key={s.key} className="rounded border border-black/10 p-2 text-sm">
+                <p className="text-xs text-black/55">
+                  {s.chapter ? `${s.chapter}, ` : ""}after: &ldquo;{s.anchor.slice(0, 140)}
+                  {s.anchor.length > 140 ? "…" : ""}&rdquo;
+                </p>
+                <p className="mt-1">{s.outline}</p>
+                <button type="button" onClick={() => pickSuggestion(s)} disabled={busy} className="mt-1 underline disabled:opacity-50">
+                  Write this scene
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      <div className="rounded border border-accent/30 bg-paper p-3">
+        <h4 className="mb-2 text-sm font-medium">Write a scene</h4>
+        {anchor ? (
+          <p className="mb-2 text-sm">
+            <span className="text-black/60">Goes </span>
+            {anchorLabel}{" "}
+            <button
+              type="button"
+              className="text-xs underline"
+              onClick={() => {
+                setAnchor("");
+                setAnchorLabel("");
+              }}
+            >
+              Choose a chapter instead
+            </button>
+          </p>
+        ) : (
+          <label className="mb-2 block text-sm">
+            <span className="text-xs text-black/60">Goes at the end of</span>
+            <select
+              value={chapterIndex === "" ? "" : String(chapterIndex)}
+              onChange={(e) => setChapterIndex(e.target.value === "" ? "" : Number(e.target.value))}
+              className={field}
+            >
+              <option value="">Choose a chapter</option>
+              {chapters.map((c) => (
+                <option key={c.index} value={c.index}>
+                  {c.title}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        <label className="mb-2 block text-sm">
+          <span className="text-xs text-black/60">Who is in it, where, and what happens between them</span>
+          <textarea value={brief} onChange={(e) => setBrief(e.target.value)} rows={4} className={field} />
+        </label>
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="text-sm">
+            <span className="block text-xs text-black/60">Heat level</span>
+            <select value={heat} onChange={(e) => setHeat(e.target.value as HeatLevel)} className="mt-1 rounded border border-black/15 bg-paper px-2 py-1">
+              <option value="closed_door">Closed door</option>
+              <option value="sensual">Open door, not explicit</option>
+            </select>
+          </label>
+          <label className="text-sm">
+            <span className="block text-xs text-black/60">Length</span>
+            <select value={words} onChange={(e) => setWords(Number(e.target.value))} className="mt-1 rounded border border-black/15 bg-paper px-2 py-1">
+              {SCENE_LENGTHS.map((n) => (
+                <option key={n} value={n}>
+                  About {n.toLocaleString("en-US")} words
+                </option>
+              ))}
+            </select>
+          </label>
+          <button
+            type="button"
+            onClick={write}
+            disabled={busy || (!anchor && chapterIndex === "")}
+            className="rounded bg-accent px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50"
+          >
+            {busy ? "Writing…" : "Write the scene"}
+          </button>
+        </div>
+        {status && <p className="mt-2 text-sm">{status}</p>}
+      </div>
+
+      {scenes.length > 0 && (
+        <div className="mt-4">
+          <h4 className="mb-1 text-sm font-medium">Drafted scenes</h4>
+          <ul className="space-y-2">
+            {scenes.map((s) => (
+              <li key={s.id} className="rounded border border-black/10 p-2 text-sm">
+                <p className="text-xs text-black/55">
+                  {s.placement}. {s.heat_level === "closed_door" ? "Closed door" : "Open door, not explicit"}.
+                </p>
+                <div className="mt-1 flex flex-wrap gap-3">
+                  <button type="button" className="underline" onClick={() => setOpen(open === s.id ? null : s.id)}>
+                    {open === s.id ? "Hide scene" : "Read scene"}
+                  </button>
+                  <button type="button" className="underline" onClick={() => addToEdits(s)}>
+                    Add to my chosen edits
+                  </button>
+                  <button type="button" className="underline" onClick={() => void navigator.clipboard.writeText(s.scene)}>
+                    Copy
+                  </button>
+                  <button type="button" className="text-black/55 underline" onClick={() => remove(s)}>
+                    Delete
+                  </button>
+                </div>
+                {open === s.id && (
+                  <div className="mt-2 max-h-96 overflow-y-auto whitespace-pre-wrap rounded bg-black/[0.03] p-3 font-serif leading-relaxed">
+                    {s.scene}
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <button type="button" onClick={refresh} className="mt-3 text-xs text-black/55 underline">
+        Refresh suggestions
+      </button>
+    </section>
+  );
+}

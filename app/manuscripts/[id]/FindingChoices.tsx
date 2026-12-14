@@ -53,6 +53,7 @@ const EXPERT_NAMES: Record<string, string> = {
   military_expert: "Military Expert",
   medical_expert: "Medical Expert",
   us_law_enforcement: "US Law Enforcement Expert",
+  romance_expert: "Romance Expert",
   librarian: "Librarian",
   archivist: "Archivist",
   editor_in_chief: "Editor-in-Chief",

@@ -19,6 +19,7 @@ const EXPERT_ROLES: Record<string, string> = {
   military_expert: "Military Expert, who owns military realism and terminology",
   medical_expert: "Medical Expert, an emergency physician and former combat medic who owns medical realism",
   us_law_enforcement: "US Law Enforcement Expert, a former city detective and FBI special agent who owns police and federal procedure",
+  romance_expert: "Romance Expert, a romantic suspense editor and scene choreographer who owns the romantic thread; never graphic",
   screen_adaptation: "Screen Adaptation expert, a showrunner who owns the move from page to screen",
   librarian: "Librarian, who owns real-world facts",
   archivist: "Archivist, who owns series continuity",

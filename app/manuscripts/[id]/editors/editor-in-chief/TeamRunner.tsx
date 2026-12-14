@@ -7,6 +7,7 @@ import { startLiteraryAgentPublishingWorkflow } from "@/app/actions/editorial-wo
 import { listHumanizerChapters, runHumanizerBatch } from "@/app/actions/humanizer.ts";
 import { listMedicalChapters, runMedicalBatch } from "@/app/actions/medical-expert.ts";
 import { listLawEnforcementChapters, runLawEnforcementBatch } from "@/app/actions/law-enforcement-expert.ts";
+import { listRomanceChapters, runRomanceBatch } from "@/app/actions/romance-expert.ts";
 import { createSeasonMap } from "@/app/actions/screen-adaptation.ts";
 import { executeLibrarianAction, listLibrarianChaptersAction } from "@/app/actions/librarian-execute.ts";
 import { executeLineEditorAction, listLineEditorChaptersAction } from "@/app/actions/line-editor-execute.ts";
@@ -58,6 +59,8 @@ async function chaptersFor(manuscriptId: string, expertKey: string): Promise<Cha
               ? await listMedicalChapters(manuscriptId)
               : expertKey === "us_law_enforcement"
               ? await listLawEnforcementChapters(manuscriptId)
+              : expertKey === "romance_expert"
+              ? await listRomanceChapters(manuscriptId)
               : await listHumanizerChapters(manuscriptId);
   return res.ok ? res.chapters : [];
 }
@@ -120,6 +123,10 @@ async function runJob(manuscriptId: string, job: TeamJob): Promise<Outcome> {
         return r.ok
           ? { ok: true, cost: r.map.cost_usd ?? 0, note: `Season mapped into ${r.map.map.episodes.length} episodes. Write teleplays on the Screen Adaptation page.` }
           : { ok: false, error: r.error };
+      }
+      case "romance_expert": {
+        const r = await runRomanceBatch(manuscriptId, job.chapter_indices, job.label, "sensual");
+        return r.ok ? { ok: true, cost: r.pass.cost_usd ?? 0, note: `${r.pass.findings.length} proposed fixes.` } : { ok: false, error: r.error };
       }
       case "us_law_enforcement": {
         const r = await runLawEnforcementBatch(manuscriptId, job.chapter_indices, job.label);

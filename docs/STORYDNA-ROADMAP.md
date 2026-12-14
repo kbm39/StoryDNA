@@ -90,3 +90,11 @@ Requested by the author on December 12, 2026. Reads the book the way a showrunne
 - Flags what is too internal to film and scenes that would be costly or hard to shoot; suggests characters to combine or expand.
 - Drafts a logline, a series pitch and a pilot outline, building on the existing producer read and treatment tools.
 - **Episode to teleplay:** the author picks one mapped episode and the expert rewrites those chapters as a full teleplay in screenplay format (scene headings, action lines, dialogue, TV act breaks), turning inner thought into action or dialogue. Downloadable as a Word file and in Final Draft format. Every page is a proposal the author approves.
+
+## Regrade at the end of a round (requested December 14, 2026; not built yet)
+
+After the author finishes a round of expert fixes and saves the draft, the manuscript is regraded once, not after every save, so the grade is not noisy and costs stay low.
+
+- Trigger: the end of a round (the author saves after working through a revision plan), offered as a one-click regrade or run automatically.
+- Reuse the existing "Revisions and score" check, which rechecks a revised draft against the open issues.
+- Show the new grade beside the previous one, with what moved it: issues resolved, issues still open, and anything new.

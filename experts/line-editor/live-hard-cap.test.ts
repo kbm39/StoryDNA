@@ -48,3 +48,26 @@ describe("Line Editor live hard-cap chapter picks", () => {
     assert.equal(selected, first);
   });
 });
+
+it("chapter headings with a title after a colon are detected", () => {
+  const text = [
+    "ELEVEN SECONDS",
+    "",
+    "CHAPTER ONE: ELEVEN SECONDS",
+    "",
+    "The informant was late.",
+    "",
+    "CHAPTER TWO: THE FATHER WHO DOESN’T SHAKE",
+    "",
+    "He did not shake.",
+    "",
+    "Chapter 3. Breakfast with the Devil",
+    "",
+    "Coffee.",
+  ].join("\n");
+  const headings = listLineEditorChapterHeadings(text);
+  assert.equal(headings.length, 3);
+  assert.equal(headings[0]!.title, "CHAPTER ONE: ELEVEN SECONDS");
+  assert.ok(text.slice(headings[1]!.start, headings[1]!.end).includes("He did not shake."));
+  assert.ok(!text.slice(headings[0]!.start, headings[0]!.end).includes("He did not shake."));
+});

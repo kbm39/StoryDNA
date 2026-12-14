@@ -156,8 +156,12 @@ export default function EditChoicesQueue({ manuscriptId }: { manuscriptId: strin
               {" "}
               <a href={`/manuscripts/${manuscriptId}/download`} className="underline">
                 Download the new draft
-              </a>{" "}
-              or see{" "}
+              </a>
+              , download it{" "}
+              <a href={`/manuscripts/${manuscriptId}/editors/drafts`} className="underline">
+                with tracked changes
+              </a>
+              , or see{" "}
               <a href={`/manuscripts/${manuscriptId}/editors/drafts`} className="underline">
                 all your drafts
               </a>

@@ -41,7 +41,8 @@ export default async function DraftsPage({ params }: { params: Promise<{ id: str
       <SectionIntro title="Your drafts">
         Every version of this book: the files you uploaded and each draft saved with &ldquo;Apply all and save as a
         new draft.&rdquo; The current draft is the one every expert and the Editor-in-Chief read. Earlier drafts
-        are kept, so you can always download one.
+        are kept, so you can always download one. &ldquo;With tracked changes&rdquo; gives you that draft compared
+        with the one before it, every change shown in red in Word, so you can review, accept or reject each one.
       </SectionIntro>
 
       {current && (
@@ -55,12 +56,19 @@ export default async function DraftsPage({ params }: { params: Promise<{ id: str
             Saved {when(current.created_at)}
             {current.word_count ? `, ${current.word_count.toLocaleString("en-US")} words` : ""}
           </p>
-          <a
-            href={`/manuscripts/${id}/versions/${current.id}/download`}
-            className="mt-3 inline-block rounded bg-accent px-3 py-1.5 text-sm font-medium text-white"
-          >
-            Download current draft (Word)
-          </a>
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            <a
+              href={`/manuscripts/${id}/versions/${current.id}/download`}
+              className="inline-block rounded bg-accent px-3 py-1.5 text-sm font-medium text-white"
+            >
+              Download current draft (Word)
+            </a>
+            {rows.some((v) => v.version_number < current.version_number) && (
+              <a href={`/manuscripts/${id}/versions/${current.id}/redline`} className="text-sm underline">
+                Download with tracked changes from the draft before it
+              </a>
+            )}
+          </div>
         </section>
       )}
 
@@ -76,9 +84,16 @@ export default async function DraftsPage({ params }: { params: Promise<{ id: str
                   {v.label ? `: ${v.label}` : ""}
                   {v.id === current?.id && <span className="ml-2 rounded bg-accent/15 px-1.5 py-0.5 text-xs text-accent">current</span>}
                 </p>
-                <a href={`/manuscripts/${id}/versions/${v.id}/download`} className="underline">
-                  Download
-                </a>
+                <span className="flex gap-3">
+                  <a href={`/manuscripts/${id}/versions/${v.id}/download`} className="underline">
+                    Download
+                  </a>
+                  {rows.some((o) => o.version_number < v.version_number) && (
+                    <a href={`/manuscripts/${id}/versions/${v.id}/redline`} className="underline">
+                      With tracked changes
+                    </a>
+                  )}
+                </span>
               </div>
               <p className="text-xs text-black/55">
                 {when(v.created_at)}

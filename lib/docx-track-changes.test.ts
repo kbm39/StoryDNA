@@ -55,17 +55,34 @@ test("text split across runs is still found and escaped on output", () => {
   ]);
   const r = applyTrackedEditsToXml(xml, [{ id: "s", before: "Tom & Jerry", after: "Tom <and> Jerry" }]);
   assert.equal(r.applied.length, 1);
-  assert.ok(r.xml.includes("Tom &amp; Jerry</w:delText>"));
+  // Deleted text keeps each run's own formatting; the bold run stays bold.
+  assert.ok(r.xml.includes("Tom &amp; </w:delText>"));
+  assert.match(r.xml, /<w:rPr><w:b\/><\/w:rPr><w:delText xml:space="preserve">Jerry<\/w:delText>/);
   assert.ok(r.xml.includes("Tom &lt;and&gt; Jerry</w:t>"));
+  assert.match(r.xml, /<w:rPr><w:b\/><\/w:rPr><w:t xml:space="preserve"> ran\.<\/w:t>/);
 });
 
-test("formatting comes only from the first run", () => {
+test("formatting inside the paragraph survives an edit", () => {
   const xml = doc([
     `<w:p><w:r><w:t xml:space="preserve">Plain start. </w:t></w:r><w:r><w:rPr><w:i/></w:rPr><w:t>Italic end.</w:t></w:r></w:p>`,
   ]);
-  const r = applyTrackedEditsToXml(xml, [{ id: "f", before: "Plain start.", after: "New start." }]);
-  assert.equal(r.applied.length, 1);
-  assert.ok(!r.xml.includes("<w:i/>"));
+  for (const mode of ["tracked", "accepted"] as const) {
+    const r = applyTrackedEditsToXml(xml, [{ id: "f", before: "Plain start.", after: "New start." }], { mode });
+    assert.equal(r.applied.length, 1);
+    // The new words take the plain formatting of what they replace...
+    assert.match(r.xml, /<w:r><w:t xml:space="preserve">New start\.<\/w:t><\/w:r>/);
+    // ...and the untouched italic words stay italic.
+    assert.match(r.xml, /<w:rPr><w:i\/><\/w:rPr><w:t xml:space="preserve">Italic end\.<\/w:t>/);
+  }
+});
+
+test("a word replaced inside italics stays italic", () => {
+  const xml = doc([
+    `<w:p><w:r><w:t xml:space="preserve">He said </w:t></w:r><w:r><w:rPr><w:i/></w:rPr><w:t>shalom aleichem</w:t></w:r><w:r><w:t xml:space="preserve"> softly.</w:t></w:r></w:p>`,
+  ]);
+  const r = applyTrackedEditsToXml(xml, [{ id: "h", before: "aleichem", after: "alecheim" }], { mode: "accepted" });
+  assert.match(r.xml, /<w:rPr><w:i\/><\/w:rPr><w:t xml:space="preserve">alecheim<\/w:t>/);
+  assert.match(r.xml, /<w:r><w:t xml:space="preserve"> softly\.<\/w:t><\/w:r>/);
 });
 
 test("accepted mode writes the new text with no revision marks", () => {

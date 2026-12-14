@@ -1,4 +1,5 @@
 import JSZip from "jszip";
+import { paragraphRuns, renderEditedRuns, type EditPiece } from "@/lib/docx-runs.ts";
 
 /**
  * Write author-chosen edits into a .docx as Word tracked changes
@@ -125,12 +126,6 @@ function paragraphs(xml: string): Para[] {
   return out;
 }
 
-function textRun(text: string, rPr: string, tag: "w:t" | "w:delText" = "w:t"): string {
-  if (!text) return "";
-  const parts = text.split("\n").map((s) => `<${tag} xml:space="preserve">${escapeXml(s)}</${tag}>`);
-  return `<w:r>${rPr}${parts.join("<w:br/>")}</w:r>`;
-}
-
 /**
  * Apply edits to document.xml text. Each edit claims the first non-overlapping
  * match in document order. Matched paragraphs are rebuilt with the first run's
@@ -181,22 +176,20 @@ export function applyTrackedEditsToXml(
     list.sort((a, b) => a.s - b.s);
     const openTag = para.xml.match(/^<w:p\b[^>]*>/)![0];
     const pPr = (para.xml.match(/<w:pPr>[\s\S]*?<\/w:pPr>/) || [""])[0];
-    let body = "";
+    // Rebuild run by run so italics and other formatting inside the paragraph survive.
+    const pieces: EditPiece[] = [];
     let pos = 0;
     for (const c of list) {
-      body += textRun(para.text.slice(pos, c.s), para.rPr);
-      if (options.mode === "accepted") {
-        body += textRun(c.edit.after, para.rPr);
-      } else {
-        const attrs = `w:author="${author}" w:date="${date}"`;
-        body += `<w:del w:id="${id++}" ${attrs}>${textRun(para.text.slice(c.s, c.e), para.rPr, "w:delText")}</w:del>`;
-        if (c.edit.after) {
-          body += `<w:ins w:id="${id++}" ${attrs}>${textRun(c.edit.after, para.rPr)}</w:ins>`;
-        }
-      }
+      if (c.s > pos) pieces.push({ kind: "equal", text: para.text.slice(pos, c.s) });
+      pieces.push({ kind: "delete", text: para.text.slice(c.s, c.e) });
+      if (c.edit.after) pieces.push({ kind: "insert", text: c.edit.after });
       pos = c.e;
     }
-    body += textRun(para.text.slice(pos), para.rPr);
+    if (pos < para.text.length) pieces.push({ kind: "equal", text: para.text.slice(pos) });
+    const body = renderEditedRuns(paragraphRuns(para.xml), pieces, {
+      mode: options.mode === "accepted" ? "accepted" : "tracked",
+      attrs: () => `w:id="${id++}" w:author="${author}" w:date="${date}"`,
+    });
     out += xml.slice(cursor, para.start) + `${openTag}${pPr}${body}</w:p>`;
     cursor = para.end;
   });

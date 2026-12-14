@@ -2,6 +2,7 @@ import EditChoicesQueue from "../../EditChoicesQueue";
 import SectionIntro from "../SectionIntro";
 import LawEnforcementRunner from "./LawEnforcementRunner";
 import { manuscriptPageAccess } from "@/lib/auth/dal.ts";
+import ScenesPanel from "../ScenesPanel";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -19,6 +20,7 @@ export default async function LawEnforcementPage({ params }: { params: Promise<{
         piece of evidence and arrest from chapter to chapter. Pick the fixes you want, then download your Word
         file with every choice as a tracked change.
       </SectionIntro>
+      <ScenesPanel manuscriptId={id} expertKey="us_law_enforcement" />
       <LawEnforcementRunner manuscriptId={id} />
       <EditChoicesQueue manuscriptId={id} />
     </div>

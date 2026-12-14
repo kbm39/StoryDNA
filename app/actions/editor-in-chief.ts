@@ -59,7 +59,7 @@ async function loadPriorRuns(manuscriptId: string, currentVersionId: string | nu
     sources.map(async (s) => {
       const cols = s.versioned ? "created_at, manuscript_version_id" : "created_at";
       let query = supabase.from(s.table).select(cols).eq("manuscript_id", manuscriptId);
-      if (s.expertKey) query = query.eq("expert_key", s.expertKey);
+      if (s.expertKey) query = query.eq("expert_key", s.expertKey).or("notes->>kind.is.null,notes->>kind.neq.scene");
       const { data, error } = await query.order("created_at", { ascending: false }).limit(200);
       if (error || !data?.length) return;
       const rows = data as unknown as Array<{ created_at: string; manuscript_version_id?: string | null }>;

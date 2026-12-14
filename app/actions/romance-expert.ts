@@ -1,7 +1,6 @@
 "use server";
 
 import { assertManuscriptAccess } from "@/lib/auth/dal.ts";
-import { passageInDraft } from "@/lib/edit-choices/overlap.ts";
 
 import { listLineEditorChapterHeadings } from "@/experts/line-editor/live-hard-cap.ts";
 import {
@@ -17,12 +16,7 @@ import {
   mergeCaseLog,
   parseRomanceResult,
   type CaseLogEntry,
-  buildScenePrompt,
-  cleanScene,
   normalizeHeatLevel,
-  normalizeSceneLength,
-  SCENE_MAX_TOKENS,
-  SCENE_SYSTEM,
   type HeatLevel,
   type RomanceFinding,
 } from "@/lib/romance-expert/romance-expert.ts";
@@ -218,159 +212,6 @@ export async function clearRomancePasses(manuscriptId: string): Promise<{ ok: tr
   const { error } = await getSupabaseAdmin()
     .from("expert_passes")
     .delete()
-    .eq("manuscript_id", manuscriptId)
-    .eq("expert_key", ROMANCE_KEY);
-  if (error) return { ok: false, error: friendly(error.message) };
-  return { ok: true };
-}
-
-
-// ---------------------------------------------------------------------------
-// Scenes
-
-export interface RomanceScene {
-  id: string;
-  placement: string;
-  anchor: string;
-  brief: string;
-  scene: string;
-  heat_level: HeatLevel;
-  words: number;
-  cost_usd: number | null;
-  created_at: string;
-}
-
-function toScene(r: Record<string, unknown>): RomanceScene {
-  const n = (r.notes ?? {}) as Partial<RomanceScene>;
-  return {
-    id: String(r.id),
-    placement: String(n.placement ?? r.batch_label ?? ""),
-    anchor: String(n.anchor ?? ""),
-    brief: String(n.brief ?? ""),
-    scene: String(n.scene ?? ""),
-    heat_level: normalizeHeatLevel(n.heat_level),
-    words: Number(n.words ?? 0),
-    cost_usd: r.cost_usd == null ? null : Number(r.cost_usd),
-    created_at: String(r.created_at),
-  };
-}
-
-export async function listRomanceScenes(manuscriptId: string): Promise<{ ok: true; scenes: RomanceScene[] } | Fail> {
-  await assertManuscriptAccess(manuscriptId);
-  const { data, error } = await getSupabaseAdmin()
-    .from("expert_passes")
-    .select(COLS)
-    .eq("manuscript_id", manuscriptId)
-    .eq("expert_key", ROMANCE_KEY)
-    .order("created_at", { ascending: false });
-  if (error) return { ok: false, error: friendly(error.message) };
-  return {
-    ok: true,
-    scenes: (data ?? [])
-      .filter((r) => ((r as { notes?: { kind?: string } }).notes ?? {}).kind === "scene")
-      .map((r) => toScene(r as Record<string, unknown>)),
-  };
-}
-
-/** The last sentence of a chapter, used as the spot a scene is inserted after. */
-function lastSentence(chapterText: string): string {
-  const paras = chapterText.split(/\n\s*\n|\n/).map((p) => p.trim()).filter(Boolean);
-  const last = paras[paras.length - 1] ?? "";
-  const parts = last.split(/(?<=[.!?]["'\u201d\u2019)]?)\s+/).filter(Boolean);
-  const tail = parts[parts.length - 1] ?? last;
-  return tail.length >= 12 ? tail : last;
-}
-
-/**
- * Draft a new romantic scene to insert, either after an exact passage (an
- * expert suggestion) or at the end of a chosen chapter (the author's own
- * request). The draft is saved and returned; it reaches the book only if the
- * author adds it to their chosen edits.
- */
-export async function writeRomanceScene(
-  manuscriptId: string,
-  input: { anchor?: string; afterChapterIndex?: number; brief: string; heatLevel: HeatLevel; words: number },
-): Promise<{ ok: true; scene: RomanceScene } | Fail> {
-  await assertManuscriptAccess(manuscriptId);
-  if (!process.env.ANTHROPIC_API_KEY?.trim()) return { ok: false, error: "ANTHROPIC_API_KEY is not set." };
-  const ctx = await getManuscriptReviewContext(manuscriptId);
-  const text = ctx?.extractedText ?? "";
-  if (!text.trim()) return { ok: false, error: "This manuscript has no text yet." };
-  const headings = listLineEditorChapterHeadings(text);
-  const chapters = headings.length
-    ? headings.map((h) => ({ index: h.index, title: h.title, text: text.slice(h.start, h.end) }))
-    : [{ index: 0, title: "Whole book", text }];
-
-  let chapter = chapters.find((c) => c.index === input.afterChapterIndex);
-  let anchor = (input.anchor ?? "").trim();
-  if (anchor) {
-    if (!passageInDraft(anchor, text)) {
-      return { ok: false, error: "That spot is no longer in your current draft word for word, so the scene can't be placed there." };
-    }
-    chapter = chapters.find((c) => passageInDraft(anchor, c.text)) ?? chapter;
-  } else if (chapter) {
-    anchor = lastSentence(chapter.text);
-  }
-  if (!chapter || !anchor) return { ok: false, error: "Choose where the scene goes." };
-  const brief = input.brief.trim();
-  if (!brief && !input.anchor) return { ok: false, error: "Say who is in the scene and what happens." };
-
-  const prior = await listRomancePasses(manuscriptId);
-  const log = prior.ok
-    ? priorCaseLog(prior.passes, chapter.index + 1, ctx?.manuscriptVersionId ?? null)
-    : [];
-  const heatLevel = normalizeHeatLevel(input.heatLevel);
-  const words = normalizeSceneLength(input.words);
-  const placement = `In ${chapter.title}, right after: "${anchor.slice(0, 200)}"`;
-  const contextText = chapter.text.length > 40_000 ? chapter.text.slice(-40_000) : chapter.text;
-
-  let raw = "";
-  let costUsd: number | null = null;
-  let resolvedModel = resolveModel();
-  try {
-    const { default: Anthropic } = await import("@anthropic-ai/sdk");
-    const response = await new Anthropic()
-      .messages.stream({
-        model: resolvedModel,
-        max_tokens: SCENE_MAX_TOKENS,
-        system: SCENE_SYSTEM,
-        messages: [{ role: "user", content: buildScenePrompt({ heatLevel, brief, words, placement, contextText, relationshipLog: log }) }],
-      })
-      .finalMessage();
-    raw = response.content.map((b) => (b.type === "text" ? b.text : "")).join("");
-    resolvedModel = response.model || resolvedModel;
-    costUsd = estimateCallCostUsd(resolvedModel, usageFromAnthropicMessage(response.usage));
-  } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : "The scene request failed." };
-  }
-  const scene = cleanScene(raw);
-  if (!scene) return { ok: false, error: "The expert returned no scene. Try again." };
-
-  const { data, error } = await getSupabaseAdmin()
-    .from("expert_passes")
-    .insert({
-      expert_key: ROMANCE_KEY,
-      manuscript_id: manuscriptId,
-      manuscript_version_id: ctx?.manuscriptVersionId ?? null,
-      batch_label: `Scene: ${chapter.title}`,
-      chapter_indices: [chapter.index],
-      findings: [],
-      notes: { kind: "scene", placement, anchor, brief, scene, heat_level: heatLevel, words },
-      model: resolvedModel,
-      cost_usd: costUsd,
-    })
-    .select(COLS)
-    .single();
-  if (error) return { ok: false, error: friendly(error.message) };
-  return { ok: true, scene: toScene(data as Record<string, unknown>) };
-}
-
-export async function deleteRomanceScene(manuscriptId: string, sceneId: string): Promise<{ ok: true } | Fail> {
-  await assertManuscriptAccess(manuscriptId);
-  const { error } = await getSupabaseAdmin()
-    .from("expert_passes")
-    .delete()
-    .eq("id", sceneId)
     .eq("manuscript_id", manuscriptId)
     .eq("expert_key", ROMANCE_KEY);
   if (error) return { ok: false, error: friendly(error.message) };

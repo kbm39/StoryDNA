@@ -3,132 +3,112 @@
 import { useEffect, useState } from "react";
 import { queueEditChoice } from "@/app/actions/edit-choices.ts";
 import {
-  deleteRomanceScene,
-  listRomanceChapters,
-  listRomancePasses,
-  listRomanceScenes,
-  writeRomanceScene,
-  type RomanceScene,
-} from "@/app/actions/romance-expert.ts";
-import { ROMANCE_KEY, SCENE_LENGTHS, type HeatLevel } from "@/lib/romance-expert/romance-expert.ts";
-import { EDIT_CHOICES_CHANGED_EVENT } from "../../FindingChoices";
-
-interface Suggestion {
-  key: string;
-  anchor: string;
-  chapter: string;
-  outline: string;
-}
-
-const NOTE_PREFIX = /^note:\s*insert a scene here:\s*/i;
-
-function outlineOf(fix: string): string {
-  return fix.replace(NOTE_PREFIX, "").replace(/\s*want it written\?\s*$/i, "").trim();
-}
+  deleteExpertScene,
+  listExpertScenes,
+  listInsertSuggestions,
+  listSceneChapters,
+  writeExpertScene,
+  type DraftedScene,
+  type InsertSuggestion,
+} from "@/app/actions/scenes.ts";
+import type { HeatLevel } from "@/lib/romance-expert/romance-expert.ts";
+import { SCENE_EXPERTS, SCENE_LENGTHS, type SceneExpertKey } from "@/lib/scene-insert/scene-insert.ts";
+import { EDIT_CHOICES_CHANGED_EVENT } from "../FindingChoices";
 
 const field = "mt-1 w-full rounded border border-black/15 bg-paper px-2 py-1 text-sm";
 
+function wordCount(s: string): number {
+  return s.split(/\s+/).filter(Boolean).length;
+}
+
 /**
- * Scenes to insert: the expert's suggestions (from its reading) and the
- * author's own requests. A drafted scene reaches the book only when the
- * author adds it to the chosen edits, where it is inserted right after the
- * chosen spot.
+ * Scenes to insert for one expert: its sparing suggestions (each with its
+ * purpose and about how long it would run) and the author's own requests.
+ * A drafted scene reaches the book only when the author adds it to the chosen
+ * edits, where it is inserted right after its spot.
  */
-export default function ScenesPanel({ manuscriptId }: { manuscriptId: string }) {
+export default function ScenesPanel({ manuscriptId, expertKey }: { manuscriptId: string; expertKey: SceneExpertKey }) {
+  const expert = SCENE_EXPERTS[expertKey];
   const [chapters, setChapters] = useState<Array<{ index: number; title: string }>>([]);
-  const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
-  const [scenes, setScenes] = useState<RomanceScene[]>([]);
+  const [suggestions, setSuggestions] = useState<InsertSuggestion[]>([]);
+  const [scenes, setScenes] = useState<DraftedScene[]>([]);
   const [anchor, setAnchor] = useState("");
   const [anchorLabel, setAnchorLabel] = useState("");
   const [chapterIndex, setChapterIndex] = useState<number | "">("");
   const [brief, setBrief] = useState("");
+  const [purpose, setPurpose] = useState("");
   const [heat, setHeat] = useState<HeatLevel>("sensual");
   const [words, setWords] = useState<number>(1200);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
 
-  async function refresh() {
-    const [c, p, s] = await Promise.all([
-      listRomanceChapters(manuscriptId),
-      listRomancePasses(manuscriptId),
-      listRomanceScenes(manuscriptId),
+  async function load() {
+    const [c, g, s] = await Promise.all([
+      listSceneChapters(manuscriptId),
+      listInsertSuggestions(manuscriptId, expertKey),
+      listExpertScenes(manuscriptId, expertKey),
     ]);
-    if (c.ok) setChapters(c.chapters);
-    if (s.ok) setScenes(s.scenes);
-    if (p.ok) {
-      const list: Suggestion[] = [];
-      for (const pass of p.passes) {
-        for (const f of pass.findings) {
-          const fix = f.suggested_alternatives.find((x) => NOTE_PREFIX.test(x));
-          const excerpt = f.manuscript_evidence[0]?.excerpt;
-          if (fix && excerpt) {
-            list.push({ key: f.finding_id, anchor: excerpt, chapter: f.manuscript_evidence[0]?.locator ?? "", outline: outlineOf(fix) });
-          }
-        }
-      }
-      setSuggestions(list);
-    }
+    return { c, g, s };
   }
 
   useEffect(() => {
     let live = true;
-    Promise.all([listRomanceChapters(manuscriptId), listRomancePasses(manuscriptId), listRomanceScenes(manuscriptId)]).then(
-      ([c, p, s]) => {
-        if (!live) return;
-        if (c.ok) setChapters(c.chapters);
-        if (s.ok) setScenes(s.scenes);
-        if (p.ok) {
-          const list: Suggestion[] = [];
-          for (const pass of p.passes) {
-            for (const f of pass.findings) {
-              const fix = f.suggested_alternatives.find((x) => NOTE_PREFIX.test(x));
-              const excerpt = f.manuscript_evidence[0]?.excerpt;
-              if (fix && excerpt) {
-                list.push({ key: f.finding_id, anchor: excerpt, chapter: f.manuscript_evidence[0]?.locator ?? "", outline: outlineOf(fix) });
-              }
-            }
-          }
-          setSuggestions(list);
-        }
-      },
-    );
+    load().then(({ c, g, s }) => {
+      if (!live) return;
+      if (c.ok) setChapters(c.chapters);
+      if (g.ok) setSuggestions(g.suggestions);
+      if (s.ok) setScenes(s.scenes);
+    });
     return () => {
       live = false;
     };
-  }, [manuscriptId]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [manuscriptId, expertKey]);
 
-  function pickSuggestion(s: Suggestion) {
+  async function refresh() {
+    const { c, g, s } = await load();
+    if (c.ok) setChapters(c.chapters);
+    if (g.ok) setSuggestions(g.suggestions);
+    if (s.ok) setScenes(s.scenes);
+  }
+
+  function pickSuggestion(s: InsertSuggestion) {
     setAnchor(s.anchor);
     setAnchorLabel(`${s.chapter ? `${s.chapter}, ` : ""}right after: "${s.anchor.slice(0, 120)}${s.anchor.length > 120 ? "…" : ""}"`);
     setChapterIndex("");
     setBrief(s.outline);
+    setPurpose(s.purpose);
+    setWords(s.words);
     setStatus("The suggestion is in the form below. Adjust it if you like, then write the scene.");
   }
 
   async function write() {
     setBusy(true);
     setStatus("Writing the scene in your voice. This takes about a minute.");
-    const res = await writeRomanceScene(manuscriptId, {
+    const res = await writeExpertScene(manuscriptId, expertKey, {
       anchor: anchor || undefined,
       afterChapterIndex: chapterIndex === "" ? undefined : chapterIndex,
       brief,
-      heatLevel: heat,
+      purpose,
+      heatLevel: expert.heat ? heat : undefined,
       words,
     }).catch((e: unknown) => ({ ok: false as const, error: e instanceof Error ? e.message : "The request failed." }));
     setBusy(false);
     if (!res.ok) return setStatus(res.error);
     setScenes((list) => [res.scene, ...list]);
     setOpen(res.scene.id);
-    setStatus(`Scene drafted, about ${res.scene.scene.split(/\s+/).length} words. Read it below, then add it to your chosen edits if you want it.`);
+    setStatus(
+      `Scene drafted: about ${wordCount(res.scene.scene).toLocaleString("en-US")} words added to the book if you use it. Read it below, then add it to your chosen edits if you want it.`,
+    );
   }
 
-  async function addToEdits(scene: RomanceScene) {
+  async function addToEdits(scene: DraftedScene) {
     const res = await queueEditChoice({
       manuscriptId,
-      expertKey: ROMANCE_KEY,
+      expertKey,
       findingId: `scene:${scene.id}`,
-      findingTitle: "Inserted romance scene",
+      findingTitle: `Inserted scene (${expert.name})`,
       before: scene.anchor,
       after: `${scene.anchor}\n\n${scene.scene}`,
     });
@@ -137,8 +117,8 @@ export default function ScenesPanel({ manuscriptId }: { manuscriptId: string }) 
     setStatus("Added to your chosen edits. It will be inserted right after its spot when you save or download.");
   }
 
-  async function remove(scene: RomanceScene) {
-    const res = await deleteRomanceScene(manuscriptId, scene.id);
+  async function remove(scene: DraftedScene) {
+    const res = await deleteExpertScene(manuscriptId, scene.id);
     if (!res.ok) return setStatus(res.error);
     setScenes((list) => list.filter((s) => s.id !== scene.id));
   }
@@ -147,8 +127,10 @@ export default function ScenesPanel({ manuscriptId }: { manuscriptId: string }) 
     <section className="mb-6 rounded-lg border border-black/10 p-3">
       <h3 className="font-semibold">Scenes to insert</h3>
       <p className="mb-3 text-xs text-black/55">
-        New romantic scenes, written in your voice and choreographed. The expert suggests where the arc needs one, and
-        you can ask for your own. A scene only reaches your book if you add it to your chosen edits.
+        New scenes written in your voice by the {expert.name}, for example {expert.examples}. It suggests one only
+        where the book has a real gap, with what the scene is for and about how long it would be, so you can watch the
+        book&rsquo;s length. You can also ask for your own. A scene reaches your book only if you add it to your chosen
+        edits.
       </p>
 
       {suggestions.length > 0 && (
@@ -161,7 +143,13 @@ export default function ScenesPanel({ manuscriptId }: { manuscriptId: string }) 
                   {s.chapter ? `${s.chapter}, ` : ""}after: &ldquo;{s.anchor.slice(0, 140)}
                   {s.anchor.length > 140 ? "…" : ""}&rdquo;
                 </p>
+                {s.purpose && (
+                  <p className="mt-1">
+                    <span className="font-medium">Purpose:</span> {s.purpose}
+                  </p>
+                )}
                 <p className="mt-1">{s.outline}</p>
+                <p className="mt-1 text-xs text-black/55">Adds about {s.words.toLocaleString("en-US")} words.</p>
                 <button type="button" onClick={() => pickSuggestion(s)} disabled={busy} className="mt-1 underline disabled:opacity-50">
                   Write this scene
                 </button>
@@ -206,17 +194,23 @@ export default function ScenesPanel({ manuscriptId }: { manuscriptId: string }) 
           </label>
         )}
         <label className="mb-2 block text-sm">
-          <span className="text-xs text-black/60">Who is in it, where, and what happens between them</span>
+          <span className="text-xs text-black/60">Who is in it, where, and what happens</span>
           <textarea value={brief} onChange={(e) => setBrief(e.target.value)} rows={4} className={field} />
         </label>
+        <label className="mb-2 block text-sm">
+          <span className="text-xs text-black/60">What the scene does for the story (optional)</span>
+          <input value={purpose} onChange={(e) => setPurpose(e.target.value)} className={field} />
+        </label>
         <div className="flex flex-wrap items-end gap-3">
-          <label className="text-sm">
-            <span className="block text-xs text-black/60">Heat level</span>
-            <select value={heat} onChange={(e) => setHeat(e.target.value as HeatLevel)} className="mt-1 rounded border border-black/15 bg-paper px-2 py-1">
-              <option value="closed_door">Closed door</option>
-              <option value="sensual">Open door, not explicit</option>
-            </select>
-          </label>
+          {expert.heat && (
+            <label className="text-sm">
+              <span className="block text-xs text-black/60">Heat level</span>
+              <select value={heat} onChange={(e) => setHeat(e.target.value as HeatLevel)} className="mt-1 rounded border border-black/15 bg-paper px-2 py-1">
+                <option value="closed_door">Closed door</option>
+                <option value="sensual">Open door, not explicit</option>
+              </select>
+            </label>
+          )}
           <label className="text-sm">
             <span className="block text-xs text-black/60">Length</span>
             <select value={words} onChange={(e) => setWords(Number(e.target.value))} className="mt-1 rounded border border-black/15 bg-paper px-2 py-1">
@@ -230,7 +224,7 @@ export default function ScenesPanel({ manuscriptId }: { manuscriptId: string }) 
           <button
             type="button"
             onClick={write}
-            disabled={busy || (!anchor && chapterIndex === "")}
+            disabled={busy || (!anchor && chapterIndex === "") || !brief.trim()}
             className="rounded bg-accent px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50"
           >
             {busy ? "Writing…" : "Write the scene"}
@@ -246,7 +240,9 @@ export default function ScenesPanel({ manuscriptId }: { manuscriptId: string }) 
             {scenes.map((s) => (
               <li key={s.id} className="rounded border border-black/10 p-2 text-sm">
                 <p className="text-xs text-black/55">
-                  {s.placement}. {s.heat_level === "closed_door" ? "Closed door" : "Open door, not explicit"}.
+                  {s.placement}. About {wordCount(s.scene).toLocaleString("en-US")} words
+                  {s.purpose ? `; purpose: ${s.purpose}` : ""}
+                  {s.heat_level ? `; ${s.heat_level === "closed_door" ? "closed door" : "open door, not explicit"}` : ""}.
                 </p>
                 <div className="mt-1 flex flex-wrap gap-3">
                   <button type="button" className="underline" onClick={() => setOpen(open === s.id ? null : s.id)}>

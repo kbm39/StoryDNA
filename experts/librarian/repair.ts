@@ -224,6 +224,13 @@ export function softFillLibrarianFinding(
       typeof record.source_requirements === "string" && record.source_requirements.trim()
         ? record.source_requirements.trim()
         : undefined,
+    // Proposed fixes (Amendment 004). Kept through soft fill so the author can pick them.
+    suggested_alternatives: Array.isArray(record.suggested_alternatives)
+      ? (record.suggested_alternatives as unknown[])
+          .filter((alt): alt is string => typeof alt === "string" && Boolean(alt.trim()))
+          .map((alt) => alt.trim().replace(/\s*[\u2013\u2014]\s*/g, ", "))
+          .slice(0, 3)
+      : undefined,
   };
 
   if (

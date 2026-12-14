@@ -88,3 +88,30 @@ describe("Librarian finding enum soft-fill", () => {
     assert.equal(published.ok, true);
   });
 });
+
+describe("soft fill keeps proposed fixes", () => {
+  it("carries suggested_alternatives through and strips dashes", async () => {
+    const { softFillLibrarianFinding } = await import("./repair.ts");
+    const { finding } = softFillLibrarianFinding(
+      {
+        category: "factual_accuracy",
+        title: "Task force name",
+        observation: "The 2011 task force name is uncertain.",
+        accuracy_status: "needs_verification",
+        manuscript_evidence: [{ excerpt: "SOTF-South", locator: "Prologue" }],
+        contrary_evidence: [],
+        uncertainty_note: "No contrary evidence in the supplied passage.",
+        suggested_alternatives: ["the task force — South", "Note: Check the 2011 unit name.", 7, ""],
+      },
+      0,
+    );
+    assert.ok(finding);
+    assert.deepEqual(finding.suggested_alternatives, ["the task force, South", "Note: Check the 2011 unit name."]);
+  });
+
+  it("leaves the field out when the model gave none", async () => {
+    const { softFillLibrarianFinding } = await import("./repair.ts");
+    const { finding } = softFillLibrarianFinding({ title: "x", observation: "y" }, 0);
+    assert.equal(finding?.suggested_alternatives, undefined);
+  });
+});

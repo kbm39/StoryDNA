@@ -1,5 +1,7 @@
 "use server";
 
+import { assertManuscriptAccess, assertRowAccess } from "@/lib/auth/dal.ts";
+
 import { revalidatePath } from "next/cache";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { getManuscriptText } from "@/lib/reviews";
@@ -18,6 +20,7 @@ export async function generateTreatment(
   provider: Provider,
   format: TreatmentFormat,
 ): Promise<TreatmentResult> {
+  await assertManuscriptAccess(manuscriptId);
   if (!manuscriptId) return { ok: false, error: "Missing manuscript id." };
 
   const text = await getManuscriptText(manuscriptId);
@@ -48,6 +51,8 @@ export async function generateTreatment(
 }
 
 export async function deleteTreatment(id: string, manuscriptId: string): Promise<void> {
+  await assertRowAccess("treatments", id, "both");
+  await assertManuscriptAccess(manuscriptId);
   const supabase = getSupabaseAdmin();
   const { error } = await supabase.from("treatments").delete().eq("id", id);
   if (error) throw new Error(error.message);

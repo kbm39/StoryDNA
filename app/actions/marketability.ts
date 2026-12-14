@@ -1,5 +1,7 @@
 "use server";
 
+import { assertManuscriptAccess } from "@/lib/auth/dal.ts";
+
 import { revalidatePath } from "next/cache";
 import mammoth from "mammoth";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
@@ -26,6 +28,7 @@ export async function uploadMarketabilityReport(
   formData: FormData,
 ): Promise<UploadReportState> {
   const manuscriptId = formData.get("manuscriptId") as string | null;
+  await assertManuscriptAccess(manuscriptId);
   const file = formData.get("file");
   const pasted = (formData.get("text") as string | null)?.trim() || "";
   if (!manuscriptId) return { ok: false, error: "Missing manuscript id." };
@@ -88,6 +91,7 @@ export async function summarizeMarketabilityReport(
   manuscriptId: string,
   provider: Provider,
 ): Promise<SummarizeResult> {
+  await assertManuscriptAccess(manuscriptId);
   const report = await getMarketabilityReport(manuscriptId);
   if (!report) return { ok: false, error: "Upload a marketability report first." };
 
@@ -116,6 +120,7 @@ export async function summarizeMarketabilityReport(
 }
 
 export async function deleteMarketabilityReport(manuscriptId: string): Promise<void> {
+  await assertManuscriptAccess(manuscriptId);
   const supabase = getSupabaseAdmin();
   const { error } = await supabase
     .from("marketability_reports")

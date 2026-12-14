@@ -1,5 +1,7 @@
 "use server";
 
+import { assertManuscriptAccess } from "@/lib/auth/dal.ts";
+
 import { getManuscriptReviewContext } from "@/lib/reviews.ts";
 import {
   buildReworkUserPrompt,
@@ -26,6 +28,7 @@ export async function reworkFinding(input: {
   history: ReworkTurn[];
   instruction: string;
 }): Promise<{ ok: true; reply: string; options: string[] } | Fail> {
+  await assertManuscriptAccess(input.manuscriptId);
   const instruction = input.instruction.trim();
   if (!instruction) return { ok: false, error: "Tell the editor what you want first." };
   if (!input.passage.trim()) return { ok: false, error: "This finding has no quoted passage to rework." };

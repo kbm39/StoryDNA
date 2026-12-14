@@ -9,6 +9,7 @@ import SeriesTreatmentPanel from "./SeriesTreatmentPanel";
 import SeriesTreatmentActions from "./SeriesTreatmentActions";
 import PitchDeckPanel from "@/app/components/PitchDeckPanel";
 import DeckActions from "@/app/components/DeckActions";
+import { seriesPageAccess } from "@/lib/auth/dal.ts";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -27,6 +28,7 @@ function fmtDateTime(iso: string): string {
 
 export default async function SeriesPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
+  await seriesPageAccess(id);
   const series = await getSeries(id);
   if (!series) notFound();
 

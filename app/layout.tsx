@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { cookies } from "next/headers";
 import { Geist, Geist_Mono, Newsreader } from "next/font/google";
 import { logout } from "@/app/login/actions";
+import { getCurrentUser } from "@/lib/auth/dal.ts";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -26,20 +26,12 @@ export const metadata: Metadata = {
   description: "Review and revise novel manuscripts",
 };
 
-/** True when password protection is on and a valid session cookie is present. */
-async function isAuthed(): Promise<boolean> {
-  const secret = process.env.APP_SESSION_SECRET;
-  if (!secret) return false;
-  const token = (await cookies()).get("ms_session")?.value ?? "";
-  return token.length === secret.length && token === secret;
-}
-
 export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const authed = await isAuthed();
+  const user = await getCurrentUser();
 
   return (
     <html
@@ -62,7 +54,12 @@ export default async function RootLayout({
               <Link href="/" className="text-black/55 hover:text-accent dark:text-white/55">
                 All works
               </Link>
-              {authed && (
+              {user && (
+                <Link href="/account" className="text-black/55 hover:text-accent dark:text-white/55">
+                  {user.name || user.email}
+                </Link>
+              )}
+              {user && (
                 <form action={logout}>
                   <button
                     type="submit"

@@ -8,6 +8,7 @@ import {
 } from "@/lib/authoritative-review-display";
 import { buildLiteraryAgentReviewDocxText } from "@/lib/literary-agent-docx";
 import { buildReviewsDocx, safeReviewsName, type ReviewSection } from "@/lib/export";
+import { manuscriptRouteDenied } from "@/lib/auth/dal.ts";
 
 const DOCX_MIME =
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
@@ -17,6 +18,8 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> },
 ) {
   const { id } = await params;
+  const denied = await manuscriptRouteDenied(id);
+  if (denied) return denied;
 
   const manuscript = await getManuscriptMeta(id);
   if (!manuscript) {

@@ -1,6 +1,7 @@
 import { getManuscriptMeta } from "@/lib/reviews";
 import { getMarketabilityReport } from "@/lib/marketability";
 import { buildMarkdownDocx } from "@/lib/export";
+import { manuscriptRouteDenied } from "@/lib/auth/dal.ts";
 
 const DOCX_MIME =
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
@@ -14,6 +15,8 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> },
 ) {
   const { id } = await params;
+  const denied = await manuscriptRouteDenied(id);
+  if (denied) return denied;
   const [manuscript, report] = await Promise.all([
     getManuscriptMeta(id),
     getMarketabilityReport(id),

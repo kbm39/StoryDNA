@@ -1,5 +1,7 @@
 "use server";
 
+import { assertManuscriptAccess, assertRowAccess } from "@/lib/auth/dal.ts";
+
 import { revalidatePath } from "next/cache";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { listReviews } from "@/lib/reviews";
@@ -29,6 +31,7 @@ export async function extractIssues(
   formData: FormData,
 ): Promise<ExtractIssuesState> {
   const manuscriptId = formData.get("manuscriptId") as string | null;
+  await assertManuscriptAccess(manuscriptId);
   if (!manuscriptId) return { ok: false, errors: ["Missing manuscript id."] };
 
   const reviews = await listReviews(manuscriptId);
@@ -98,6 +101,7 @@ export async function addIssue(
   formData: FormData,
 ): Promise<AddIssueState> {
   const manuscriptId = formData.get("manuscriptId") as string | null;
+  await assertManuscriptAccess(manuscriptId);
   const title = (formData.get("title") as string | null)?.trim();
   const description = (formData.get("description") as string | null)?.trim();
   if (!manuscriptId) return { ok: false, error: "Missing manuscript id." };
@@ -123,6 +127,8 @@ export async function setIssueStatus(
   manuscriptId: string,
   status: IssueStatus,
 ): Promise<void> {
+  await assertRowAccess("issues", issueId);
+  await assertManuscriptAccess(manuscriptId);
   const supabase = getSupabaseAdmin();
   const { error } = await supabase.from("issues").update({ status }).eq("id", issueId);
   if (error) throw new Error(error.message);
@@ -130,6 +136,8 @@ export async function setIssueStatus(
 }
 
 export async function deleteIssue(issueId: string, manuscriptId: string): Promise<void> {
+  await assertRowAccess("issues", issueId);
+  await assertManuscriptAccess(manuscriptId);
   const supabase = getSupabaseAdmin();
   const { error } = await supabase.from("issues").delete().eq("id", issueId);
   if (error) throw new Error(error.message);

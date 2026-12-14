@@ -1,5 +1,7 @@
 "use server";
 
+import { assertManuscriptAccess, assertRowAccess } from "@/lib/auth/dal.ts";
+
 import { revalidatePath } from "next/cache";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { getManuscriptText } from "@/lib/reviews";
@@ -24,6 +26,7 @@ export async function brainstorm(
   providers: Provider[],
   useManuscript: boolean,
 ): Promise<BrainstormResult> {
+  await assertManuscriptAccess(manuscriptId);
   const scene = prompt.trim();
   if (!manuscriptId) return { ok: false, errors: ["Missing manuscript id."] };
   if (!scene) return { ok: false, errors: ["Describe the scene or sticking point first."] };
@@ -73,6 +76,8 @@ export async function toggleBrainstormSelected(
   manuscriptId: string,
   selected: boolean,
 ): Promise<void> {
+  await assertRowAccess("brainstorms", id);
+  await assertManuscriptAccess(manuscriptId);
   const supabase = getSupabaseAdmin();
   const { error } = await supabase.from("brainstorms").update({ selected }).eq("id", id);
   if (error) throw new Error(error.message);
@@ -80,6 +85,8 @@ export async function toggleBrainstormSelected(
 }
 
 export async function deleteBrainstorm(id: string, manuscriptId: string): Promise<void> {
+  await assertRowAccess("brainstorms", id);
+  await assertManuscriptAccess(manuscriptId);
   const supabase = getSupabaseAdmin();
   const { error } = await supabase.from("brainstorms").delete().eq("id", id);
   if (error) throw new Error(error.message);

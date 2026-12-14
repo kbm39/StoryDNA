@@ -1,5 +1,7 @@
 "use server";
 
+import { assertManuscriptAccess } from "@/lib/auth/dal.ts";
+
 import { revalidatePath } from "next/cache";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { getManuscriptMeta, getManuscriptReviewContext } from "@/lib/reviews";
@@ -59,6 +61,7 @@ async function ensureBible(manuscriptId: string): Promise<{ ok: true; bible: Sto
 export async function loadStoryBible(
   manuscriptId: string,
 ): Promise<{ ok: true; bible: StoryBible; entries: BibleEntry[]; lastRun: { created_at: string; status: string; cost_usd: number | null; proposed_count: number; error_message: string | null } | null } | Fail> {
+  await assertManuscriptAccess(manuscriptId);
   const ensured = await ensureBible(manuscriptId);
   if (!ensured.ok) return ensured;
   const supabase = getSupabaseAdmin();
@@ -88,6 +91,7 @@ export async function loadStoryBible(
 }
 
 export async function saveBibleSection(manuscriptId: string, section: BibleSection, text: string) {
+  await assertManuscriptAccess(manuscriptId);
   const ensured = await ensureBible(manuscriptId);
   if (!ensured.ok) return ensured;
   const { error } = await getSupabaseAdmin()
@@ -103,6 +107,7 @@ export async function saveBibleEntry(
   manuscriptId: string,
   entry: { id?: string; kind: BibleKind; name: string; fields: Record<string, unknown> },
 ) {
+  await assertManuscriptAccess(manuscriptId);
   if (!BIBLE_KINDS.includes(entry.kind)) return { ok: false as const, error: "Unknown section." };
   if (!entry.name.trim()) return { ok: false as const, error: "A name is required." };
   const ensured = await ensureBible(manuscriptId);
@@ -127,6 +132,7 @@ export async function saveBibleEntry(
  * that already exists merges the new facts into it rather than duplicating it.
  */
 export async function decideBibleEntry(manuscriptId: string, entryId: string, decision: "confirm" | "reject") {
+  await assertManuscriptAccess(manuscriptId);
   const ensured = await ensureBible(manuscriptId);
   if (!ensured.ok) return ensured;
   const supabase = getSupabaseAdmin();
@@ -177,6 +183,7 @@ export async function decideBibleEntry(manuscriptId: string, entryId: string, de
 
 /** Chapter list for running the Archivist a few chapters at a time. */
 export async function listArchivistChapters(manuscriptId: string) {
+  await assertManuscriptAccess(manuscriptId);
   const ctx = await getManuscriptReviewContext(manuscriptId);
   if (!ctx?.extractedText?.trim()) return { ok: false as const, error: "This manuscript has no text." };
   return {
@@ -196,6 +203,7 @@ export async function runArchivistForBible(
   approved: boolean,
   opts: { chapterIndices?: number[]; replace?: boolean } = {},
 ) {
+  await assertManuscriptAccess(manuscriptId);
   if (!approved) return { ok: false as const, error: "Approve the AI cost first." };
   const ensured = await ensureBible(manuscriptId);
   if (!ensured.ok) return ensured;

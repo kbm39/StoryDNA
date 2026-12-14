@@ -1,12 +1,14 @@
 import EditChoicesQueue from "../../EditChoicesQueue";
 import SectionIntro from "../SectionIntro";
 import MedicalExpertRunner from "./MedicalExpertRunner";
+import { manuscriptPageAccess } from "@/lib/auth/dal.ts";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
 export default async function MedicalExpertPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
+  await manuscriptPageAccess(id);
   return (
     <div>
       <SectionIntro title="Medical Expert">

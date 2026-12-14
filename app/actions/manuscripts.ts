@@ -1,5 +1,7 @@
 "use server";
 
+import { assertManuscriptAccess, requireUser } from "@/lib/auth/dal.ts";
+
 import { revalidatePath } from "next/cache";
 import mammoth from "mammoth";
 import { getSupabaseAdmin, MANUSCRIPTS_BUCKET } from "@/lib/supabase/server";
@@ -27,6 +29,7 @@ export interface DeleteState {
  * analysis, etc. cascade via FK) plus every stored .docx version for it.
  */
 export async function deleteManuscript(id: string): Promise<DeleteState> {
+  await assertManuscriptAccess(id);
   if (!id) return { ok: false, error: "Missing manuscript id." };
   const supabase = getSupabaseAdmin();
 
@@ -51,6 +54,7 @@ export async function setManuscriptArchived(
   id: string,
   archived: boolean,
 ): Promise<DeleteState> {
+  await assertManuscriptAccess(id);
   if (!id) return { ok: false, error: "Missing manuscript id." };
   const supabase = getSupabaseAdmin();
   const { error } = await supabase.from("manuscripts").update({ archived }).eq("id", id);
@@ -69,6 +73,7 @@ export async function uploadManuscript(
   _prevState: UploadState,
   formData: FormData,
 ): Promise<UploadState> {
+  const owner = await requireUser();
   const file = formData.get("file");
   const titleInput = (formData.get("title") as string | null)?.trim();
 
@@ -115,6 +120,7 @@ export async function uploadManuscript(
   }
 
   const { error: insertError } = await supabase.from("manuscripts").insert({
+    owner_id: owner.id,
     id,
     title,
     original_filename: file.name,

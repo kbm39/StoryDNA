@@ -1,5 +1,6 @@
 import { getManuscriptMeta, getManuscriptText } from "@/lib/reviews";
 import { buildSubmissionFormatDocx, safeManuscriptFileName } from "@/lib/export";
+import { manuscriptRouteDenied } from "@/lib/auth/dal.ts";
 
 const DOCX_MIME =
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
@@ -9,6 +10,8 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> },
 ) {
   const { id } = await params;
+  const denied = await manuscriptRouteDenied(id);
+  if (denied) return denied;
   const [manuscript, text] = await Promise.all([getManuscriptMeta(id), getManuscriptText(id)]);
   if (!manuscript) return new Response("Not found", { status: 404 });
   if (!text || !text.trim()) return new Response("This manuscript has no extracted text.", { status: 400 });

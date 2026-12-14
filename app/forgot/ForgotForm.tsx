@@ -11,8 +11,17 @@ export default function ForgotForm() {
   return (
     <form action={action} className="space-y-4">
       <p className="text-sm text-black/60 dark:text-white/60">
-        We’ll email a one-time reset link to the account’s email address.
+        Enter the email you sign in with, and we&rsquo;ll send a one-time reset link to it.
       </p>
+      <input
+        name="email"
+        type="email"
+        autoComplete="email"
+        required
+        autoFocus
+        aria-label="Email"
+        className="w-full rounded-md border border-black/15 bg-transparent px-3 py-2 text-sm outline-none focus:border-accent dark:border-white/20"
+      />
       <button
         type="submit"
         disabled={pending || state.ok}

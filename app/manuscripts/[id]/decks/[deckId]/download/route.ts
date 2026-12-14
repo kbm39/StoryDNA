@@ -1,5 +1,6 @@
 import { getPitchDeck } from "@/lib/decks";
 import { buildPitchDeckPptx } from "@/lib/pptx";
+import { manuscriptRouteDenied, rowRouteDenied } from "@/lib/auth/dal.ts";
 
 const PPTX_MIME =
   "application/vnd.openxmlformats-officedocument.presentationml.presentation";
@@ -12,7 +13,11 @@ export async function GET(
   _request: Request,
   { params }: { params: Promise<{ id: string; deckId: string }> },
 ) {
-  const { deckId } = await params;
+  const { id, deckId } = await params;
+  const denied = await manuscriptRouteDenied(id);
+  if (denied) return denied;
+  const rowDenied = await rowRouteDenied("pitch_decks", deckId, "both");
+  if (rowDenied) return rowDenied;
   const deck = await getPitchDeck(deckId);
   if (!deck) return new Response("Not found", { status: 404 });
 

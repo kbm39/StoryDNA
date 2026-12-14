@@ -1,5 +1,7 @@
 "use server";
 
+import { assertManuscriptAccess } from "@/lib/auth/dal.ts";
+
 import { revalidatePath } from "next/cache";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { getManuscriptText } from "@/lib/reviews";
@@ -71,6 +73,7 @@ export async function generateReviews(
   manuscriptId: string,
   providers: Provider[],
 ): Promise<GenerateReviewsResult> {
+  await assertManuscriptAccess(manuscriptId);
   if (!manuscriptId) return { ok: false, errors: ["Missing manuscript id."] };
   if (providers.length === 0) return { ok: false, errors: ["Pick at least one model."] };
   if (providers.includes("openai")) {
@@ -127,6 +130,7 @@ export async function generateReviews(
 export async function runLiteraryAgentReview(
   manuscriptId: string,
 ): Promise<GenerateReviewsResult> {
+  await assertManuscriptAccess(manuscriptId);
   const result = await runFreshEditorialGeneration(manuscriptId);
   if (!result.ok) {
     return { ok: false, errors: [result.error ?? "Literary Agent generation failed."] };
@@ -139,6 +143,7 @@ export async function generateScreenReviews(
   manuscriptId: string,
   providers: Provider[],
 ): Promise<GenerateReviewsResult> {
+  await assertManuscriptAccess(manuscriptId);
   if (!manuscriptId) return { ok: false, errors: ["Missing manuscript id."] };
   if (providers.length === 0) return { ok: false, errors: ["Pick at least one model."] };
 

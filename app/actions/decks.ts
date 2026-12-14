@@ -1,5 +1,7 @@
 "use server";
 
+import { assertManuscriptAccess, assertRowAccess, assertSeriesAccess } from "@/lib/auth/dal.ts";
+
 import { revalidatePath } from "next/cache";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { bookSource, seriesSource } from "@/lib/source";
@@ -18,6 +20,7 @@ export async function generateManuscriptDeck(
   manuscriptId: string,
   provider: Provider,
 ): Promise<DeckResult> {
+  await assertManuscriptAccess(manuscriptId);
   const source = await bookSource(manuscriptId);
   if (!source) {
     return { ok: false, error: "Nothing to build from — generate a treatment first (or upload the manuscript)." };
@@ -49,6 +52,7 @@ export async function generateManuscriptDeck(
 }
 
 export async function generateSeriesDeck(seriesId: string, provider: Provider): Promise<DeckResult> {
+  await assertSeriesAccess(seriesId);
   const src = await seriesSource(seriesId);
   if (!src) return { ok: false, error: "Add at least one book to this series first." };
 
@@ -84,6 +88,7 @@ export async function deletePitchDeck(
   id: string,
   opts: { manuscriptId?: string; seriesId?: string },
 ): Promise<void> {
+  await assertRowAccess("pitch_decks", id, "both");
   const supabase = getSupabaseAdmin();
   const { error } = await supabase.from("pitch_decks").delete().eq("id", id);
   if (error) throw new Error(error.message);

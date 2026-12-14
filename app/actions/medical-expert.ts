@@ -1,5 +1,7 @@
 "use server";
 
+import { assertManuscriptAccess } from "@/lib/auth/dal.ts";
+
 import { listLineEditorChapterHeadings } from "@/experts/line-editor/live-hard-cap.ts";
 import {
   estimateCallCostUsd,
@@ -57,6 +59,7 @@ function toPass(r: Record<string, unknown>): MedicalPass {
 export async function listMedicalChapters(
   manuscriptId: string,
 ): Promise<{ ok: true; chapters: Array<{ index: number; title: string }> } | Fail> {
+  await assertManuscriptAccess(manuscriptId);
   const ctx = await getManuscriptReviewContext(manuscriptId);
   if (!ctx?.extractedText?.trim()) return { ok: false, error: "This manuscript has no text yet." };
   return {
@@ -68,6 +71,7 @@ export async function listMedicalChapters(
 export async function listMedicalPasses(
   manuscriptId: string,
 ): Promise<{ ok: true; passes: MedicalPass[] } | Fail> {
+  await assertManuscriptAccess(manuscriptId);
   const { data, error } = await getSupabaseAdmin()
     .from("expert_passes")
     .select(COLS)
@@ -121,6 +125,7 @@ export async function runMedicalBatch(
   chapterIndices: number[],
   batchLabel: string,
 ): Promise<{ ok: true; pass: MedicalPass } | Fail> {
+  await assertManuscriptAccess(manuscriptId);
   if (!process.env.ANTHROPIC_API_KEY?.trim()) return { ok: false, error: "ANTHROPIC_API_KEY is not set." };
   const ctx = await getManuscriptReviewContext(manuscriptId);
   const text = ctx?.extractedText ?? "";
@@ -194,6 +199,7 @@ export async function runMedicalBatch(
 }
 
 export async function clearMedicalPasses(manuscriptId: string): Promise<{ ok: true } | Fail> {
+  await assertManuscriptAccess(manuscriptId);
   const { error } = await getSupabaseAdmin()
     .from("expert_passes")
     .delete()

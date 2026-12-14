@@ -1,5 +1,7 @@
 "use server";
 
+import { assertManuscriptAccess } from "@/lib/auth/dal.ts";
+
 import { currentDecisions, findingKey, type Decision, type DecisionRecord } from "@/lib/decisions/decisions.ts";
 import { getManuscriptMeta } from "@/lib/reviews.ts";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
@@ -12,6 +14,7 @@ const DECISIONS: Decision[] = ["accepted", "accepted_modified", "rejected", "def
 
 /** Every decision the author has made on this book, newest first. */
 export async function listDecisionRecords(manuscriptId: string): Promise<{ ok: true; records: DecisionRecord[] } | Fail> {
+  await assertManuscriptAccess(manuscriptId);
   const { data, error } = await getSupabaseAdmin()
     .from("finding_decisions")
     .select("finding_key, finding_id, expert_key, finding_title, excerpt, decision, chosen_text, note, created_at")
@@ -24,6 +27,7 @@ export async function listDecisionRecords(manuscriptId: string): Promise<{ ok: t
 
 /** Current decision per finding (reopened findings are left out). */
 export async function loadCurrentDecisions(manuscriptId: string): Promise<Map<string, DecisionRecord>> {
+  await assertManuscriptAccess(manuscriptId);
   const res = await listDecisionRecords(manuscriptId);
   return res.ok ? currentDecisions(res.records) : new Map();
 }
@@ -38,6 +42,7 @@ export async function recordDecision(input: {
   chosenText?: string | null;
   note?: string | null;
 }): Promise<{ ok: true; record: DecisionRecord } | Fail> {
+  await assertManuscriptAccess(input.manuscriptId);
   if (!DECISIONS.includes(input.decision)) return { ok: false, error: "Unknown decision." };
   const meta = await getManuscriptMeta(input.manuscriptId);
   if (!meta) return { ok: false, error: "Manuscript not found." };

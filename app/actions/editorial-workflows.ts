@@ -1,5 +1,7 @@
 "use server";
 
+import { assertManuscriptAccess, assertRowAccess } from "@/lib/auth/dal.ts";
+
 import { revalidatePath } from "next/cache";
 import { isEditorialWorkflowEnabled } from "@/lib/editorial-workflow/feature-flag";
 import { LITERARY_AGENT_UNAVAILABLE_MESSAGE } from "@/lib/editorial-workflow/sync-policy";
@@ -22,6 +24,7 @@ export async function startLiteraryAgentPublishingWorkflow(manuscriptId: string)
   existing?: boolean;
   error?: string;
 }> {
+  await assertManuscriptAccess(manuscriptId);
   if (!isEditorialWorkflowEnabled()) {
     return {
       ok: false,
@@ -38,12 +41,14 @@ export async function startLiteraryAgentPublishingWorkflow(manuscriptId: string)
 export async function getPublishingWorkflowStatus(
   workflowId: string,
 ): Promise<WorkflowClientView | null> {
+  await assertRowAccess("editorial_workflows", workflowId);
   return getWorkflowForClient(workflowId);
 }
 
 export async function getActivePublishingWorkflow(
   manuscriptId: string,
 ): Promise<WorkflowClientView | null> {
+  await assertManuscriptAccess(manuscriptId);
   if (!isEditorialWorkflowEnabled()) return null;
 
   try {
@@ -70,6 +75,7 @@ export async function cancelPublishingWorkflow(workflowId: string): Promise<{
   ok: boolean;
   error?: string;
 }> {
+  await assertRowAccess("editorial_workflows", workflowId);
   const result = await cancelLiteraryAgentWorkflow(workflowId);
   if (result.ok) {
     const row = await getWorkflowForClient(workflowId);

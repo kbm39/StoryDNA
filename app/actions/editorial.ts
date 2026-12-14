@@ -1,5 +1,7 @@
 "use server";
 
+import { assertManuscriptAccess, assertRowAccess } from "@/lib/auth/dal.ts";
+
 import { revalidatePath } from "next/cache";
 import mammoth from "mammoth";
 import { getSupabaseAdmin, MANUSCRIPTS_BUCKET } from "@/lib/supabase/server";
@@ -64,6 +66,7 @@ export async function uploadEditorialAnalysis(
   formData: FormData,
 ): Promise<UploadAnalysisState> {
   const manuscriptId = formData.get("manuscriptId") as string | null;
+  await assertManuscriptAccess(manuscriptId);
   const file = formData.get("file");
   const pasted = (formData.get("text") as string | null)?.trim() || "";
   if (!manuscriptId) return { ok: false, error: "Missing manuscript id." };
@@ -126,6 +129,7 @@ export async function analyzeEditorialAnalysis(
   manuscriptId: string,
   providers: Provider[],
 ): Promise<AnalyzeResult> {
+  await assertManuscriptAccess(manuscriptId);
   if (providers.length === 0) return { ok: false, errors: ["Pick at least one model."] };
 
   const analysis = await getEditorialAnalysis(manuscriptId);
@@ -221,6 +225,8 @@ export async function requestCommentSuggestions(
   manuscriptId: string,
   providers: Provider[],
 ): Promise<RequestSuggestionsResult> {
+  await assertRowAccess("editorial_comments", commentId);
+  await assertManuscriptAccess(manuscriptId);
   if (providers.length === 0) return { ok: false, errors: ["Pick at least one model."] };
 
   const supabase = getSupabaseAdmin();
@@ -279,6 +285,7 @@ export async function insertCommentAsWordComment(
   anchor: string,
   body: string,
 ): Promise<InsertCommentResult> {
+  await assertManuscriptAccess(manuscriptId);
   if (!anchor.trim()) {
     return { ok: false, error: "Add the passage to attach the comment to." };
   }
@@ -345,6 +352,7 @@ export async function insertCommentAsWordComment(
 }
 
 export async function deleteEditorialAnalysis(manuscriptId: string): Promise<void> {
+  await assertManuscriptAccess(manuscriptId);
   const supabase = getSupabaseAdmin();
   const { error } = await supabase
     .from("editorial_analyses")

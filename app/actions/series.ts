@@ -1,5 +1,7 @@
 "use server";
 
+import { assertManuscriptAccess, assertRowAccess, assertSeriesAccess, requireUser } from "@/lib/auth/dal.ts";
+
 import { revalidatePath } from "next/cache";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { seriesSource } from "@/lib/source";
@@ -16,10 +18,12 @@ export interface SeriesActionResult {
 
 /** Create a new series; optionally attach a book as Book 1. */
 export async function createSeries(title: string, firstBookId?: string): Promise<SeriesActionResult> {
+  const owner = await requireUser();
+  if (firstBookId) await assertManuscriptAccess(firstBookId);
   const t = title.trim();
   if (!t) return { ok: false, error: "Give the series a title." };
   const supabase = getSupabaseAdmin();
-  const { data, error } = await supabase.from("series").insert({ title: t }).select("id").single();
+  const { data, error } = await supabase.from("series").insert({ title: t, owner_id: owner.id }).select("id").single();
   if (error || !data) return { ok: false, error: `Couldn't create the series: ${error?.message}` };
   if (firstBookId) {
     await supabase
@@ -38,6 +42,8 @@ export async function assignBookToSeries(
   seriesId: string,
   order: number | null,
 ): Promise<SeriesActionResult> {
+  await assertManuscriptAccess(manuscriptId);
+  await assertSeriesAccess(seriesId);
   const supabase = getSupabaseAdmin();
   const { error } = await supabase
     .from("manuscripts")
@@ -50,6 +56,8 @@ export async function assignBookToSeries(
 }
 
 export async function removeBookFromSeries(manuscriptId: string, seriesId: string): Promise<void> {
+  await assertManuscriptAccess(manuscriptId);
+  await assertSeriesAccess(seriesId);
   const supabase = getSupabaseAdmin();
   await supabase
     .from("manuscripts")
@@ -64,6 +72,8 @@ export async function setBookOrder(
   seriesId: string,
   order: number | null,
 ): Promise<void> {
+  await assertManuscriptAccess(manuscriptId);
+  await assertSeriesAccess(seriesId);
   const supabase = getSupabaseAdmin();
   await supabase.from("manuscripts").update({ series_order: order }).eq("id", manuscriptId);
   revalidatePath(`/series/${seriesId}`);
@@ -73,6 +83,7 @@ export async function generateSeriesTreatment(
   seriesId: string,
   provider: Provider,
 ): Promise<SeriesActionResult> {
+  await assertSeriesAccess(seriesId);
   const src = await seriesSource(seriesId);
   if (!src) return { ok: false, error: "Add at least one book to this series first." };
 
@@ -100,6 +111,8 @@ export async function generateSeriesTreatment(
 }
 
 export async function deleteSeriesTreatment(id: string, seriesId: string): Promise<void> {
+  await assertRowAccess("treatments", id, "both");
+  await assertSeriesAccess(seriesId);
   const supabase = getSupabaseAdmin();
   const { error } = await supabase.from("treatments").delete().eq("id", id);
   if (error) throw new Error(error.message);
@@ -107,6 +120,7 @@ export async function deleteSeriesTreatment(id: string, seriesId: string): Promi
 }
 
 export async function renameSeries(seriesId: string, title: string): Promise<SeriesActionResult> {
+  await assertSeriesAccess(seriesId);
   const t = title.trim();
   if (!t) return { ok: false, error: "Title can't be empty." };
   const supabase = getSupabaseAdmin();
@@ -121,6 +135,7 @@ export async function renameSeries(seriesId: string, title: string): Promise<Ser
 }
 
 export async function deleteSeries(seriesId: string): Promise<void> {
+  await assertSeriesAccess(seriesId);
   const supabase = getSupabaseAdmin();
   await supabase
     .from("manuscripts")

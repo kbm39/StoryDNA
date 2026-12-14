@@ -2,12 +2,14 @@ import ExecuteLibrarianPanel from "../../ExecuteLibrarianPanel";
 import SectionIntro from "../SectionIntro";
 import { SavedSpecialistReviews } from "../SavedReviews";
 import EditChoicesQueue from "../../EditChoicesQueue";
+import { manuscriptPageAccess } from "@/lib/auth/dal.ts";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
 export default async function LibrarianPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
+  await manuscriptPageAccess(id);
   return (
     <div>
       <SectionIntro title="Librarian">

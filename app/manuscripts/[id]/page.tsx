@@ -89,6 +89,7 @@ import BrainstormForm from "./BrainstormForm";
 import BrainstormActions from "./BrainstormActions";
 import EditorialPanel from "./EditorialPanel";
 import CommentItem from "./CommentItem";
+import { manuscriptPageAccess } from "@/lib/auth/dal.ts";
 
 export const dynamic = "force-dynamic";
 // AI generation (reviews, re-check, suggestions) can run for minutes. On Vercel
@@ -346,6 +347,7 @@ export default async function ManuscriptPage({
   searchParams: Promise<{ review?: string; section?: string }>;
 }) {
   const { id } = await params;
+  await manuscriptPageAccess(id);
   const { review: explicitReviewId, section: requestedSection } = await searchParams;
   const activeSection = resolveToolSection(requestedSection);
   const show = (key: string) => activeSection === key;

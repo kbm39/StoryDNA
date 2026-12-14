@@ -33,7 +33,7 @@ export default function ResetForm({ token }: { token: string }) {
           type="password"
           autoFocus
           required
-          minLength={6}
+          minLength={10}
           className="w-full rounded-md border border-black/15 bg-transparent px-3 py-2 text-sm outline-none focus:border-accent dark:border-white/20"
         />
       </div>
@@ -46,7 +46,7 @@ export default function ResetForm({ token }: { token: string }) {
           name="confirm"
           type="password"
           required
-          minLength={6}
+          minLength={10}
           className="w-full rounded-md border border-black/15 bg-transparent px-3 py-2 text-sm outline-none focus:border-accent dark:border-white/20"
         />
       </div>

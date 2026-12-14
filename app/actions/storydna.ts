@@ -1,5 +1,7 @@
 "use server";
 
+import { assertManuscriptAccess } from "@/lib/auth/dal.ts";
+
 import { revalidatePath } from "next/cache";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { getManuscriptText } from "@/lib/reviews";
@@ -32,6 +34,7 @@ export interface SaveAnswerResult {
  * falls back to OpenAI. Idempotent-ish: re-running replaces the stored DNA.
  */
 export async function runStoryDnaDiscovery(manuscriptId: string): Promise<DiscoveryResult> {
+  await assertManuscriptAccess(manuscriptId);
   if (!manuscriptId) return { ok: false, error: "Missing manuscript id." };
 
   const text = await getManuscriptText(manuscriptId);
@@ -91,6 +94,7 @@ export async function saveInterviewAnswer(
     answer: InterviewAnswer;
   },
 ): Promise<SaveAnswerResult> {
+  await assertManuscriptAccess(manuscriptId);
   if (!manuscriptId) return { ok: false, error: "Missing manuscript id." };
   if (!input.questionKey || !input.question) return { ok: false, error: "Malformed question." };
 
@@ -139,6 +143,7 @@ export async function alignConclusion(
   response: AlignmentResponse,
   payload: AlignPayload = {},
 ): Promise<AlignResult> {
+  await assertManuscriptAccess(manuscriptId);
   const dna = await getStoryDna(manuscriptId);
   if (!dna) return { ok: false, error: "No Galleywright analysis found." };
 
@@ -184,6 +189,7 @@ export async function saveUnderstandingFeedback(
   feedback: "yes" | "mostly" | "no",
   note?: string,
 ): Promise<SaveAnswerResult> {
+  await assertManuscriptAccess(manuscriptId);
   if (!manuscriptId) return { ok: false, error: "Missing manuscript id." };
   const supabase = getSupabaseAdmin();
   const { error } = await supabase

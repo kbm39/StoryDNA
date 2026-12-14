@@ -4,6 +4,7 @@ import { getManuscriptMeta } from "@/lib/reviews";
 import ManuscriptSidebar from "../ManuscriptSidebar";
 import { buildManuscriptNav, stepMarks } from "../manuscript-nav";
 import { loadStepStatus } from "./step-status";
+import { manuscriptPageAccess } from "@/lib/auth/dal.ts";
 
 export const dynamic = "force-dynamic";
 
@@ -16,6 +17,7 @@ export default async function EditorsLayout({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  await manuscriptPageAccess(id);
   const manuscript = await getManuscriptMeta(id);
   if (!manuscript) notFound();
   const status = await loadStepStatus(id, manuscript.current_version_id ?? null);

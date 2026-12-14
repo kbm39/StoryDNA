@@ -3,6 +3,7 @@ import { getManuscriptMeta } from "@/lib/reviews";
 import EditChoicesQueue from "../EditChoicesQueue";
 import EditorialOrderGuide from "../EditorialOrderGuide";
 import { loadStepStatus } from "./step-status";
+import { manuscriptPageAccess } from "@/lib/auth/dal.ts";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -13,6 +14,7 @@ export default async function EditorsOverviewPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  await manuscriptPageAccess(id);
   const manuscript = await getManuscriptMeta(id);
   const status = await loadStepStatus(id, manuscript?.current_version_id ?? null);
   return (

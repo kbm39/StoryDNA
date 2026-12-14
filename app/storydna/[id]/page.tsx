@@ -19,6 +19,7 @@ import type {
   AuthorProfile,
   Manuscript,
 } from "@/lib/types";
+import { manuscriptPageAccess } from "@/lib/auth/dal.ts";
 
 export const dynamic = "force-dynamic";
 // Whole-manuscript discovery can run for a minute-plus on a long novel.
@@ -95,6 +96,7 @@ export default async function StoryDnaPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  await manuscriptPageAccess(id);
   const manuscript = await getManuscriptMeta(id);
   if (!manuscript) notFound();
 

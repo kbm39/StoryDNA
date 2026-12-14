@@ -1,5 +1,7 @@
 "use server";
 
+import { assertManuscriptAccess } from "@/lib/auth/dal.ts";
+
 import { listLineEditorChapterHeadings } from "@/experts/line-editor/live-hard-cap.ts";
 import {
   estimateCallCostUsd,
@@ -44,6 +46,7 @@ function resolveModel(): string {
 export async function listHumanizerChapters(
   manuscriptId: string,
 ): Promise<{ ok: true; chapters: Array<{ index: number; title: string }> } | Fail> {
+  await assertManuscriptAccess(manuscriptId);
   const ctx = await getManuscriptReviewContext(manuscriptId);
   if (!ctx?.extractedText?.trim()) return { ok: false, error: "This manuscript has no text yet." };
   return {
@@ -55,6 +58,7 @@ export async function listHumanizerChapters(
 export async function listHumanizerPasses(
   manuscriptId: string,
 ): Promise<{ ok: true; passes: HumanizerPass[] } | Fail> {
+  await assertManuscriptAccess(manuscriptId);
   const { data, error } = await getSupabaseAdmin()
     .from("humanizer_passes")
     .select("id, batch_label, chapter_indices, findings, cost_usd, created_at")
@@ -97,6 +101,7 @@ export async function runHumanizerBatch(
   chapterIndices: number[],
   batchLabel: string,
 ): Promise<{ ok: true; pass: HumanizerPass } | Fail> {
+  await assertManuscriptAccess(manuscriptId);
   if (!process.env.ANTHROPIC_API_KEY?.trim()) return { ok: false, error: "ANTHROPIC_API_KEY is not set." };
   const ctx = await getManuscriptReviewContext(manuscriptId);
   const text = ctx?.extractedText ?? "";
@@ -161,6 +166,7 @@ export async function runHumanizerBatch(
 }
 
 export async function clearHumanizerPasses(manuscriptId: string): Promise<{ ok: true } | Fail> {
+  await assertManuscriptAccess(manuscriptId);
   const { error } = await getSupabaseAdmin().from("humanizer_passes").delete().eq("manuscript_id", manuscriptId);
   if (error) return { ok: false, error: friendly(error.message) };
   return { ok: true };

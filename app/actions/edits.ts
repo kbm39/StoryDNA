@@ -1,5 +1,7 @@
 "use server";
 
+import { assertManuscriptAccess, assertSuggestionAccess } from "@/lib/auth/dal.ts";
+
 import { revalidatePath } from "next/cache";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { getManuscriptText } from "@/lib/reviews";
@@ -27,6 +29,8 @@ export async function proposeEditsForSuggestion(
   suggestionId: string,
   manuscriptId: string,
 ): Promise<ProposeEditsResult> {
+  await assertSuggestionAccess(suggestionId);
+  await assertManuscriptAccess(manuscriptId);
   const supabase = getSupabaseAdmin();
   const { data: suggestion, error } = await supabase
     .from("suggestions")
@@ -77,6 +81,8 @@ export async function applyEditsToManuscript(
   suggestionId: string,
   edits: EditPair[],
 ): Promise<ApplyEditsResult> {
+  await assertManuscriptAccess(manuscriptId);
+  await assertSuggestionAccess(suggestionId);
   const clean = edits.filter((e) => e.find?.trim() && typeof e.replace === "string");
   if (clean.length === 0) return { ok: false, error: "No edits to add." };
 

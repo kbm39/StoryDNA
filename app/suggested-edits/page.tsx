@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { isSupabaseConfigured } from "@/lib/supabase/server";
+import { manuscriptPageAccess } from "@/lib/auth/dal.ts";
 import {
   getSuggestedEditsForManuscript,
   listManuscriptsWithSuggestedEdits,
@@ -107,6 +108,7 @@ export default async function SuggestedEditsPage({
       : "all";
 
   if (!manuscriptId) return <ManuscriptPicker />;
+  await manuscriptPageAccess(manuscriptId);
 
   const payload = await getSuggestedEditsForManuscript(manuscriptId);
   if (!payload) notFound();

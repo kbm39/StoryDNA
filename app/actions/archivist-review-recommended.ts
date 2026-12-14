@@ -1,5 +1,7 @@
 "use server";
 
+import { assertManuscriptAccess } from "@/lib/auth/dal.ts";
+
 import { revalidatePath } from "next/cache";
 import {
   ARCHIVIST_REVIEW_AUTHOR_ACTIONS,
@@ -18,6 +20,7 @@ export async function submitArchivistReviewDecision(input: {
   passages: ReadonlyArray<{ passageKey: string; evidenceIdentity: string }>;
   authorComment?: string | null;
 }): Promise<{ ok: true } | { ok: false; error: string }> {
+  await assertManuscriptAccess(input.manuscriptId);
   if (!isArchivistCandidateReviewUiAllowed()) {
     return { ok: false, error: "Review actions are not available." };
   }

@@ -8,6 +8,7 @@ import {
 } from "@/lib/authoritative-review-display";
 import { buildLiteraryAgentReviewDocx } from "@/lib/literary-agent-docx";
 import { buildMarkdownDocx, safeReviewName } from "@/lib/export";
+import { manuscriptRouteDenied, rowRouteDenied } from "@/lib/auth/dal.ts";
 
 const DOCX_MIME =
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
@@ -24,6 +25,10 @@ export async function GET(
   { params }: { params: Promise<{ id: string; rid: string }> },
 ) {
   const { id, rid } = await params;
+  const denied = await manuscriptRouteDenied(id);
+  if (denied) return denied;
+  const rowDenied = await rowRouteDenied("reviews", rid);
+  if (rowDenied) return rowDenied;
   const [manuscript, review] = await Promise.all([getManuscriptMeta(id), getReview(rid)]);
   if (!manuscript || !review || review.manuscript_id !== id) {
     return new Response("Not found", { status: 404 });

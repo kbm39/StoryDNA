@@ -1,5 +1,7 @@
 "use server";
 
+import { assertManuscriptAccess } from "@/lib/auth/dal.ts";
+
 import { createHash } from "node:crypto";
 import mammoth from "mammoth";
 import { revalidatePath } from "next/cache";
@@ -54,6 +56,7 @@ function friendly(message: string): string {
 export async function listEditChoices(
   manuscriptId: string,
 ): Promise<Ok<{ choices: EditChoice[] }> | Fail> {
+  await assertManuscriptAccess(manuscriptId);
   if (!manuscriptId) return { ok: false, error: "A manuscript id is required." };
   const { data, error } = await getSupabaseAdmin()
     .from("expert_edit_choices")
@@ -71,6 +74,7 @@ export async function listEditChoices(
  * same fix is not offered again after a saved round.
  */
 export async function passagesInCurrentDraft(manuscriptId: string, passages: string[]): Promise<boolean[]> {
+  await assertManuscriptAccess(manuscriptId);
   const text = (await getManuscriptReviewContext(manuscriptId))?.extractedText ?? "";
   if (!text.trim()) return passages.map(() => true);
   return passages.slice(0, 2000).map((p) => passageInDraft(p, text));
@@ -79,6 +83,7 @@ export async function passagesInCurrentDraft(manuscriptId: string, passages: str
 export async function queueEditChoice(
   input: QueueEditChoiceInput,
 ): Promise<Ok<{ choice: EditChoice; replaced: Array<{ expert_key: string; finding_title: string | null }> }> | Fail> {
+  await assertManuscriptAccess(input.manuscriptId);
   const before = input.before?.trim();
   if (!input.manuscriptId || !input.expertKey || !input.findingId) {
     return { ok: false, error: "Missing manuscript, expert or finding." };
@@ -134,6 +139,7 @@ export async function removeEditChoice(
   manuscriptId: string,
   choiceId: string,
 ): Promise<Ok<object> | Fail> {
+  await assertManuscriptAccess(manuscriptId);
   const { error } = await getSupabaseAdmin()
     .from("expert_edit_choices")
     .delete()
@@ -149,6 +155,7 @@ export async function exportTrackedChangesDocx(
   | Ok<{ filename: string; base64: string; appliedCount: number; failed: EditChoice[] }>
   | Fail
 > {
+  await assertManuscriptAccess(manuscriptId);
   const listed = await listEditChoices(manuscriptId);
   if (!listed.ok) return listed;
   if (listed.choices.length === 0) return { ok: false, error: "No chosen edits to export yet." };
@@ -204,6 +211,7 @@ export async function exportTrackedChangesDocx(
 export async function saveChoicesAsNewVersion(
   manuscriptId: string,
 ): Promise<Ok<{ versionNumber: number; appliedCount: number; failed: EditChoice[] }> | Fail> {
+  await assertManuscriptAccess(manuscriptId);
   const listed = await listEditChoices(manuscriptId);
   if (!listed.ok) return listed;
   if (listed.choices.length === 0) return { ok: false, error: "No chosen edits to apply yet." };

@@ -1,6 +1,7 @@
 import { getManuscriptMeta } from "@/lib/reviews";
 import { listIssues } from "@/lib/issues";
 import { buildIssuesChecklistDocx, safeDocxName } from "@/lib/export";
+import { manuscriptRouteDenied } from "@/lib/auth/dal.ts";
 
 const DOCX_MIME =
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
@@ -10,6 +11,8 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> },
 ) {
   const { id } = await params;
+  const denied = await manuscriptRouteDenied(id);
+  if (denied) return denied;
 
   const manuscript = await getManuscriptMeta(id);
   if (!manuscript) {

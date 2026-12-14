@@ -1,6 +1,7 @@
 import { getSeries } from "@/lib/series";
 import { getTreatment } from "@/lib/treatments";
 import { buildMarkdownDocx } from "@/lib/export";
+import { seriesRouteDenied, rowRouteDenied } from "@/lib/auth/dal.ts";
 
 const DOCX_MIME =
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
@@ -14,6 +15,10 @@ export async function GET(
   { params }: { params: Promise<{ id: string; tid: string }> },
 ) {
   const { id, tid } = await params;
+  const denied = await seriesRouteDenied(id);
+  if (denied) return denied;
+  const rowDenied = await rowRouteDenied("treatments", tid, "both");
+  if (rowDenied) return rowDenied;
   const [series, treatment] = await Promise.all([getSeries(id), getTreatment(tid)]);
   if (!series || !treatment) return new Response("Not found", { status: 404 });
 

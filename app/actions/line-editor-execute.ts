@@ -1,5 +1,7 @@
 "use server";
 
+import { assertManuscriptAccess } from "@/lib/auth/dal.ts";
+
 import { headers } from "next/headers";
 import { listLineEditorChapterHeadings } from "@/experts/line-editor/live-hard-cap.ts";
 import { runLineEditorExecuteForManuscript } from "@/lib/line-editor-execute/run.ts";
@@ -20,6 +22,7 @@ export async function listLineEditorChaptersAction(
   | { ok: true; chapters: LineEditorChapterOption[] }
   | { ok: false; error_message: string }
 > {
+  await assertManuscriptAccess(manuscriptId);
   if (typeof manuscriptId !== "string" || !manuscriptId.trim()) {
     return { ok: false, error_message: "A manuscript id is required." };
   }
@@ -47,6 +50,7 @@ export async function executeLineEditorAction(
   ack: string,
   chapterIndices?: number[],
 ): Promise<LineEditorExecuteUiResult> {
+  await assertManuscriptAccess(manuscriptId);
   const headerStore = await headers();
   return runLineEditorExecuteForManuscript({
     manuscriptId,

@@ -1,5 +1,7 @@
 "use server";
 
+import { assertManuscriptAccess } from "@/lib/auth/dal.ts";
+
 import { revalidatePath } from "next/cache";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import type { AuthorEditDisposition } from "@/lib/types";
@@ -50,6 +52,7 @@ function validateInput(input: SubmitAuthorResponseInput): string | null {
 export async function submitAuthorResponse(
   input: SubmitAuthorResponseInput,
 ): Promise<SubmitAuthorResponseResult> {
+  await assertManuscriptAccess(input.manuscriptId);
   const validationError = validateInput(input);
   if (validationError) return { ok: false, error: validationError };
 

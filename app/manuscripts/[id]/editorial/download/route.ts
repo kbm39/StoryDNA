@@ -9,6 +9,7 @@ import {
 } from "@/lib/editorial";
 import { buildMarkdownDocx } from "@/lib/export";
 import type { CommentStance, Provider } from "@/lib/types";
+import { manuscriptRouteDenied } from "@/lib/auth/dal.ts";
 
 const DOCX_MIME =
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
@@ -29,6 +30,8 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> },
 ) {
   const { id } = await params;
+  const denied = await manuscriptRouteDenied(id);
+  if (denied) return denied;
   const [manuscript, analysis] = await Promise.all([
     getManuscriptMeta(id),
     getEditorialAnalysis(id),

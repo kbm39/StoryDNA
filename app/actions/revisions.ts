@@ -1,5 +1,7 @@
 "use server";
 
+import { assertManuscriptAccess } from "@/lib/auth/dal.ts";
+
 import { revalidatePath } from "next/cache";
 import mammoth from "mammoth";
 import { getSupabaseAdmin, MANUSCRIPTS_BUCKET } from "@/lib/supabase/server";
@@ -35,6 +37,7 @@ export async function uploadRevision(
   formData: FormData,
 ): Promise<UploadRevisionState> {
   const manuscriptId = formData.get("manuscriptId") as string | null;
+  await assertManuscriptAccess(manuscriptId);
   const file = formData.get("file");
   if (!manuscriptId) return { ok: false, error: "Missing manuscript id." };
   if (!file || !(file instanceof File) || file.size === 0) {
@@ -91,6 +94,7 @@ export async function recheckRevision(
   provider: Provider,
   issueIds: string[] = [],
 ): Promise<RecheckResult> {
+  await assertManuscriptAccess(manuscriptId);
   if (!manuscriptId) return { ok: false, errors: ["Missing manuscript id."] };
 
   const text = await getManuscriptText(manuscriptId);

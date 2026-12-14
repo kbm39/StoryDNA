@@ -1,5 +1,7 @@
 "use server";
 
+import { assertManuscriptAccess } from "@/lib/auth/dal.ts";
+
 import { headers } from "next/headers";
 import { listMilitaryExpertChapterHeadings } from "@/experts/military-expert/live-hard-cap.ts";
 import { runMilitaryExpertExecuteForManuscript } from "@/lib/military-expert-execute/run.ts";
@@ -20,6 +22,7 @@ export async function listMilitaryExpertChaptersAction(
   | { ok: true; chapters: MilitaryExpertChapterOption[] }
   | { ok: false; error_message: string }
 > {
+  await assertManuscriptAccess(manuscriptId);
   if (typeof manuscriptId !== "string" || !manuscriptId.trim()) {
     return { ok: false, error_message: "A manuscript id is required." };
   }
@@ -47,6 +50,7 @@ export async function executeMilitaryExpertAction(
   ack: string,
   chapterIndices?: number[],
 ): Promise<MilitaryExpertExecuteUiResult> {
+  await assertManuscriptAccess(manuscriptId);
   const headerStore = await headers();
   return runMilitaryExpertExecuteForManuscript({
     manuscriptId,

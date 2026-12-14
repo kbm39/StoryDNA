@@ -1,5 +1,7 @@
 "use server";
 
+import { assertManuscriptAccess, assertRowAccess } from "@/lib/auth/dal.ts";
+
 import { revalidatePath } from "next/cache";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { getManuscriptReviewContext } from "@/lib/reviews";
@@ -70,6 +72,7 @@ function intentFromDna(
 export async function getRevisionGenerationStatus(
   manuscriptId: string,
 ): Promise<RevisionGenerationStatus> {
+  await assertManuscriptAccess(manuscriptId);
   const supabase = getSupabaseAdmin();
   const [responses, candidates, issues] = await Promise.all([
     supabase
@@ -104,6 +107,8 @@ export async function setCandidateStatus(
   manuscriptId: string,
   status: RevisionStatus,
 ): Promise<{ ok: boolean; error?: string }> {
+  await assertRowAccess("revision_candidates", candidateId);
+  await assertManuscriptAccess(manuscriptId);
   if (!candidateId || !manuscriptId) {
     return { ok: false, error: "Missing candidate or manuscript." };
   }
@@ -199,6 +204,7 @@ async function replacePriorGeneration(
 export async function generateAgentRevisions(
   manuscriptId: string,
 ): Promise<GenerateRevisionsResult> {
+  await assertManuscriptAccess(manuscriptId);
   if (!manuscriptId) return { ok: false, error: "Missing manuscript id." };
 
   const ctx = await getManuscriptReviewContext(manuscriptId);
@@ -313,6 +319,7 @@ export async function generateAgentRevisions(
 export async function runFreshEditorialGeneration(
   manuscriptId: string,
 ): Promise<import("@/lib/editorial-generation/run-fresh-editorial-generation").FreshEditorialGenerationResult> {
+  await assertManuscriptAccess(manuscriptId);
   if (!isLiteraryAgentSyncFromServerActionAllowed()) {
     return { ok: false, error: LITERARY_AGENT_UNAVAILABLE_MESSAGE };
   }

@@ -1,5 +1,7 @@
 "use server";
 
+import { assertManuscriptAccess, assertRowAccess } from "@/lib/auth/dal.ts";
+
 import { Document, Packer } from "docx";
 import { markdownToParagraphs } from "@/lib/docx-markdown";
 import { listLineEditorChapterHeadings } from "@/experts/line-editor/live-hard-cap.ts";
@@ -152,6 +154,7 @@ async function rowsFor(manuscriptId: string): Promise<Row[] | Fail> {
 export async function loadScreenAdaptation(
   manuscriptId: string,
 ): Promise<{ ok: true; map: SavedSeasonMap | null; teleplays: SavedTeleplay[]; currentVersionId: string | null } | Fail> {
+  await assertManuscriptAccess(manuscriptId);
   const rows = await rowsFor(manuscriptId);
   if (!Array.isArray(rows)) return rows;
   const mapRow = rows.find((r) => r.notes?.kind === "map");
@@ -168,6 +171,7 @@ export async function createSeasonMap(
   manuscriptId: string,
   rawOptions: Partial<AdaptationOptions>,
 ): Promise<{ ok: true; map: SavedSeasonMap } | Fail> {
+  await assertManuscriptAccess(manuscriptId);
   if (!process.env.ANTHROPIC_API_KEY?.trim()) return { ok: false, error: "ANTHROPIC_API_KEY is not set." };
   const book = await bookChapters(manuscriptId);
   if (!book) return { ok: false, error: "This manuscript has no text yet." };
@@ -222,6 +226,7 @@ export async function startTeleplay(
   mapId: string,
   episodeNumber: number,
 ): Promise<{ ok: true; teleplay: SavedTeleplay } | Fail> {
+  await assertRowAccess("expert_passes", mapId);
   if (!process.env.ANTHROPIC_API_KEY?.trim()) return { ok: false, error: "ANTHROPIC_API_KEY is not set." };
   const mapRow = await loadRow(mapId);
   if (!mapRow || mapRow.notes?.kind !== "map") return { ok: false, error: "Season map not found." };
@@ -269,6 +274,7 @@ export async function startTeleplay(
 
 /** Write the next unwritten act of a teleplay and save it. */
 export async function writeNextAct(teleplayId: string): Promise<{ ok: true; teleplay: SavedTeleplay; cost: number } | Fail> {
+  await assertRowAccess("expert_passes", teleplayId);
   if (!process.env.ANTHROPIC_API_KEY?.trim()) return { ok: false, error: "ANTHROPIC_API_KEY is not set." };
   const row = await loadRow(teleplayId);
   if (!row || row.notes?.kind !== "teleplay") return { ok: false, error: "Teleplay not found." };
@@ -327,6 +333,7 @@ export async function writeNextAct(teleplayId: string): Promise<{ ok: true; tele
 
 /** Remove the last written act so it can be written again. */
 export async function rewriteLastAct(teleplayId: string): Promise<{ ok: true; teleplay: SavedTeleplay } | Fail> {
+  await assertRowAccess("expert_passes", teleplayId);
   const row = await loadRow(teleplayId);
   if (!row || row.notes?.kind !== "teleplay") return { ok: false, error: "Teleplay not found." };
   const tp = toTeleplay(row);
@@ -342,6 +349,7 @@ export async function rewriteLastAct(teleplayId: string): Promise<{ ok: true; te
 }
 
 export async function deleteTeleplay(teleplayId: string): Promise<{ ok: true } | Fail> {
+  await assertRowAccess("expert_passes", teleplayId);
   const { error } = await getSupabaseAdmin()
     .from("expert_passes")
     .delete()
@@ -364,6 +372,7 @@ function generatedStamp(iso: string): string {
 }
 
 export async function downloadSeasonMapDocx(mapId: string): Promise<{ ok: true; base64: string; filename: string } | Fail> {
+  await assertRowAccess("expert_passes", mapId);
   const row = await loadRow(mapId);
   if (!row || row.notes?.kind !== "map") return { ok: false, error: "Season map not found." };
   const saved = toMap(row);
@@ -377,6 +386,7 @@ export async function downloadTeleplay(
   teleplayId: string,
   format: "docx" | "fdx",
 ): Promise<{ ok: true; base64: string; filename: string; mime: string } | Fail> {
+  await assertRowAccess("expert_passes", teleplayId);
   const row = await loadRow(teleplayId);
   if (!row || row.notes?.kind !== "teleplay") return { ok: false, error: "Teleplay not found." };
   const tp = toTeleplay(row);

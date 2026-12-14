@@ -1,5 +1,7 @@
 "use server";
 
+import { assertManuscriptAccess } from "@/lib/auth/dal.ts";
+
 import { headers } from "next/headers";
 import { runLineEditorDryDraftForManuscript } from "@/lib/line-editor-dry-draft/run.ts";
 import type { LineEditorDryDraftUiResult } from "@/lib/line-editor-dry-draft/types.ts";
@@ -12,6 +14,7 @@ export async function runLineEditorDryDraftAction(
   manuscriptId: string,
   ack: string,
 ): Promise<LineEditorDryDraftUiResult> {
+  await assertManuscriptAccess(manuscriptId);
   const headerStore = await headers();
   return runLineEditorDryDraftForManuscript({
     manuscriptId,

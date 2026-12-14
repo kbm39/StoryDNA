@@ -1,5 +1,6 @@
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import SectionIntro from "../SectionIntro";
+import { manuscriptPageAccess } from "@/lib/auth/dal.ts";
 
 export const dynamic = "force-dynamic";
 
@@ -23,6 +24,7 @@ function when(iso: string): string {
 
 export default async function DraftsPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
+  await manuscriptPageAccess(id);
   const supabase = getSupabaseAdmin();
   const [{ data: manuscript }, { data: versions }] = await Promise.all([
     supabase.from("manuscripts").select("current_version_id").eq("id", id).maybeSingle(),

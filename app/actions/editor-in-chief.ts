@@ -1,5 +1,7 @@
 "use server";
 
+import { assertManuscriptAccess } from "@/lib/auth/dal.ts";
+
 import { listLineEditorChapterHeadings } from "@/experts/line-editor/live-hard-cap.ts";
 import {
   estimateCallCostUsd,
@@ -89,6 +91,7 @@ async function bibleSummary(manuscriptId: string, seriesId: string | null): Prom
 export async function latestTeamPlan(
   manuscriptId: string,
 ): Promise<{ ok: true; plan: SavedTeamPlan | null; currentVersionId: string | null } | Fail> {
+  await assertManuscriptAccess(manuscriptId);
   const meta = await getManuscriptMeta(manuscriptId);
   if (!meta) return { ok: false, error: "Manuscript not found." };
   const { data, error } = await getSupabaseAdmin()
@@ -108,6 +111,7 @@ export async function createTeamPlan(
   intentKey: string,
   authorNote: string,
 ): Promise<{ ok: true; plan: SavedTeamPlan } | Fail> {
+  await assertManuscriptAccess(manuscriptId);
   if (!AUTHOR_INTENTS.some((i) => i.key === intentKey)) return { ok: false, error: "Pick a goal for this pass." };
   if (!process.env.ANTHROPIC_API_KEY?.trim()) return { ok: false, error: "ANTHROPIC_API_KEY is not set." };
 

@@ -1,6 +1,7 @@
 import { compareDocx } from "@/lib/docx-compare.ts";
 import { baseDraftName } from "@/lib/draft-name.ts";
 import { getSupabaseAdmin, MANUSCRIPTS_BUCKET } from "@/lib/supabase/server";
+import { manuscriptRouteDenied } from "@/lib/auth/dal.ts";
 
 export const maxDuration = 120;
 
@@ -20,6 +21,8 @@ export async function GET(
   { params }: { params: Promise<{ id: string; versionId: string }> },
 ) {
   const { id, versionId } = await params;
+  const denied = await manuscriptRouteDenied(id);
+  if (denied) return denied;
   const fromId = new URL(request.url).searchParams.get("from");
   const supabase = getSupabaseAdmin();
   const { data: versions, error } = await supabase

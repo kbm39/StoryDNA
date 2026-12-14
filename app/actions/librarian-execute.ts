@@ -1,5 +1,7 @@
 "use server";
 
+import { assertManuscriptAccess } from "@/lib/auth/dal.ts";
+
 import { headers } from "next/headers";
 import { listLibrarianChapterHeadings } from "@/experts/librarian/live-hard-cap.ts";
 import { runLibrarianExecuteForManuscript } from "@/lib/librarian-execute/run.ts";
@@ -20,6 +22,7 @@ export async function listLibrarianChaptersAction(
   | { ok: true; chapters: LibrarianChapterOption[] }
   | { ok: false; error_message: string }
 > {
+  await assertManuscriptAccess(manuscriptId);
   if (typeof manuscriptId !== "string" || !manuscriptId.trim()) {
     return { ok: false, error_message: "A manuscript id is required." };
   }
@@ -47,6 +50,7 @@ export async function executeLibrarianAction(
   ack: string,
   chapterIndices?: number[],
 ): Promise<LibrarianExecuteUiResult> {
+  await assertManuscriptAccess(manuscriptId);
   const headerStore = await headers();
   return runLibrarianExecuteForManuscript({
     manuscriptId,

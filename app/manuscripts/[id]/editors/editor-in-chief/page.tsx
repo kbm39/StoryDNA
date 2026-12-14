@@ -2,12 +2,14 @@ import SectionIntro from "../SectionIntro";
 import EicReportPanel from "./EicReportPanel";
 import EditChoicesQueue from "../../EditChoicesQueue";
 import TeamPlanner from "./TeamPlanner";
+import { manuscriptPageAccess } from "@/lib/auth/dal.ts";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
 export default async function EditorInChiefPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
+  await manuscriptPageAccess(id);
   return (
     <div>
       <SectionIntro title="Editor-in-Chief">

@@ -1,5 +1,7 @@
 "use server";
 
+import { assertManuscriptAccess, assertRowAccess } from "@/lib/auth/dal.ts";
+
 import { revalidatePath } from "next/cache";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { getAgent } from "@/lib/agentfinder";
@@ -16,6 +18,7 @@ export async function addSubmission(
   agentId: string,
   queriedOn: string | null,
 ): Promise<SubmissionActionResult> {
+  await assertManuscriptAccess(manuscriptId);
   if (!manuscriptId || !agentId) return { ok: false, error: "Pick an agent." };
   let agent;
   try {
@@ -49,6 +52,8 @@ export async function updateSubmission(
     notes?: string | null;
   },
 ): Promise<SubmissionActionResult> {
+  await assertRowAccess("agent_submissions", id);
+  await assertManuscriptAccess(manuscriptId);
   const supabase = getSupabaseAdmin();
   const { error } = await supabase
     .from("agent_submissions")
@@ -60,6 +65,8 @@ export async function updateSubmission(
 }
 
 export async function deleteSubmission(id: string, manuscriptId: string): Promise<void> {
+  await assertRowAccess("agent_submissions", id);
+  await assertManuscriptAccess(manuscriptId);
   const supabase = getSupabaseAdmin();
   const { error } = await supabase.from("agent_submissions").delete().eq("id", id);
   if (error) throw new Error(error.message);

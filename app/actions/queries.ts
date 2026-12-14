@@ -1,5 +1,7 @@
 "use server";
 
+import { assertManuscriptAccess, assertRowAccess } from "@/lib/auth/dal.ts";
+
 import { revalidatePath } from "next/cache";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { getAgent } from "@/lib/agentfinder";
@@ -19,6 +21,7 @@ export async function generateQueryLetter(
   agentId: string,
   provider: Provider,
 ): Promise<QueryLetterResult> {
+  await assertManuscriptAccess(manuscriptId);
   if (!manuscriptId || !agentId) return { ok: false, error: "Pick a manuscript and an agent." };
 
   let agent;
@@ -76,6 +79,8 @@ export async function generateQueryLetter(
 }
 
 export async function deleteQueryLetter(id: string, manuscriptId: string): Promise<void> {
+  await assertRowAccess("query_letters", id);
+  await assertManuscriptAccess(manuscriptId);
   const supabase = getSupabaseAdmin();
   const { error } = await supabase.from("query_letters").delete().eq("id", id);
   if (error) throw new Error(error.message);

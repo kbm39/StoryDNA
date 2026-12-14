@@ -1,5 +1,7 @@
 "use server";
 
+import { assertManuscriptAccess, assertRowAccess } from "@/lib/auth/dal.ts";
+
 import { Document, Packer } from "docx";
 import { markdownToParagraphs } from "@/lib/docx-markdown";
 import {
@@ -47,6 +49,7 @@ type Row = { review_json: { findings?: unknown[] } | null; manuscript_version_id
 export async function gatherExpertFindings(
   manuscriptId: string,
 ): Promise<{ findings: ExpertFinding[]; currentVersionId: string | null; seriesId: string | null; title: string } | null> {
+  await assertManuscriptAccess(manuscriptId);
   const meta = await getManuscriptMeta(manuscriptId);
   if (!meta) return null;
   const current = meta.current_version_id ?? null;
@@ -161,6 +164,7 @@ export async function latestEicReport(
   | { ok: true; report: SavedEicReport | null; available: Record<string, number>; currentVersionId: string | null; changedRefs: string[] }
   | Fail
 > {
+  await assertManuscriptAccess(manuscriptId);
   const gathered = await gatherExpertFindings(manuscriptId);
   if (!gathered) return { ok: false, error: "Manuscript not found." };
   const available: Record<string, number> = {};
@@ -189,6 +193,7 @@ export async function createEicReport(
   intentKey: string,
   authorNote: string,
 ): Promise<{ ok: true; report: SavedEicReport } | Fail> {
+  await assertManuscriptAccess(manuscriptId);
   const intent = AUTHOR_INTENTS.find((i) => i.key === intentKey);
   if (!intent) return { ok: false, error: "Pick a goal for this pass." };
   if (!process.env.ANTHROPIC_API_KEY?.trim()) return { ok: false, error: "ANTHROPIC_API_KEY is not set." };
@@ -273,6 +278,7 @@ export async function createEicReport(
 export async function downloadEicReportDocx(
   reportId: string,
 ): Promise<{ ok: true; base64: string; filename: string } | Fail> {
+  await assertRowAccess("eic_reports", reportId);
   const supabase = getSupabaseAdmin();
   const { data, error } = await supabase.from("eic_reports").select(`${COLS}, manuscript_id`).eq("id", reportId).maybeSingle();
   if (error || !data) return { ok: false, error: error ? friendly(error.message) : "Report not found." };

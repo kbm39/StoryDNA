@@ -1,5 +1,7 @@
 "use server";
 
+import { assertManuscriptAccess, assertRowAccess, assertSuggestionAccess } from "@/lib/auth/dal.ts";
+
 import { revalidatePath } from "next/cache";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { getManuscriptText } from "@/lib/reviews";
@@ -23,6 +25,8 @@ export async function requestSuggestions(
   manuscriptId: string,
   providers: Provider[],
 ): Promise<RequestSuggestionsResult> {
+  await assertRowAccess("issues", issueId);
+  await assertManuscriptAccess(manuscriptId);
   if (providers.length === 0) return { ok: false, errors: ["Pick at least one model."] };
 
   const supabase = getSupabaseAdmin();
@@ -80,6 +84,8 @@ export async function requestSuggestions(
 }
 
 export async function deleteSuggestion(id: string, manuscriptId: string): Promise<void> {
+  await assertSuggestionAccess(id);
+  await assertManuscriptAccess(manuscriptId);
   const supabase = getSupabaseAdmin();
   const { error } = await supabase.from("suggestions").delete().eq("id", id);
   if (error) throw new Error(error.message);

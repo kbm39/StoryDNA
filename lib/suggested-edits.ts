@@ -1,5 +1,6 @@
 import "server-only";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
+import { getCurrentUser } from "@/lib/auth/dal.ts";
 import { getManuscriptMeta, getManuscriptText } from "@/lib/reviews";
 import { getEditorialIssues, getRevisionCandidates } from "@/lib/agent-revisions";
 import { extractPassageContext } from "@/lib/manuscript-context";
@@ -153,6 +154,7 @@ export async function listManuscriptsWithSuggestedEdits(): Promise<ManuscriptEdi
     .from("manuscripts")
     .select("id, title")
     .in("id", ids)
+    .eq("owner_id", (await getCurrentUser())?.id ?? "")
     .order("created_at", { ascending: false });
 
   const allResponses = await getAuthorEditResponsesForIds(ids);

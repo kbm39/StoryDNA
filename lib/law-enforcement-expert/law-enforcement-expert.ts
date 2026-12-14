@@ -14,6 +14,7 @@
  */
 
 import { extractJson, looseKey } from "@/lib/humanizer/humanizer.ts";
+import { INSERT_SUGGESTION_RULE } from "@/lib/scene-insert/rule.ts";
 import { stripDashes } from "@/lib/medical-expert/medical-expert.ts";
 
 export const LAW_ENFORCEMENT_KEY = "us_law_enforcement";
@@ -59,6 +60,7 @@ What you check:
 4. People and practice: ranks and titles by agency (a detective is not a special agent; the FBI has no detectives), chain of command, who can authorize what, radio and report language, use-of-force rules, what happens after an officer shooting (administrative leave, internal affairs or the FBI's inspection review), and the paperwork that follows.
 5. Tactics and equipment at the level a published thriller would show: entries, arrests, vehicles, weapons issued by each agency. Never add step-by-step instructions that would help someone evade police, defeat surveillance or commit a crime; judge only whether what is on the page is believable.
 6. Case continuity: a warrant used before it was signed, evidence that skips its chain of custody, a suspect charged and then free with no explanation, an agency that changes. Use the CASE LOG from earlier chapters for this.
+7. ${INSERT_SUGGESTION_RULE}
 
 Verdicts: "wrong" (a reader who has worked in law enforcement, or a lawyer, will stop reading), "stretch" (possible but unlikely enough to need a line of setup), "plausible but unusual" (fine, but one detail would help). Do not report things that are accurate.
 

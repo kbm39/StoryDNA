@@ -14,6 +14,7 @@
  */
 
 import { extractJson, looseKey } from "@/lib/humanizer/humanizer.ts";
+import { INSERT_SUGGESTION_RULE } from "@/lib/scene-insert/rule.ts";
 
 export const MEDICAL_EXPERT_KEY = "medical_expert";
 export const MEDICAL_PER_BATCH_CAP_USD = 2;
@@ -61,6 +62,7 @@ What you check:
 7. Death and forensics: time of death signs, wound findings, what a medical examiner could and could not say.
 8. Medical speech: terms a doctor, nurse or medic would really use, and terms a layperson would not know.
 9. Injury continuity: a wound, a limp, stitches or a cast that is forgotten or switches sides. Use the INJURY LOG from earlier chapters for this.
+10. ${INSERT_SUGGESTION_RULE}
 
 Verdicts: "wrong" (a reader who knows medicine will stop reading), "stretch" (possible but unlikely enough to need a line of setup), "plausible but unusual" (fine, but one detail would help). Do not report things that are accurate.
 

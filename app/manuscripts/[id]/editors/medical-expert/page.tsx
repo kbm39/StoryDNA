@@ -2,6 +2,7 @@ import EditChoicesQueue from "../../EditChoicesQueue";
 import SectionIntro from "../SectionIntro";
 import MedicalExpertRunner from "./MedicalExpertRunner";
 import { manuscriptPageAccess } from "@/lib/auth/dal.ts";
+import ScenesPanel from "../ScenesPanel";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -19,6 +20,7 @@ export default async function MedicalExpertPage({ params }: { params: Promise<{ 
         healed leg or a forgotten cast gets caught. Pick the fixes you want, then download your Word file
         with every choice as a tracked change.
       </SectionIntro>
+      <ScenesPanel manuscriptId={id} expertKey="medical_expert" />
       <MedicalExpertRunner manuscriptId={id} />
       <EditChoicesQueue manuscriptId={id} />
     </div>

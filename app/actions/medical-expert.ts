@@ -79,7 +79,13 @@ export async function listMedicalPasses(
     .eq("expert_key", MEDICAL_EXPERT_KEY)
     .order("created_at", { ascending: true });
   if (error) return { ok: false, error: friendly(error.message) };
-  return { ok: true, passes: (data ?? []).map((r) => toPass(r as Record<string, unknown>)) };
+  return {
+    ok: true,
+    // Drafted scenes share the table; they are not readings of the book.
+    passes: (data ?? [])
+      .map((r) => toPass(r as Record<string, unknown>))
+      .filter((p) => (p.notes as { kind?: string }).kind !== "scene"),
+  };
 }
 
 async function settledDecisions(manuscriptId: string): Promise<string[]> {

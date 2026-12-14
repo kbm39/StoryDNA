@@ -95,18 +95,23 @@ export async function gatherExpertFindings(
   const humanizer: ExpertFinding[] = [];
   for (const r of huPicked) humanizer.push(...findingsFromReviewJson("humanizer", r.findings ?? [], humanizer.length + 1));
 
-  const med = await supabase
-    .from("expert_passes")
-    .select("findings, manuscript_version_id, created_at")
-    .eq("manuscript_id", manuscriptId)
-    .eq("expert_key", "medical_expert")
-    .order("created_at", { ascending: true });
-  const medRows = (med.data ?? []) as Array<{ findings: unknown[]; manuscript_version_id: string | null }>;
-  const medPicked = medRows.some((r) => current && r.manuscript_version_id === current)
-    ? medRows.filter((r) => r.manuscript_version_id === current)
-    : medRows;
-  const medical: ExpertFinding[] = [];
-  for (const r of medPicked) medical.push(...findingsFromReviewJson("medical_expert", r.findings ?? [], medical.length + 1));
+  // Batch experts stored in expert_passes, preferring passes on the current draft.
+  const passFindings = async (expertKey: string): Promise<ExpertFinding[]> => {
+    const res = await supabase
+      .from("expert_passes")
+      .select("findings, manuscript_version_id, created_at")
+      .eq("manuscript_id", manuscriptId)
+      .eq("expert_key", expertKey)
+      .order("created_at", { ascending: true });
+    const rows = (res.data ?? []) as Array<{ findings: unknown[]; manuscript_version_id: string | null }>;
+    const picked = rows.some((r) => current && r.manuscript_version_id === current)
+      ? rows.filter((r) => r.manuscript_version_id === current)
+      : rows;
+    const out: ExpertFinding[] = [];
+    for (const r of picked) out.push(...findingsFromReviewJson(expertKey, r.findings ?? [], out.length + 1));
+    return out;
+  };
+  const medical = [...(await passFindings("medical_expert")), ...(await passFindings("us_law_enforcement"))];
 
   const issues = await supabase
     .from("editorial_issues")

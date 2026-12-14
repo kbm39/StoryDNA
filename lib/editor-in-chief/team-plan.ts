@@ -71,6 +71,14 @@ export const EXPERT_ROSTER: RosterExpert[] = [
     costUsd: 2,
   },
   {
+    key: "us_law_enforcement",
+    name: "US Law Enforcement Expert",
+    path: "law-enforcement",
+    does: "Police and federal realism: which agency runs the case (local police, sheriffs, state police, FBI, DEA, ATF, US Marshals, HSI), warrants, arrests, evidence and chain of custody, interrogation, ranks and titles, use of force, and what prosecutors decide, with a case log across chapters. Only useful when the book has police, federal agents or investigations.",
+    costModel: "per_two_chapters",
+    costUsd: 2,
+  },
+  {
     key: "librarian",
     name: "Librarian",
     path: "librarian",

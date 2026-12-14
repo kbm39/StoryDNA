@@ -50,6 +50,7 @@ async function loadPriorRuns(manuscriptId: string, currentVersionId: string | nu
     { key: "humanizer", table: "humanizer_passes", versioned: true },
     { key: "medical_expert", table: "expert_passes", versioned: true, expertKey: "medical_expert" },
     { key: "screen_adaptation", table: "expert_passes", versioned: true, expertKey: "screen_adaptation" },
+    { key: "us_law_enforcement", table: "expert_passes", versioned: true, expertKey: "us_law_enforcement" },
     { key: "archivist", table: "archivist_runs", versioned: false },
   ];
   const out: PriorRun[] = [];

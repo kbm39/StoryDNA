@@ -18,7 +18,7 @@ function Pencil({ children }: { children: React.ReactNode }) {
 function MarkedPage() {
   return (
     <figure className="relative">
-      <div className="rounded-sm border border-rule bg-paper px-6 py-8 shadow-[0_1px_0_#e3e6ea,0_12px_32px_-12px_rgba(27,31,36,0.18)] sm:py-10 sm:pl-10 sm:pr-64">
+      <div className="rounded-sm border border-rule bg-paper px-6 py-8 shadow-[0_1px_0_#e2d8c8,0_12px_32px_-12px_rgba(42,36,32,0.2)] sm:py-10 sm:pl-10 sm:pr-64">
         <p className="mb-5 text-center font-serif text-xs tracking-wide text-muted">Not Bad for a Tuesday</p>
         <div className="space-y-4 font-serif text-[15px] leading-7 text-foreground sm:text-base sm:leading-8">
           <p>
@@ -42,7 +42,7 @@ function MarkedPage() {
           </p>
         </div>
         <div className="rounded-md border border-accent/30 bg-paper p-3 text-xs shadow-sm">
-          <p className="font-semibold text-accent">Editor-in-Chief</p>
+          <p className="font-semibold text-leaf">Editor-in-Chief</p>
           <p className="mt-1 text-black/70">
             The Military Expert and the Librarian both flagged this line. Merged into one item: soften or reattribute the
             satellite claim.
@@ -523,26 +523,28 @@ export default function WelcomePage() {
         </div>
       </section>
 
-      <section className="mx-auto w-full max-w-6xl px-4 py-20 sm:px-6">
-        <div className="max-w-2xl">
-          <h2 className="text-3xl">Galleywright is open by invitation</h2>
-          <p className="mt-3 text-black/70">
-            We are working with a small group of novelists while the house takes shape. To ask for an invitation, email{" "}
-            <a href="mailto:kmartin@pandkpublications.com?subject=Galleywright%20invitation" className="text-accent underline">
-              kmartin@pandkpublications.com
-            </a>{" "}
-            and tell us a little about your book. If you already have an account, sign in.
-          </p>
-          <div className="mt-6 flex flex-wrap items-center gap-4">
-            <a
-              href="mailto:kmartin@pandkpublications.com?subject=Galleywright%20invitation"
-              className="inline-block rounded-md bg-accent px-5 py-2.5 text-sm font-semibold text-white hover:bg-accent-hover"
-            >
-              Email for an invitation
-            </a>
-            <Link href="/login" className="text-sm text-accent underline underline-offset-4">
-              Sign in
-            </Link>
+      <section className="bg-leaf text-paper">
+        <div className="mx-auto w-full max-w-6xl px-4 py-20 sm:px-6">
+          <div className="max-w-2xl">
+            <h2 className="text-3xl">Galleywright is open by invitation</h2>
+            <p className="mt-3 text-paper/85">
+              We are working with a small group of novelists while the house takes shape. To ask for an invitation, email{" "}
+              <a href="mailto:kmartin@pandkpublications.com?subject=Galleywright%20invitation" className="text-paper underline underline-offset-4">
+                kmartin@pandkpublications.com
+              </a>{" "}
+              and tell us a little about your book. If you already have an account, sign in.
+            </p>
+            <div className="mt-6 flex flex-wrap items-center gap-4">
+              <a
+                href="mailto:kmartin@pandkpublications.com?subject=Galleywright%20invitation"
+                className="inline-block rounded-md bg-paper px-5 py-2.5 text-sm font-semibold text-leaf hover:bg-background"
+              >
+                Email for an invitation
+              </a>
+              <Link href="/login" className="text-sm text-paper underline underline-offset-4">
+                Sign in
+              </Link>
+            </div>
           </div>
         </div>
       </section>

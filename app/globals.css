@@ -5,14 +5,17 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  /* StoryDNA: a clean manuscript page marked up with an editor's blue pencil. */
-  --background: #f6f7f8; /* desk */
-  --foreground: #1b1f24; /* ink */
-  --paper: #ffffff; /* the page */
-  --accent: #2b59c3; /* editor's blue pencil */
-  --accent-hover: #234aa6;
-  --muted: #5d6672;
-  --rule: #e3e6ea;
+  /* Galleywright: a tree-lined brownstone street in late summer. Brick, leaf,
+     warm stone and asphalt, with the crosswalk's white as the page. */
+  --background: #f3eee5; /* warm stone sidewalk */
+  --foreground: #2a2420; /* wet bark */
+  --paper: #fcfaf6; /* crosswalk white, warmed */
+  --accent: #a4472e; /* brownstone brick */
+  --accent-hover: #873a25;
+  --leaf: #5f6b2f; /* olive canopy */
+  --asphalt: #56626e; /* slate street */
+  --muted: #6a6058;
+  --rule: #e2d8c8;
 }
 
 @theme inline {
@@ -23,6 +26,19 @@
   --color-accent-hover: var(--accent-hover);
   --color-muted: var(--muted);
   --color-rule: var(--rule);
+  --color-leaf: var(--leaf);
+  --color-asphalt: var(--asphalt);
+  /* Secondary highlights (formerly indigo) take the olive of the street's trees. */
+  --color-indigo-50: #f3f4e8;
+  --color-indigo-100: #e6e9cf;
+  --color-indigo-200: #d0d5a8;
+  --color-indigo-300: #b4bc7e;
+  --color-indigo-400: #97a05a;
+  --color-indigo-500: #7a843f;
+  --color-indigo-600: #636c31;
+  --color-indigo-700: #4e5527;
+  --color-indigo-800: #3c4220;
+  --color-indigo-900: #2c3018;
   --font-sans: var(--font-geist-sans);
   --font-serif: var(--font-newsreader);
   --font-mono: var(--font-geist-mono);

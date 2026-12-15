@@ -10,7 +10,7 @@ import {
   FIXTURE_MANUSCRIPT_VERSION_ID,
 } from "@/experts/developmental-editor/fixtures.ts";
 import type { ExecuteExpertResult } from "@/lib/execute-expert/types.ts";
-import { runDevelopmentalEditorExecuteForManuscript } from "./run.ts";
+import { runDevelopmentalEditorExecuteForManuscript, selectChapterText } from "./run.ts";
 import type { DevelopmentalEditorExecuteSnapshot } from "./types.ts";
 
 const SNAPSHOT: DevelopmentalEditorExecuteSnapshot = {
@@ -141,5 +141,32 @@ describe("runDevelopmentalEditorExecuteForManuscript", () => {
     });
     assert.equal(result.ok, false);
     if (!result.ok) assert.equal(result.error_code, "cross_site_forbidden");
+  });
+});
+
+describe("selectChapterText", () => {
+  const text = [
+    "CHAPTER ONE: START",
+    "",
+    "First.",
+    "",
+    "CHAPTER TWO: MIDDLE",
+    "",
+    "Second.",
+    "",
+    "CHAPTER THREE: END",
+    "",
+    "Third.",
+  ].join("\n");
+
+  it("returns only the chosen chapters, in book order", () => {
+    const out = selectChapterText(text, [2, 0]) ?? "";
+    assert.ok(out.includes("First.") && out.includes("Third."));
+    assert.ok(!out.includes("Second."));
+    assert.ok(out.indexOf("First.") < out.indexOf("Third."));
+  });
+
+  it("returns null when no chosen chapter exists", () => {
+    assert.equal(selectChapterText(text, [7]), null);
   });
 });

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
   decideBibleEntry,
@@ -11,6 +11,7 @@ import {
   type BibleSection,
 } from "@/app/actions/story-bible";
 import { fieldText, KIND_SPECS, type BibleEntry, type BibleKind } from "@/lib/story-bible/kinds";
+import ChapterPicker, { type PickerChapter } from "../ChapterPicker";
 
 export function ArchivistRunner({
   manuscriptId,
@@ -23,6 +24,17 @@ export function ArchivistRunner({
   const [ack, setAck] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [pending, start] = useTransition();
+  const [chapters, setChapters] = useState<PickerChapter[]>([]);
+  const [picked, setPicked] = useState<number[] | null>(null);
+  useEffect(() => {
+    let live = true;
+    listArchivistChapters(manuscriptId).then((res) => {
+      if (live && res.ok) setChapters(res.chapters);
+    });
+    return () => {
+      live = false;
+    };
+  }, [manuscriptId]);
   return (
     <section className="mb-8 rounded-xl border border-rule bg-paper p-5">
       <h3 className="text-base font-semibold">Run the Archivist</h3>
@@ -38,21 +50,31 @@ export function ArchivistRunner({
           {lastRun.cost_usd != null ? `, $${Number(lastRun.cost_usd).toFixed(2)}` : ""}.
         </p>
       )}
+      <div className="mt-3">
+        <ChapterPicker chapters={chapters} value={picked} onChange={setPicked} disabled={pending} />
+        {picked !== null && (
+          <p className="mt-1 text-xs text-muted">
+            Reading chosen chapters adds proposals without clearing the ones already waiting for you.
+          </p>
+        )}
+      </div>
       <label className="mt-3 flex items-center gap-2 text-sm">
         <input type="checkbox" className="accent-accent" checked={ack} onChange={(e) => setAck(e.target.checked)} disabled={pending} />
         I approve the AI cost for this run.
       </label>
       <button
         type="button"
-        disabled={!ack || pending}
+        disabled={!ack || pending || (picked !== null && picked.length === 0)}
         onClick={() =>
           start(async () => {
             setMessage("Getting the chapter list…");
             const listed = await listArchivistChapters(manuscriptId);
             if (!listed.ok) return setMessage(listed.error);
+            const chosen = picked ? new Set(picked) : null;
+            const toRead = chosen ? listed.chapters.filter((c) => chosen.has(c.index)) : listed.chapters;
             const batches: number[][] = [];
-            for (let i = 0; i < listed.chapters.length; i += 3) {
-              batches.push(listed.chapters.slice(i, i + 3).map((c) => c.index));
+            for (let i = 0; i < toRead.length; i += 3) {
+              batches.push(toRead.slice(i, i + 3).map((c) => c.index));
             }
             if (batches.length === 0) batches.push([]);
             let proposed = 0;
@@ -62,7 +84,7 @@ export function ArchivistRunner({
               setMessage(`Reading part ${i + 1} of ${batches.length}${first ? `, from ${first.title}` : ""}…`);
               const res = await runArchivistForBible(manuscriptId, ack, {
                 chapterIndices: batches[i]!.length ? batches[i] : undefined,
-                replace: i === 0,
+                replace: !chosen && i === 0,
               }).catch((e: unknown) => ({ ok: false as const, error: e instanceof Error ? e.message : "The request failed." }));
               if (!res.ok) {
                 setMessage(`Stopped at part ${i + 1} of ${batches.length}: ${res.error} Proposals from the earlier parts are saved below.`);
@@ -78,7 +100,11 @@ export function ArchivistRunner({
         }
         className="mt-3 rounded-md bg-accent px-4 py-2 text-sm font-semibold text-white hover:bg-accent-hover disabled:opacity-60"
       >
-        {pending ? "Reading the manuscript…" : "Run Archivist"}
+        {pending
+          ? "Reading the manuscript…"
+          : picked
+            ? `Run Archivist on ${picked.length} chosen chapter${picked.length === 1 ? "" : "s"}`
+            : "Run Archivist"}
       </button>
       {message && <p className="mt-2 text-sm">{message}</p>}
     </section>

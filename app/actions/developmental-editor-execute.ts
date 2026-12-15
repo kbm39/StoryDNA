@@ -13,12 +13,14 @@ import type { DevelopmentalEditorExecuteUiResult } from "@/lib/developmental-edi
 export async function executeDevelopmentalEditorAction(
   manuscriptId: string,
   ack: string,
+  chapterIndices?: number[],
 ): Promise<DevelopmentalEditorExecuteUiResult> {
   await assertManuscriptAccess(manuscriptId);
   const headerStore = await headers();
   return runDevelopmentalEditorExecuteForManuscript({
     manuscriptId,
     ack,
+    chapterIndices,
     secFetchSite: headerStore.get("sec-fetch-site"),
   });
 }

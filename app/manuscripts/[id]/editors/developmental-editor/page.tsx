@@ -1,4 +1,4 @@
-import ExecuteDevelopmentalEditorPanel from "../../ExecuteDevelopmentalEditorPanel";
+import ExpertChapterRunner from "../ExpertChapterRunner";
 import SectionIntro from "../SectionIntro";
 import { SavedDevelopmentalReview } from "../SavedReviews";
 import { manuscriptPageAccess } from "@/lib/auth/dal.ts";
@@ -21,7 +21,7 @@ export default async function DevelopmentalEditorPage({
         shape of the opening, middle and ending. Run this before the Line Editor.
       </SectionIntro>
       <ScenesPanel manuscriptId={id} expertKey="developmental_editor" />
-      <ExecuteDevelopmentalEditorPanel manuscriptId={id} />
+      <ExpertChapterRunner manuscriptId={id} expert="developmental_editor" />
       <SavedDevelopmentalReview manuscriptId={id} />
     </div>
   );

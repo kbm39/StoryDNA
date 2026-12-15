@@ -11,6 +11,7 @@ import {
 import { canAffordNextBatch, planChapterBatches } from "@/lib/line-editor-execute/whole-book.ts";
 import { HUMANIZER_EXPERT_KEY, HUMANIZER_PER_BATCH_CAP_USD } from "@/lib/humanizer/humanizer.ts";
 import FindingChoices from "../../FindingChoices.tsx";
+import ChapterPicker, { type PickerChapter } from "../ChapterPicker.tsx";
 
 /**
  * Runs the Humanizer across the book two chapters at a time. Every batch is
@@ -23,6 +24,18 @@ export default function HumanizerRunner({ manuscriptId }: { manuscriptId: string
   const [running, setRunning] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
   const stopRef = useRef(false);
+  const [chapters, setChapters] = useState<PickerChapter[]>([]);
+  const [picked, setPicked] = useState<number[] | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    listHumanizerChapters(manuscriptId).then((res) => {
+      if (live && res.ok) setChapters(res.chapters);
+    });
+    return () => {
+      live = false;
+    };
+  }, [manuscriptId]);
 
   useEffect(() => {
     let live = true;
@@ -51,12 +64,15 @@ export default function HumanizerRunner({ manuscriptId }: { manuscriptId: string
       setRunning(false);
       return;
     }
-    const remaining = listed.chapters.filter((c) => !done.has(c.index));
+    const chosen = picked ? new Set(picked) : null;
+    const remaining = chosen
+      ? listed.chapters.filter((c) => chosen.has(c.index))
+      : listed.chapters.filter((c) => !done.has(c.index));
     const batches = listed.chapters.length
       ? planChapterBatches(remaining)
       : [{ indices: [], label: "Whole manuscript" }];
     if (batches.length === 0) {
-      setStatus("Every chapter has been read. Start over to read the book again.");
+      setStatus("Every chapter has been read. Choose chapters to read any of them again on your current draft.");
       setRunning(false);
       return;
     }
@@ -120,10 +136,14 @@ export default function HumanizerRunner({ manuscriptId }: { manuscriptId: string
             <button
               type="button"
               onClick={start}
-              disabled={!loaded}
+              disabled={!loaded || (picked !== null && picked.length === 0)}
               className="rounded bg-accent px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50"
             >
-              {done.size > 0 ? "Continue reading" : "Read the whole book"}
+              {picked
+                ? `Read ${picked.length} chosen chapter${picked.length === 1 ? "" : "s"}`
+                : done.size > 0
+                  ? "Continue with the rest of the book"
+                  : "Read the whole book"}
             </button>
           ) : (
             <button
@@ -139,6 +159,16 @@ export default function HumanizerRunner({ manuscriptId }: { manuscriptId: string
               Start over
             </button>
           )}
+        </div>
+        <div className="mt-3">
+          <ChapterPicker
+            chapters={chapters}
+            value={picked}
+            onChange={setPicked}
+            disabled={running}
+            readIndices={done}
+            wholeLabel={done.size > 0 ? "The rest of the book" : "Whole book"}
+          />
         </div>
         <p className="mt-2 text-xs text-black/55">
           Two chapters per batch, each at most about ${HUMANIZER_PER_BATCH_CAP_USD}. {passes.length > 0 &&

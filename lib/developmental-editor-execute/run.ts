@@ -3,6 +3,7 @@
  * Publishing Workflow Run remains Literary Agent only — this is the DE path.
  */
 
+import { listLineEditorChapterHeadings } from "@/experts/line-editor/live-hard-cap.ts";
 import {
   DEVELOPMENTAL_EDITOR_EXECUTE_ACK,
   DEVELOPMENTAL_EDITOR_EXECUTE_EXPERT_VERSION_ID,
@@ -33,6 +34,8 @@ type LiveDevelopmentalEditorExecuteResult = ExecuteExpertResult & {
 export interface RunDevelopmentalEditorExecuteArgs {
   manuscriptId: unknown;
   ack: unknown;
+  /** Read only these chapters (0-based). Omitted or empty means the whole book. */
+  chapterIndices?: number[];
   secFetchSite?: string | null;
   loadSnapshot?: (
     manuscriptId: string,
@@ -138,8 +141,14 @@ export async function runDevelopmentalEditorExecuteForManuscript(
       const { loadDevelopmentalEditorExecuteSnapshot } = await import("./load.ts");
       return loadDevelopmentalEditorExecuteSnapshot(id);
     });
-  const loaded = await loader(manuscriptId);
-  if (!isSnapshot(loaded)) return loaded;
+  const loadedWhole = await loader(manuscriptId);
+  if (!isSnapshot(loadedWhole)) return loadedWhole;
+  let loaded = loadedWhole;
+  if (Array.isArray(args.chapterIndices) && args.chapterIndices.length > 0) {
+    const text = selectChapterText(loadedWhole.manuscript_text, args.chapterIndices);
+    if (!text) return fail("malformed_request", "Those chapters were not found in the current draft.");
+    loaded = { ...loadedWhole, manuscript_text: text };
+  }
 
   const runExecute = args.execute ?? executeExpert;
   let result: ExecuteExpertResult;
@@ -268,4 +277,13 @@ export async function runDevelopmentalEditorExecuteForManuscript(
     brief: loaded.intake_brief,
   };
   return success;
+}
+
+/** The text of the chosen chapters, in book order, or null when none are found. */
+export function selectChapterText(text: string, chapterIndices: readonly number[]): string | null {
+  const wanted = new Set(chapterIndices);
+  const parts = listLineEditorChapterHeadings(text)
+    .filter((h) => wanted.has(h.index))
+    .map((h) => text.slice(h.start, h.end).trim());
+  return parts.length ? parts.join("\n\n") : null;
 }

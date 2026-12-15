@@ -1,4 +1,4 @@
-import ExecuteMilitaryExpertPanel from "../../ExecuteMilitaryExpertPanel";
+import ExpertChapterRunner from "../ExpertChapterRunner";
 import SectionIntro from "../SectionIntro";
 import { SavedSpecialistReviews } from "../SavedReviews";
 import EditChoicesQueue from "../../EditChoicesQueue";
@@ -18,7 +18,7 @@ export default async function MilitaryExpertPage({ params }: { params: Promise<{
         or the Developmental Editor flags something in this area.
       </SectionIntro>
       <ScenesPanel manuscriptId={id} expertKey="military_expert" />
-      <ExecuteMilitaryExpertPanel manuscriptId={id} />
+      <ExpertChapterRunner manuscriptId={id} expert="military_expert" />
       <SavedSpecialistReviews manuscriptId={id} table="military_expert_draft_reviews" expertKey="military_expert" title="Saved Military Expert findings" />
       <EditChoicesQueue manuscriptId={id} />
     </div>

@@ -359,7 +359,7 @@ export default function WelcomePage() {
       </section>
 
       <section className="mx-auto w-full max-w-6xl px-4 pb-16 sm:px-6">
-        <h2 className="text-2xl">See it in 60 seconds</h2>
+        <h2 className="text-2xl">See it in a minute</h2>
         <video
           className="mt-4 w-full rounded-lg border border-rule shadow-[0_10px_30px_-18px_rgba(27,31,36,0.35)]"
           poster="/welcome/galleywright-tour-poster.jpg"
@@ -368,11 +368,11 @@ export default function WelcomePage() {
           preload="metadata"
         >
           <source
-            src="https://d2ol7oe51mr4n9.cloudfront.net/user_3Df4UKaEaRKR5JcLSVZyHye1hnj/9662b4eb-e4e1-4ddd-9a37-d1c8083f2a5c.mp4"
+            src="https://d2ol7oe51mr4n9.cloudfront.net/user_3Df4UKaEaRKR5JcLSVZyHye1hnj/ba7c583a-55f4-4df7-80a5-6709db7c093c.mp4"
             type="video/mp4"
           />
           <source src="/welcome/galleywright-tour.mp4" type="video/mp4" />
-          A 60 second tour of Galleywright: the masthead of experts, the Editor-in-Chief&rsquo;s team, an expert&rsquo;s
+          A one minute tour of Galleywright: the masthead of experts, the Editor-in-Chief&rsquo;s team, an expert&rsquo;s
           note, editing chapter by chapter, the Literary Agent&rsquo;s read, the revision plan, tracked changes, the
           story bible, and from page to screen: season map, treatment and pitch deck.
         </video>

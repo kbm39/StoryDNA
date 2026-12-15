@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   executeLineEditorAction,
   listLineEditorChaptersAction,
@@ -16,6 +16,7 @@ import {
   type ChapterBatch,
 } from "@/lib/line-editor-execute/whole-book.ts";
 import FindingChoices, { type ChoosableFinding } from "./FindingChoices.tsx";
+import ChapterPicker, { type PickerChapter } from "./editors/ChapterPicker.tsx";
 
 interface BatchOutcome {
   batch: ChapterBatch;
@@ -39,6 +40,18 @@ export default function WholeBookLineEditor({ manuscriptId }: { manuscriptId: st
   const [outcomes, setOutcomes] = useState<BatchOutcome[]>([]);
   const [totalBatches, setTotalBatches] = useState(0);
   const stopRef = useRef(false);
+  const [chapters, setChapters] = useState<PickerChapter[]>([]);
+  const [picked, setPicked] = useState<number[] | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    listLineEditorChaptersAction(manuscriptId).then((res) => {
+      if (live && res.ok) setChapters(res.chapters);
+    });
+    return () => {
+      live = false;
+    };
+  }, [manuscriptId]);
 
   const spent = outcomes.reduce((s, o) => s + o.costUsd, 0);
   const findingCount = outcomes.reduce((s, o) => s + o.findings.length, 0);
@@ -58,7 +71,8 @@ export default function WholeBookLineEditor({ manuscriptId }: { manuscriptId: st
       setRunning(false);
       return;
     }
-    const batches = planChapterBatches(listed.chapters);
+    const chosen = picked ? new Set(picked) : null;
+    const batches = planChapterBatches(chosen ? listed.chapters.filter((c) => chosen.has(c.index)) : listed.chapters);
     setTotalBatches(batches.length);
 
     const done: BatchOutcome[] = [];
@@ -169,12 +183,18 @@ export default function WholeBookLineEditor({ manuscriptId }: { manuscriptId: st
           <button
             type="button"
             onClick={start}
-            disabled={!ack}
+            disabled={!ack || (picked !== null && picked.length === 0)}
             className="rounded-md bg-accent px-3 py-1.5 text-sm font-semibold text-white hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-60"
           >
-            Run Line Editor on the whole book
+            {picked
+              ? `Run Line Editor on ${picked.length} chosen chapter${picked.length === 1 ? "" : "s"}`
+              : "Run Line Editor on the whole book"}
           </button>
         )}
+      </div>
+
+      <div className="mt-3">
+        <ChapterPicker chapters={chapters} value={picked} onChange={setPicked} disabled={running} />
       </div>
 
       {status && <p className="mt-2 text-sm text-black/75 dark:text-white/75">{status}</p>}

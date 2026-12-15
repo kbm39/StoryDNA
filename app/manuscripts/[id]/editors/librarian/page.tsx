@@ -1,4 +1,4 @@
-import ExecuteLibrarianPanel from "../../ExecuteLibrarianPanel";
+import ExpertChapterRunner from "../ExpertChapterRunner";
 import SectionIntro from "../SectionIntro";
 import { SavedSpecialistReviews } from "../SavedReviews";
 import EditChoicesQueue from "../../EditChoicesQueue";
@@ -16,7 +16,7 @@ export default async function LibrarianPage({ params }: { params: Promise<{ id: 
         A specialist for factual accuracy: places, history, institutions and details a reader could
         check. Run it when a finding needs research.
       </SectionIntro>
-      <ExecuteLibrarianPanel manuscriptId={id} />
+      <ExpertChapterRunner manuscriptId={id} expert="librarian" />
       <SavedSpecialistReviews manuscriptId={id} table="librarian_draft_reviews" expertKey="librarian" title="Saved Librarian findings" />
       <EditChoicesQueue manuscriptId={id} />
     </div>

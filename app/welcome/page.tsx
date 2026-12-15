@@ -7,86 +7,65 @@ export const metadata: Metadata = {
     "Galleywright gives your novel a team of specialist editors and an Editor-in-Chief who turns their notes into one revision plan. You decide every change.",
 };
 
-/* All sample prose on this page is invented for illustration. */
+/* Every example on this page is real Galleywright output on K.B. Martin's novella
+   Not Bad for a Tuesday, lightly shortened. Manuscript text is quoted as written. */
 
 function Pencil({ children }: { children: React.ReactNode }) {
   return <span className="font-serif italic text-accent">{children}</span>;
 }
 
-/** The hero image: a manuscript page marked up in blue pencil by two experts. */
+/** The hero image: a real manuscript page with the notes Galleywright made on it. */
 function MarkedPage() {
   return (
     <figure className="relative">
       <div className="rounded-sm border border-rule bg-paper px-6 py-8 shadow-[0_1px_0_#e3e6ea,0_12px_32px_-12px_rgba(27,31,36,0.18)] sm:py-10 sm:pl-10 sm:pr-64">
-        <p className="mb-5 text-center font-serif text-xs tracking-wide text-muted">Chapter Seven</p>
+        <p className="mb-5 text-center font-serif text-xs tracking-wide text-muted">Not Bad for a Tuesday</p>
         <div className="space-y-4 font-serif text-[15px] leading-7 text-foreground sm:text-base sm:leading-8">
           <p>
-            Reyes kept her palm flat on the car door. The window was down an inch, and the air coming out of it smelled of
-            gun oil and cheap pine.{" "}
-            <span className="text-black/40 line-through decoration-accent decoration-2">
-              She felt a cold wave of dread wash over her entire body.
-            </span>
-          </p>
-          <p>
-            &ldquo;Step out of the vehicle,&rdquo; she said.{" "}
+            James looked at the photograph Brandt had set on the desk between them. Satellite imagery, recent,{" "}
             <span className="rounded-sm bg-accent/10 underline decoration-accent decoration-wavy underline-offset-4">
-              Then she opened the trunk.
-            </span>
+              taken from approximately three hundred miles up.
+            </span>{" "}
+            It looked like every other compound in the country. That was the entire point of building it there.
           </p>
           <p>
-            The driver did not move. He looked at the badge, then at her hands, then at the empty road behind her, counting
-            what she did not have.
+            &ldquo;Kill or capture,&rdquo; Brandt said. &ldquo;Capture preferred. Kill acceptable. The intelligence
+            requirement is the principal in a chair in front of a camera.&rdquo;
           </p>
         </div>
       </div>
-      <aside className="mt-4 space-y-3 sm:absolute sm:right-4 sm:top-20 sm:mt-0 sm:w-52 sm:border-l sm:border-dashed sm:border-accent/30 sm:pl-4">
+      <aside className="mt-4 space-y-3 sm:absolute sm:right-4 sm:top-16 sm:mt-0 sm:w-52 sm:border-l sm:border-dashed sm:border-accent/30 sm:pl-4">
         <div className="rounded-md border border-accent/30 bg-paper p-3 text-xs shadow-sm">
-          <p className="font-semibold text-accent">Line Editor</p>
+          <p className="font-semibold text-accent">Military Expert</p>
           <p className="mt-1 text-black/70">
-            The gun oil already did this work. Cut the line that names the feeling.
+            The specific altitude reads as a precise technical claim that invites scrutiny without adding dramatic value.
           </p>
         </div>
         <div className="rounded-md border border-accent/30 bg-paper p-3 text-xs shadow-sm">
-          <p className="font-semibold text-accent">US Law Enforcement</p>
+          <p className="font-semibold text-accent">Editor-in-Chief</p>
           <p className="mt-1 text-black/70">
-            A trunk search needs probable cause. Two ways to give her one, below.
+            The Military Expert and the Librarian both flagged this line. Merged into one item: soften or reattribute the
+            satellite claim.
           </p>
         </div>
       </aside>
       <figcaption className="sr-only">
-        A manuscript page with two editors&rsquo; notes in the margin: the Line Editor suggests cutting a line, and the US
-        Law Enforcement expert flags a search without probable cause.
+        A page from Not Bad for a Tuesday with two notes in the margin: the Military Expert questions a precise satellite
+        altitude, and the Editor-in-Chief merges that note with the Librarian&rsquo;s note on the same line.
       </figcaption>
     </figure>
   );
 }
 
-function ScreenFrame({
-  label,
-  source,
-  children,
-}: {
-  label: string;
-  source: "real" | "example";
-  children: React.ReactNode;
-}) {
+function ScreenFrame({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="overflow-hidden rounded-lg border border-rule bg-paper shadow-[0_10px_30px_-18px_rgba(27,31,36,0.35)]">
-      <div className="flex items-center justify-between gap-3 border-b border-rule bg-background px-4 py-2 text-xs text-muted">
-        <span>{label}</span>
-        {source === "real" ? (
-          <span className="shrink-0 rounded bg-accent/10 px-1.5 py-0.5 text-accent">From a real review</span>
-        ) : (
-          <span className="shrink-0">Example</span>
-        )}
-      </div>
+      <div className="border-b border-rule bg-background px-4 py-2 text-xs text-muted">{label}</div>
       <div className="p-4 sm:p-5">{children}</div>
     </div>
   );
 }
 
-/* Real output from the Editor-in-Chief and Military Expert on K.B. Martin's novella
-   Not Bad for a Tuesday, lightly shortened. */
 function TeamScreen() {
   const steps = [
     {
@@ -108,7 +87,7 @@ function TeamScreen() {
     },
   ];
   return (
-    <ScreenFrame label="Editor-in-Chief: recommended team" source="real">
+    <ScreenFrame label="Editor-in-Chief: recommended team">
       <p className="text-xs text-muted">Not Bad for a Tuesday, a 5,500 word prequel. Goal: self-publishing.</p>
       <ol className="mt-3 space-y-3 text-sm">
         {steps.map((st, i) => (
@@ -131,7 +110,7 @@ function TeamScreen() {
 
 function FindingScreen() {
   return (
-    <ScreenFrame label="Military Expert, Not Bad for a Tuesday" source="real">
+    <ScreenFrame label="Military Expert, Not Bad for a Tuesday">
       <p className="text-sm font-semibold">Satellite imagery described as taken from about three hundred miles up</p>
       <blockquote className="mt-2 border-l-2 border-accent/40 pl-3 font-serif text-sm italic text-black/70">
         Satellite imagery, recent, taken from approximately three hundred miles up. It looked like every other compound
@@ -165,68 +144,71 @@ function FindingScreen() {
   );
 }
 
+/** The real panel that opens when the author asks to work a note out with its expert. */
 function DialogueScreen() {
   return (
-    <ScreenFrame label="Work it out with the Military Expert" source="example">
-      <div className="space-y-3 text-sm">
-        <div className="ml-auto max-w-[85%] rounded-lg bg-accent/10 p-3">
-          <p className="text-xs font-semibold text-accent">You</p>
-          <p className="mt-1">
-            I don&rsquo;t want to lose the precision. James thinks in exact numbers; that&rsquo;s his voice. Can we keep a
-            figure without it reading as a technical claim?
-          </p>
+    <ScreenFrame label="Work it out with the Military Expert">
+      <p className="text-sm font-semibold">Satellite imagery described as taken from about three hundred miles up</p>
+      <p className="mt-2 text-xs text-muted">The expert sees your passage, its note, the options it gave you and the pages around it.</p>
+      <div className="mt-3 rounded border border-rule p-3">
+        <p className="text-sm text-black/45">What should change?</p>
+        <div className="mt-6 flex justify-end">
+          <span className="rounded-md bg-accent px-3 py-1.5 text-xs font-semibold text-white">Ask the editor</span>
         </div>
-        <div className="max-w-[85%] rounded-lg border border-rule p-3">
-          <p className="text-xs font-semibold">Military Expert</p>
-          <p className="mt-1 text-black/75">
-            Fair point. The problem was the narration vouching for the number. Put it in a source he would trust, like
-            the analyst&rsquo;s notes on the image, and it becomes character instead of a claim.
-          </p>
-          <ul className="mt-2 space-y-2 font-serif">
-            <li className="rounded border border-rule p-2">
-              <span className="font-sans font-medium">New option A.</span> Satellite imagery, recent. The analyst&rsquo;s note
-              in the corner put the pass at 287 miles up, as if the number would help. It looked like every other
-              compound in the country.
-            </li>
-            <li className="rounded border border-rule p-2">
-              <span className="font-sans font-medium">New option B.</span> Satellite imagery, recent, the altitude
-              stamped in the corner: 287 miles. It looked like every other compound in the country.
-            </li>
-          </ul>
-        </div>
-        <p className="text-xs text-muted">Pick a new option, keep talking, or go back to the originals.</p>
       </div>
+      <ul className="mt-3 space-y-1 text-sm text-black/70">
+        <li>Ask why it flagged the line.</li>
+        <li>Tell it what you want to keep, and why.</li>
+        <li>Push back, and get new options for the same passage.</li>
+      </ul>
+      <p className="mt-3 text-xs text-muted">Keep going as many rounds as you need. Nothing changes until you pick an option.</p>
     </ScreenFrame>
   );
 }
 
 function PlanScreen() {
   return (
-    <ScreenFrame label="Editor-in-Chief: revision plan" source="example">
-      <p className="text-xs text-muted">Goal for this pass: getting ready for agents</p>
-      <div className="mt-3 space-y-4 text-sm">
+    <ScreenFrame label="Editor-in-Chief: revision plan for Not Bad for a Tuesday">
+      <p className="text-sm text-black/75">
+        For a general review, this is a strong, tightly written piece whose craft is not in question. Within the text
+        itself, three things matter most.
+      </p>
+      <div className="mt-4 space-y-4 text-sm">
         <div>
-          <p className="font-semibold">Story</p>
-          <p className="mt-1 text-black/75">
-            Chapters eleven to fourteen lose speed after the midpoint. Three experts flagged the same stretch from
-            different angles; fixing it first may change the scenes below.
+          <p className="text-xs text-muted">Story</p>
+          <ol className="mt-1 space-y-2">
+            <li>
+              <span className="font-semibold">1. Fuse the theme into the raid, don&rsquo;t run it alongside.</span>{" "}
+              <span className="text-black/70">
+                Three notes from the Developmental Editor and the Literary Agent, merged.
+              </span>
+            </li>
+            <li>
+              <span className="font-semibold">2. Make Hatch a person before he dies.</span>{" "}
+              <span className="text-black/70">His only humanizing detail arrives after the fatal moment.</span>
+            </li>
+          </ol>
+        </div>
+        <div>
+          <p className="text-xs text-muted">Scenes</p>
+          <p className="mt-1">
+            <span className="font-semibold">5. Reconcile the prep-window and launch-time clock.</span>{" "}
+            <span className="text-black/70">
+              &ldquo;A little less than an hour&rdquo; at 1842 cannot be squared with wheels up at 2200.
+            </span>
           </p>
         </div>
         <div>
-          <p className="font-semibold">Where the experts disagree</p>
-          <p className="mt-1 text-black/75">
-            The Line Editor would cut Reyes&rsquo;s fragment &ldquo;Not here. Not him.&rdquo; The Romance Expert says it
-            carries the beat. <Pencil>Recommendation: keep it.</Pencil> It is dialogue, and your story bible lists
-            fragments as her voice.
+          <p className="text-xs text-muted">Set aside, with reasons</p>
+          <p className="mt-1 text-black/70">
+            The lone pursuit of the sniper: <Pencil>no change needed.</Pencil> The manuscript already frames it as a
+            deliberately wrong call.
           </p>
         </div>
-        <div>
-          <p className="font-semibold">Sentences</p>
-          <p className="mt-1 text-black/75">
-            61 line fixes, grouped by chapter. 14 of them sit in scenes the story fix may rewrite, so they are marked{" "}
-            <span className="rounded bg-background px-1.5 py-0.5 text-xs">Wait</span>.
-          </p>
-        </div>
+        <p className="text-black/70">
+          Line notes that sit in scenes the story work may rewrite are marked{" "}
+          <span className="rounded bg-background px-1.5 py-0.5 text-xs">Wait</span>.
+        </p>
       </div>
     </ScreenFrame>
   );
@@ -234,14 +216,18 @@ function PlanScreen() {
 
 function RedlineScreen() {
   return (
-    <ScreenFrame label="Your drafts: version 4 with tracked changes" source="example">
+    <ScreenFrame label="Tracked changes: the Line Editor's fix applied">
       <p className="font-serif text-[15px] leading-7">
-        The driver did not move.{" "}
-        <span className="text-red-700 line-through">He just sat there completely still and</span>{" "}
-        <span className="text-accent underline underline-offset-2">He</span> looked at the badge, then at her hands, then
-        at the empty road behind her
-        <span className="text-red-700 line-through">, and she realized he was</span>
-        <span className="text-accent underline underline-offset-2">,</span> counting what she did not have.
+        <span className="text-red-700 line-through">He understood that he</span>{" "}
+        <span className="text-accent underline underline-offset-2">He</span> was{" "}
+        <span className="text-red-700 line-through">now</span> a civilian
+        <span className="text-accent underline underline-offset-2"> now</span>, or close enough to one that the Navy
+        would say he was, and <span className="text-red-700 line-through">that</span> the next time he picked up a rifle
+        it would be a different rifle in a different uniform with a different patch on the shoulder.
+      </p>
+      <p className="mt-3 text-sm text-black/70">
+        The Line Editor flagged &ldquo;He understood that&rdquo; used twice in one short paragraph and offered this
+        rewrite.
       </p>
       <div className="mt-4 grid gap-2 text-xs text-muted sm:grid-cols-2">
         <p className="rounded border border-rule p-2">Opens in Word. Accept or reject each change yourself.</p>
@@ -253,24 +239,26 @@ function RedlineScreen() {
 
 function BibleScreen() {
   return (
-    <ScreenFrame label="Story bible: characters" source="example">
+    <ScreenFrame label="Story bible: Justice Through His Eyes series">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="font-semibold">Dana Reyes</p>
-          <p className="text-sm text-black/70">Detective, homicide. First appears in chapter one.</p>
+          <p className="font-semibold">James Nichols</p>
+          <p className="text-sm text-black/70">
+            Protagonist. Ex-Navy SEAL turned LAPD detective. Main close-third point of view character.
+          </p>
         </div>
         <span className="shrink-0 rounded bg-accent/10 px-2 py-0.5 text-xs text-accent">Confirmed by you</span>
       </div>
-      <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-        <dt className="text-muted">Eyes</dt>
-        <dd>Gray (chapter one)</dd>
-        <dt className="text-muted">Partner</dt>
-        <dd>Sam Okafor, until chapter nine</dd>
-        <dt className="text-muted">Voice</dt>
-        <dd>Short sentences under stress; never swears in front of witnesses</dd>
+      <p className="mt-3 text-xs text-muted">New from Not Bad for a Tuesday, waiting for you to confirm</p>
+      <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+        <dt className="text-muted">Age</dt>
+        <dd>28, stated during the Norfolk homecoming</dd>
+        <dt className="text-muted">Rank</dt>
+        <dd>Petty Officer First Class, Navy SEAL team lead</dd>
       </dl>
       <p className="mt-3 rounded border border-amber-300 bg-amber-50 p-2 text-sm text-amber-900">
-        Continuity flag: chapter fifteen gives her eyes as brown.
+        Possible continuity conflict: the brow names a five-man assault element, but two overwatch snipers also appear
+        in the mission. Are they the same team?
       </p>
     </ScreenFrame>
   );
@@ -402,9 +390,8 @@ export default function WelcomePage() {
       <section id="what-you-see" className="mx-auto w-full max-w-6xl scroll-mt-20 px-4 py-20 sm:px-6">
         <h2 className="max-w-2xl text-3xl">What you will see</h2>
         <p className="mt-3 max-w-2xl text-black/70">
-          These are the screens you work in. Screens marked &ldquo;From a real review&rdquo; come from K.B.
-          Martin&rsquo;s novella <em>Not Bad for a Tuesday</em>, run through Galleywright and lightly shortened. The
-          others use made-up sample text.
+          These are the screens you work in, shown with Galleywright&rsquo;s real output on K.B. Martin&rsquo;s novella{" "}
+          <em>Not Bad for a Tuesday</em>.
         </p>
 
         <Row
@@ -420,7 +407,7 @@ export default function WelcomePage() {
         />
         <Row
           title="Talk it through with the expert"
-          body="Disagree with a note, or like the idea but not the wording? Open a conversation with the expert who wrote it. Tell it what you want, push back, ask why. It answers and revises its recommendation with new options for the same passage, as many rounds as you need. Nothing changes until you pick one."
+          body="Disagree with a note, or like the idea but not the wording? Open a conversation with the expert who wrote it. Ask why, tell it what you want to keep, push back. It answers and revises its recommendation with new options for the same passage, as many rounds as you need. Nothing changes until you pick one."
           screen={<DialogueScreen />}
         />
         <Row
@@ -520,15 +507,23 @@ export default function WelcomePage() {
         <div className="max-w-2xl">
           <h2 className="text-3xl">Galleywright is open by invitation</h2>
           <p className="mt-3 text-black/70">
-            We are working with a small group of novelists while the house takes shape. If you have an invitation link,
-            use it to create your account. If you already have one, sign in.
+            We are working with a small group of novelists while the house takes shape. To ask for an invitation, email{" "}
+            <a href="mailto:kmartin@pandkpublications.com?subject=Galleywright%20invitation" className="text-accent underline">
+              kmartin@pandkpublications.com
+            </a>{" "}
+            and tell us a little about your book. If you already have an account, sign in.
           </p>
-          <Link
-            href="/login"
-            className="mt-6 inline-block rounded-md bg-accent px-5 py-2.5 text-sm font-semibold text-white hover:bg-accent-hover"
-          >
-            Sign in
-          </Link>
+          <div className="mt-6 flex flex-wrap items-center gap-4">
+            <a
+              href="mailto:kmartin@pandkpublications.com?subject=Galleywright%20invitation"
+              className="inline-block rounded-md bg-accent px-5 py-2.5 text-sm font-semibold text-white hover:bg-accent-hover"
+            >
+              Email for an invitation
+            </a>
+            <Link href="/login" className="text-sm text-accent underline underline-offset-4">
+              Sign in
+            </Link>
+          </div>
         </div>
       </section>
 

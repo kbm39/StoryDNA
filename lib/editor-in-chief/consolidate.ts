@@ -148,6 +148,16 @@ export function findingsFromEditorialIssues(
 }
 
 /** Archivist continuity flags waiting in the story bible. */
+/** The Archivist's proposed fixes on a flag, in words, for the plan. Empty when none were asked for. */
+function flagFixSummary(raw: unknown): string {
+  const fx = raw as { reply?: unknown; fixes?: Array<{ label?: unknown; passage?: unknown; replacement?: unknown }> } | null;
+  if (!fx || !Array.isArray(fx.fixes) || fx.fixes.length === 0) return "";
+  const parts = fx.fixes.map(
+    (f, i) => `Fix ${String.fromCharCode(65 + i)}, ${s(f.label)}: change "${s(f.passage)}" to "${s(f.replacement)}".`,
+  );
+  return [s(fx.reply), ...parts].filter(Boolean).join(" ");
+}
+
 export function findingsFromBibleFlags(
   flags: Array<{ name: string; fields: Record<string, unknown> }>,
 ): ExpertFinding[] {
@@ -158,7 +168,7 @@ export function findingsFromBibleFlags(
     level: "scene",
     title: f.name,
     observation: s(f.fields.Detail),
-    recommendation: "",
+    recommendation: flagFixSummary(f.fields.fixes),
     severity: null,
     issue_type: "continuity",
     locator: s(f.fields.Where) || null,

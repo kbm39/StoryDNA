@@ -12,6 +12,8 @@ import {
 } from "@/app/actions/story-bible";
 import { fieldText, KIND_SPECS, type BibleEntry, type BibleKind } from "@/lib/story-bible/kinds";
 import ChapterPicker, { type PickerChapter } from "../ChapterPicker";
+import FlagFixes from "./FlagFixes";
+import type { FlagFixes as FlagFixesData } from "@/lib/story-bible/flag-fixes";
 
 export function ArchivistRunner({
   manuscriptId,
@@ -273,6 +275,14 @@ export function KindSection({
                 ))}
               </ul>
             </details>
+          )}
+          {kind === "flag" && e.status !== "rejected" && (
+            <FlagFixes
+              manuscriptId={manuscriptId}
+              entryId={e.id}
+              flagName={e.name}
+              saved={(e.fields.fixes as FlagFixesData | undefined) ?? null}
+            />
           )}
           {e.status === "proposed" && (
             <div className="mt-2 flex gap-2">

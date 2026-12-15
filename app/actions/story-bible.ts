@@ -12,6 +12,8 @@ import { BIBLE_KINDS, type BibleEntry, type BibleKind } from "@/lib/story-bible/
 import { proposalsFromArchivistReview } from "@/lib/story-bible/from-archivist.ts";
 import { mergeProposals } from "@/lib/story-bible/merge-proposals.ts";
 import { listLineEditorChapterHeadings } from "@/experts/line-editor/live-hard-cap.ts";
+import { buildFlagFixPrompt, FLAG_FIX_SYSTEM, parseFlagFixes, type FlagFixes } from "@/lib/story-bible/flag-fixes.ts";
+import { contextAround } from "@/lib/rework/rework.ts";
 
 export interface StoryBible {
   id: string;
@@ -337,4 +339,67 @@ export async function runArchivistForBible(
   });
   revalidatePath(`/manuscripts/${manuscriptId}/editors/story-bible`);
   return { ok: true as const, proposed: proposals.length, cost_usd: cost };
+}
+
+/**
+ * Ask the Archivist for workable fixes to one continuity flag: two concrete
+ * edits, each an exact passage from the current draft and its replacement.
+ * Saved on the flag so they stay; nothing changes until the author picks one.
+ */
+export async function proposeFlagFixes(
+  manuscriptId: string,
+  entryId: string,
+): Promise<{ ok: true; fixes: FlagFixes } | Fail> {
+  await assertManuscriptAccess(manuscriptId);
+  const ensured = await ensureBible(manuscriptId);
+  if (!ensured.ok) return ensured;
+  if (!process.env.ANTHROPIC_API_KEY?.trim()) return { ok: false, error: "ANTHROPIC_API_KEY is not set." };
+  const supabase = getSupabaseAdmin();
+  const { data: e, error } = await supabase
+    .from("story_bible_entries")
+    .select("id, kind, name, fields, evidence")
+    .eq("id", entryId)
+    .eq("bible_id", ensured.bible.id)
+    .maybeSingle();
+  if (error || !e) return { ok: false, error: error ? friendly(error.message) : "Flag not found." };
+  if (e.kind !== "flag") return { ok: false, error: "Only continuity flags get proposed fixes." };
+
+  const ctx = await getManuscriptReviewContext(manuscriptId);
+  const text = ctx?.extractedText ?? "";
+  if (!text.trim()) return { ok: false, error: "This book has no readable text yet." };
+  const fields = (e.fields ?? {}) as Record<string, unknown>;
+  const evidence = ((e.evidence ?? []) as Array<{ excerpt?: string; locator?: string }>)
+    .filter((x) => typeof x.excerpt === "string" && x.excerpt.trim())
+    .map((x) => ({ excerpt: x.excerpt!.trim(), locator: x.locator }));
+  const contexts = [
+    ...new Set(evidence.map((x) => contextAround(text, x.excerpt, 1200)).filter((c): c is string => !!c)),
+  ].slice(0, 4);
+  if (contexts.length === 0) {
+    return { ok: false, error: "The passages this flag points to are not in this book's current draft." };
+  }
+  const detail = [fields.Where ? `Where: ${String(fields.Where)}` : "", String(fields.Detail ?? "")]
+    .filter(Boolean)
+    .join("\n");
+
+  const model = process.env.REWORK_MODEL?.trim() || process.env.ANTHROPIC_MODEL?.trim() || "claude-opus-4-8";
+  try {
+    const { default: Anthropic } = await import("@anthropic-ai/sdk");
+    const response = await new Anthropic().messages.create({
+      model,
+      max_tokens: 2000,
+      system: FLAG_FIX_SYSTEM,
+      messages: [{ role: "user", content: buildFlagFixPrompt({ flagName: e.name, detail, evidence, contexts }) }],
+    });
+    const raw = response.content.map((b) => (b.type === "text" ? b.text : "")).join("");
+    const parsed = parseFlagFixes(raw, text);
+    if (!parsed) return { ok: false, error: "The Archivist could not find a fix it could quote exactly. Try again." };
+    await supabase
+      .from("story_bible_entries")
+      .update({ fields: { ...fields, fixes: parsed }, updated_at: new Date().toISOString() })
+      .eq("id", entryId);
+    revalidatePath(`/manuscripts/${manuscriptId}/editors/story-bible`);
+    return { ok: true, fixes: parsed };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : "The request failed." };
+  }
 }

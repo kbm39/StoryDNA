@@ -61,41 +61,140 @@ function MarkedPage() {
   );
 }
 
-function ScreenFrame({ label, children }: { label: string; children: React.ReactNode }) {
+function ScreenFrame({
+  label,
+  source,
+  children,
+}: {
+  label: string;
+  source: "real" | "example";
+  children: React.ReactNode;
+}) {
   return (
     <div className="overflow-hidden rounded-lg border border-rule bg-paper shadow-[0_10px_30px_-18px_rgba(27,31,36,0.35)]">
-      <div className="border-b border-rule bg-background px-4 py-2 text-xs text-muted">{label}</div>
+      <div className="flex items-center justify-between gap-3 border-b border-rule bg-background px-4 py-2 text-xs text-muted">
+        <span>{label}</span>
+        {source === "real" ? (
+          <span className="shrink-0 rounded bg-accent/10 px-1.5 py-0.5 text-accent">From a real review</span>
+        ) : (
+          <span className="shrink-0">Example</span>
+        )}
+      </div>
       <div className="p-4 sm:p-5">{children}</div>
     </div>
   );
 }
 
+/* Real output from the Editor-in-Chief and Military Expert on K.B. Martin's novella
+   Not Bad for a Tuesday, lightly shortened. */
+function TeamScreen() {
+  const steps = [
+    {
+      name: "Developmental Editor",
+      reason:
+        "A prequel this short lives or dies on whether the single operation and the pivot to becoming a cop land with full weight.",
+    },
+    {
+      name: "Archivist and Story Bible",
+      reason: "Part of a series with a 131 entry bible, so names, ages, ranks and timeline must line up with the later books.",
+    },
+    {
+      name: "Military Expert",
+      reason: "The whole opening is a SEAL kill or capture mission, so the realism carries the credibility of the book.",
+    },
+    {
+      name: "Line Editor",
+      reason: "The goal is production-ready prose, so after the story is locked the sentences need a close pass.",
+    },
+  ];
+  return (
+    <ScreenFrame label="Editor-in-Chief: recommended team" source="real">
+      <p className="text-xs text-muted">Not Bad for a Tuesday, a 5,500 word prequel. Goal: self-publishing.</p>
+      <ol className="mt-3 space-y-3 text-sm">
+        {steps.map((st, i) => (
+          <li key={st.name} className="flex gap-3">
+            <span className="font-serif text-lg leading-5 text-accent">{i + 1}</span>
+            <div>
+              <p className="font-semibold">{st.name}</p>
+              <p className="text-black/70">{st.reason}</p>
+            </div>
+          </li>
+        ))}
+      </ol>
+      <div className="mt-4 rounded border border-rule p-2 text-sm text-black/65">
+        <span className="font-medium text-black/80">Skipped: Librarian.</span> Already run three times on this draft,
+        so skip unless new facts about places or law were added since.
+      </div>
+    </ScreenFrame>
+  );
+}
+
 function FindingScreen() {
   return (
-    <ScreenFrame label="US Law Enforcement, chapter seven">
-      <p className="text-sm font-semibold">A trunk search with no legal grounds</p>
+    <ScreenFrame label="Military Expert, Not Bad for a Tuesday" source="real">
+      <p className="text-sm font-semibold">Satellite imagery described as taken from about three hundred miles up</p>
       <blockquote className="mt-2 border-l-2 border-accent/40 pl-3 font-serif text-sm italic text-black/70">
-        &ldquo;Step out of the vehicle,&rdquo; she said. Then she opened the trunk.
+        Satellite imagery, recent, taken from approximately three hundred miles up. It looked like every other compound
+        in the country.
       </blockquote>
       <p className="mt-2 text-sm text-black/70">
-        A detective needs probable cause, a concrete reason to believe evidence is inside, before searching a trunk. As
-        written, a defense lawyer would get the gun thrown out, and readers who know procedure will notice.
+        Some imaging satellites do fly in that band, but compound-level detail more often comes from aircraft. The exact
+        altitude reads as a precise technical claim that invites scrutiny without adding drama.
       </p>
-      <ul className="mt-3 space-y-2 text-sm">
+      <p className="mt-2 text-sm">
+        <Pencil>Recommendation:</Pencil> remove the altitude, or describe the picture as overhead imagery in general
+        terms.
+      </p>
+      <ul className="mt-3 space-y-2 font-serif text-sm">
         <li className="rounded border border-rule p-2">
-          <span className="font-medium">Option A.</span> She sees a shell casing on the back seat, then opens the trunk.
+          <span className="font-sans font-medium">Option A.</span> Satellite imagery, recent, overhead. It looked like
+          every other compound in the country.
         </li>
-        <li className="rounded border border-accent bg-accent/5 p-2">
-          <span className="font-medium">Option B.</span> She asks to search; he says no. She calls for a warrant and
-          spends the hour learning what he is afraid of.
-          <span className="ml-2 rounded bg-accent px-1.5 py-0.5 text-xs text-white">Chosen</span>
+        <li className="rounded border border-rule p-2">
+          <span className="font-sans font-medium">Option B.</span> Overhead imagery, recent, taken from somewhere high
+          and far. It looked like every other compound in the country.
         </li>
-        <li className="rounded border border-rule p-2 text-black/60">Keep my version. It is a story choice.</li>
       </ul>
       <div className="mt-3 flex flex-wrap gap-2 text-xs">
+        <span className="rounded border border-rule px-2 py-1">Use this</span>
         <span className="rounded border border-rule px-2 py-1">Edit this fix</span>
-        <span className="rounded border border-rule px-2 py-1">Work it out with the editor</span>
-        <span className="rounded border border-rule px-2 py-1">Defer</span>
+        <span className="rounded border border-accent bg-accent/5 px-2 py-1 text-accent">Work it out with the editor</span>
+        <span className="rounded border border-rule px-2 py-1">Not this</span>
+      </div>
+    </ScreenFrame>
+  );
+}
+
+function DialogueScreen() {
+  return (
+    <ScreenFrame label="Work it out with the Military Expert" source="example">
+      <div className="space-y-3 text-sm">
+        <div className="ml-auto max-w-[85%] rounded-lg bg-accent/10 p-3">
+          <p className="text-xs font-semibold text-accent">You</p>
+          <p className="mt-1">
+            I don&rsquo;t want to lose the precision. James thinks in exact numbers; that&rsquo;s his voice. Can we keep a
+            figure without it reading as a technical claim?
+          </p>
+        </div>
+        <div className="max-w-[85%] rounded-lg border border-rule p-3">
+          <p className="text-xs font-semibold">Military Expert</p>
+          <p className="mt-1 text-black/75">
+            Fair point. The problem was the narration vouching for the number. Put it in a source he would trust, like
+            the analyst&rsquo;s notes on the image, and it becomes character instead of a claim.
+          </p>
+          <ul className="mt-2 space-y-2 font-serif">
+            <li className="rounded border border-rule p-2">
+              <span className="font-sans font-medium">New option A.</span> Satellite imagery, recent. The analyst&rsquo;s note
+              in the corner put the pass at 287 miles up, as if the number would help. It looked like every other
+              compound in the country.
+            </li>
+            <li className="rounded border border-rule p-2">
+              <span className="font-sans font-medium">New option B.</span> Satellite imagery, recent, the altitude
+              stamped in the corner: 287 miles. It looked like every other compound in the country.
+            </li>
+          </ul>
+        </div>
+        <p className="text-xs text-muted">Pick a new option, keep talking, or go back to the originals.</p>
       </div>
     </ScreenFrame>
   );
@@ -103,7 +202,7 @@ function FindingScreen() {
 
 function PlanScreen() {
   return (
-    <ScreenFrame label="Editor-in-Chief: revision plan">
+    <ScreenFrame label="Editor-in-Chief: revision plan" source="example">
       <p className="text-xs text-muted">Goal for this pass: getting ready for agents</p>
       <div className="mt-3 space-y-4 text-sm">
         <div>
@@ -135,7 +234,7 @@ function PlanScreen() {
 
 function RedlineScreen() {
   return (
-    <ScreenFrame label="Your drafts: version 4 with tracked changes">
+    <ScreenFrame label="Your drafts: version 4 with tracked changes" source="example">
       <p className="font-serif text-[15px] leading-7">
         The driver did not move.{" "}
         <span className="text-red-700 line-through">He just sat there completely still and</span>{" "}
@@ -154,7 +253,7 @@ function RedlineScreen() {
 
 function BibleScreen() {
   return (
-    <ScreenFrame label="Story bible: characters">
+    <ScreenFrame label="Story bible: characters" source="example">
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="font-semibold">Dana Reyes</p>
@@ -206,12 +305,37 @@ const STEPS: Array<{ title: string; body: string }> = [
     title: "Get one revision plan",
     body: "Big story problems first, then scenes, then sentences, with every expert's original fixes kept word for word.",
   },
-  { title: "Choose what to change", body: "Pick an option, write your own, defer it or say no. Nothing changes without you." },
+  {
+    title: "Choose what to change",
+    body: "Pick an option, write your own, talk it through with the expert, defer it or say no. Nothing changes without you.",
+  },
   {
     title: "Save a new draft",
     body: "Your edits are applied in your own Word file, with a redline that shows every change. Earlier drafts are always kept.",
   },
 ];
+
+function Row({
+  title,
+  body,
+  screen,
+  flip,
+}: {
+  title: string;
+  body: string;
+  screen: React.ReactNode;
+  flip?: boolean;
+}) {
+  return (
+    <div className={`mt-16 grid items-start gap-10 ${flip ? "lg:grid-cols-[1.2fr_1fr]" : "lg:grid-cols-[1fr_1.2fr]"}`}>
+      <div className={`lg:pt-6 ${flip ? "lg:order-2" : ""}`}>
+        <h3 className="text-2xl">{title}</h3>
+        <p className="mt-3 text-black/70">{body}</p>
+      </div>
+      <div className={flip ? "lg:order-1" : ""}>{screen}</div>
+    </div>
+  );
+}
 
 export default function WelcomePage() {
   return (
@@ -267,8 +391,8 @@ export default function WelcomePage() {
             <div>
               <h3 className="text-xl">You</h3>
               <p className="mt-2 text-black/70">
-                Every fix is a proposal, never a decision. You choose an option, write your own, or keep your version,
-                and Galleywright remembers what you decided so the same note does not come back.
+                Every fix is a proposal, never a decision. Choose an option, talk it through with the expert until it
+                fits, or keep your version. Galleywright remembers what you decided so the same note does not come back.
               </p>
             </div>
           </div>
@@ -278,59 +402,44 @@ export default function WelcomePage() {
       <section id="what-you-see" className="mx-auto w-full max-w-6xl scroll-mt-20 px-4 py-20 sm:px-6">
         <h2 className="max-w-2xl text-3xl">What you will see</h2>
         <p className="mt-3 max-w-2xl text-black/70">
-          These are the screens you work in. The book and characters shown are made up for this page.
+          These are the screens you work in. Screens marked &ldquo;From a real review&rdquo; come from K.B.
+          Martin&rsquo;s novella <em>Not Bad for a Tuesday</em>, run through Galleywright and lightly shortened. The
+          others use made-up sample text.
         </p>
 
-        <div className="mt-12 grid items-start gap-10 lg:grid-cols-[1fr_1.2fr]">
-          <div className="lg:pt-6">
-            <h3 className="text-2xl">Every note comes with choices</h3>
-            <p className="mt-3 text-black/70">
-              An expert quotes the passage, explains the problem in plain words, and offers rewrites you can use as they
-              are, edit, or talk through with the editor. Picking one adds it to your list of chosen edits.
-            </p>
-          </div>
-          <FindingScreen />
-        </div>
-
-        <div className="mt-16 grid items-start gap-10 lg:grid-cols-[1.2fr_1fr]">
-          <div className="order-2 lg:order-1">
-            <PlanScreen />
-          </div>
-          <div className="order-1 lg:order-2 lg:pt-6">
-            <h3 className="text-2xl">One plan instead of five hundred notes</h3>
-            <p className="mt-3 text-black/70">
-              The Editor-in-Chief reads every expert&rsquo;s report and gives you a single ranked plan, aimed at your goal
-              for this pass. Where experts disagree, it says so, recommends a call, and tells you why. It also holds back
-              sentence polish in scenes that a bigger fix may cut.
-            </p>
-          </div>
-        </div>
-
-        <div className="mt-16 grid items-start gap-10 lg:grid-cols-[1fr_1.2fr]">
-          <div className="lg:pt-6">
-            <h3 className="text-2xl">Your Word file, with every change marked</h3>
-            <p className="mt-3 text-black/70">
-              When you are ready, Galleywright applies your chosen edits to your own Word file and saves it as a new
-              draft. Each draft comes with a redline, a copy where every change shows as a Word tracked change, so you
-              can review it line by line.
-            </p>
-          </div>
-          <RedlineScreen />
-        </div>
-
-        <div className="mt-16 grid items-start gap-10 lg:grid-cols-[1.2fr_1fr]">
-          <div className="order-2 lg:order-1">
-            <BibleScreen />
-          </div>
-          <div className="order-1 lg:order-2 lg:pt-6">
-            <h3 className="text-2xl">A story bible that keeps you consistent</h3>
-            <p className="mt-3 text-black/70">
-              A story bible is the record of your characters, places, timeline and the rules of your world. The Archivist
-              builds it from your pages, you confirm what is true, and every expert checks against it. It also carries
-              across a series.
-            </p>
-          </div>
-        </div>
+        <Row
+          title="It starts with a recommendation"
+          body="Tell the Editor-in-Chief your goal for this pass. It reads a sample of your book and recommends which experts to run, in what order, and why, along with which to skip. You only run the readers your book needs."
+          screen={<TeamScreen />}
+        />
+        <Row
+          flip
+          title="Every note comes with a recommendation and choices"
+          body="An expert quotes your passage, explains the problem in plain words, recommends what to do, and offers rewrites you can use as they are or edit. Some notes simply say no change is needed and why."
+          screen={<FindingScreen />}
+        />
+        <Row
+          title="Talk it through with the expert"
+          body="Disagree with a note, or like the idea but not the wording? Open a conversation with the expert who wrote it. Tell it what you want, push back, ask why. It answers and revises its recommendation with new options for the same passage, as many rounds as you need. Nothing changes until you pick one."
+          screen={<DialogueScreen />}
+        />
+        <Row
+          flip
+          title="One plan instead of five hundred notes"
+          body="The Editor-in-Chief reads every expert’s report and gives you a single ranked plan, aimed at your goal for this pass. Where experts disagree, it says so, recommends a call, and tells you why. It also holds back sentence polish in scenes that a bigger fix may cut."
+          screen={<PlanScreen />}
+        />
+        <Row
+          title="Your Word file, with every change marked"
+          body="When you are ready, Galleywright applies your chosen edits to your own Word file and saves it as a new draft. Each draft comes with a redline, a copy where every change shows as a Word tracked change, so you can review it line by line."
+          screen={<RedlineScreen />}
+        />
+        <Row
+          flip
+          title="A story bible that keeps you consistent"
+          body="A story bible is the record of your characters, places, timeline and the rules of your world. The Archivist builds it from your pages, you confirm what is true, and every expert checks against it. It also carries across a series."
+          screen={<BibleScreen />}
+        />
       </section>
 
       <section className="border-y border-rule bg-paper">

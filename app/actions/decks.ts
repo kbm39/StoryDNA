@@ -1,5 +1,7 @@
 "use server";
 
+import { bookScreenContext, seriesScreenContext } from "@/lib/screen-docs/gather.ts";
+import { cleanScreenDoc } from "@/lib/screen-docs/screen-docs.ts";
 import { assertManuscriptAccess, assertRowAccess, assertSeriesAccess } from "@/lib/auth/dal.ts";
 
 import { revalidatePath } from "next/cache";
@@ -23,7 +25,7 @@ export async function generateManuscriptDeck(
   await assertManuscriptAccess(manuscriptId);
   const source = await bookSource(manuscriptId);
   if (!source) {
-    return { ok: false, error: "Nothing to build from — generate a treatment first (or upload the manuscript)." };
+    return { ok: false, error: "Nothing to build from yet. Generate a treatment first, or upload the manuscript." };
   }
   const meta = await getManuscriptMeta(manuscriptId);
   const marketability = await getMarketabilityContext(manuscriptId);
@@ -31,7 +33,7 @@ export async function generateManuscriptDeck(
   let result;
   try {
     const fn = provider === "openai" ? deckOpenAI : deckClaude;
-    result = await fn({ kind: "manuscript", source, marketability });
+    result = await fn({ kind: "manuscript", source: `${source}${await bookScreenContext(manuscriptId)}`, marketability });
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : String(e) };
   }
@@ -43,7 +45,7 @@ export async function generateManuscriptDeck(
     provider,
     model: result.model,
     title: meta?.title ?? null,
-    content: result.content,
+    content: cleanScreenDoc(result.content),
   });
   if (error) return { ok: false, error: `Saving the deck failed: ${error.message}` };
 
@@ -63,7 +65,7 @@ export async function generateSeriesDeck(seriesId: string, provider: Provider): 
       kind: "series",
       seriesTitle: src.seriesTitle,
       bookCount: src.bookCount,
-      source: src.source,
+      source: `${src.source}${await seriesScreenContext(seriesId)}`,
     });
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : String(e) };
@@ -76,7 +78,7 @@ export async function generateSeriesDeck(seriesId: string, provider: Provider): 
     provider,
     model: result.model,
     title: src.seriesTitle,
-    content: result.content,
+    content: cleanScreenDoc(result.content),
   });
   if (error) return { ok: false, error: `Saving the deck failed: ${error.message}` };
 

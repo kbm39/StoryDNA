@@ -15,6 +15,7 @@ import type {
 } from "@/lib/types";
 import { manuscriptWordsInCharSlice } from "@/lib/word-count";
 import { statisticsBlockForPrompt } from "@/lib/review-statistics";
+import { SCREEN_DOC_HOUSE_RULES } from "@/lib/screen-docs/screen-docs.ts";
 
 /** Token budget / finish metadata for a single model call. */
 export interface GenerationMeta {
@@ -257,7 +258,7 @@ export const TREATMENT_FORMAT_LABEL: Record<TreatmentFormat, string> = {
   feature: "Feature film",
 };
 
-export const TREATMENT_SYSTEM = `You are a professional showrunner and development executive. You turn novels into comprehensive, producer-ready treatments and series bibles that streamers and production companies can circulate. You stay faithful to the source — its real characters, plot, places, and tone — while shaping it for the screen, and you may extrapolate plausible season/episode structure and future-season direction so long as it stays true to the book's world and characters. You write with confidence, depth, and specificity, never generic.`;
+export const TREATMENT_SYSTEM = `You are a professional showrunner and development executive. You turn novels into comprehensive, producer-ready treatments and series bibles that streamers and production companies can circulate. You stay faithful to the source, its real characters, plot, places, and tone, while shaping it for the screen, and you may extrapolate plausible season/episode structure and future-season direction so long as it stays true to the book's world and characters. You write with confidence, depth, and specificity, never generic.`;
 
 /** Section-notes task used when the manuscript is too long for one OpenAI request. */
 export const TREATMENT_SECTION_TASK =
@@ -275,25 +276,25 @@ Summarize Season One end to end in present tense: the opening situation, the eng
 ## Episode Guide
 ${
   format === "limited_series"
-    ? "Break Season One into a 6–8 episode limited series."
-    : "Break out the pilot plus the rest of an 8–10 episode first season."
+    ? "Break Season One into a 6 to 8 episode limited series."
+    : "Break out the pilot plus the rest of an 8 to 10 episode first season."
 } For EACH episode provide:
-- **Episode N — [Title]**
+- **Episode N: [Title]**
 - **A-Story:** the primary plot.
 - **B-Story:** the secondary / character plot.
 - **Beats:** opening situation → escalation → midpoint complication → turning point.
 - **Reveals & character beats:** what the audience learns and who changes.
 - **Cliffhanger:** the end-of-episode hook.
 ## Future Seasons
-High-level roadmaps for Season Two and beyond — where the mythology, recurring conflicts, villains, and character growth head over the life of the series.`
+High-level roadmaps for Season Two and beyond, where the mythology, recurring conflicts, villains, and character growth head over the life of the series.`
     : `## Story
-Tell the full narrative in present-tense prose across three movements — setup, confrontation, resolution. Hit the inciting incident, the major turns, the midpoint, the crisis, the climax, and the ending. Emphasize visual storytelling and momentum.
+Tell the full narrative in present-tense prose across three movements, setup, confrontation, resolution. Hit the inciting incident, the major turns, the midpoint, the crisis, the climax, and the ending. Emphasize visual storytelling and momentum.
 ## Sequel / Franchise Potential
 If the story supports it, sketch where a sequel or franchise could go; otherwise explain why it stands alone.`;
 
   return `Write a comprehensive, producer-ready ${label} treatment adapting the manuscript below for ${
     isSeries ? "streaming" : "the screen"
-  }. This is a full development document at series-bible depth — thorough, specific, and ready to circulate to producers and streamers. Use ONLY the actual characters, names, places, and events from the manuscript; do not invent a different story (you may extrapolate plausible ${
+  }. This is a full development document at series-bible depth, thorough, specific, and ready to circulate to producers and streamers. Use ONLY the actual characters, names, places, and events from the manuscript; do not invent a different story (you may extrapolate plausible ${
     isSeries ? "season/episode structure and future-season direction" : "act structure"
   } from the material, staying true to its world and characters).
 
@@ -301,17 +302,17 @@ WRITING RULES: present tense; focus on conflict and character; emphasize visual 
 
 Use Markdown, with these sections in THIS exact order:
 
-# [Working Title] — ${label} Treatment
+# [Working Title]: ${label} Treatment
 
 ## Producer Summary
 A one-page executive overview at the very top, for a quick read: the logline, genre and format, the hook, the world in brief, each lead character in a line, the Season-One arc${
     isSeries ? " and franchise upside" : ""
-  }, the comps, and why it's commercially viable. This is a standalone snapshot — a busy executive should grasp the entire project from this section alone. Keep it to roughly one page.
+  }, the comps, and why it's commercially viable. This is a standalone snapshot, a busy executive should grasp the entire project from this section alone. Keep it to roughly one page.
 
 ## Title & Format
 Title, genre, format (${label}), suggested episode length${
     isSeries ? ", and season length (episode count)" : ""
-  }, and 3–5 comparable ${compType}.
+  }, and 3 to 5 comparable ${compType}.
 
 ## Logline
 One or two sentences: protagonist, inciting incident, antagonist, central conflict, and stakes.
@@ -328,10 +329,10 @@ Visual language, pacing, level of realism, violence and humor levels, production
 Locations, institutions, organizations, politics, history, culture, recurring conflicts, and the story engines that generate ongoing drama.
 
 ## Themes
-Identify 3–5 themes and explain how each surfaces through the narrative.
+Identify 3 to 5 themes and explain how each surfaces through the narrative.
 
 ## Character Bible
-For EACH principal character: **Name** — strengths, weaknesses, key relationships, internal conflict, external conflict, ${
+For EACH principal character: **Name**: strengths, weaknesses, key relationships, internal conflict, external conflict, ${
     isSeries ? "season arc, and series arc" : "and arc"
   }. Trace each major character through: beginning state → transformational pressure → crisis point → decision point → ending state.
 
@@ -341,28 +342,29 @@ ${episodeSection}
 Relevance, market timing, audience demand, and cultural significance.
 
 ## Comparables
-3–5 comparable ${compType} — for each, the similarities and the key difference that makes this project distinct.
+3 to 5 comparable ${compType}, for each, the similarities and the key difference that makes this project distinct.
 
 ## Commercial Viability
 A short scorecard rating originality, market fit, ${
     isSeries ? "franchise potential, " : ""
   }character strength, concept clarity, and audience appeal (rate each High / Medium / Low with a one-line justification), then a one-sentence bottom line.
 
-Be concrete and faithful to the manuscript throughout. Write it as a document a producer could circulate.`;
+Be concrete and faithful to the manuscript throughout. Write it as a document a producer could circulate.
+${SCREEN_DOC_HOUSE_RULES}`;
 }
 
 // --- Series (cohesive, multi-book) treatment ---------------------------------
-/** A cohesive treatment across a whole series — each book maps to a season. */
+/** A cohesive treatment across a whole series, each book maps to a season. */
 export function buildSeriesTreatmentInstructions(seriesTitle: string, bookCount: number): string {
   return `Write a comprehensive, producer-ready treatment for an ongoing streaming SERIES adapted from the multi-book source below. The franchise has ${bookCount} book${
     bookCount === 1 ? "" : "s"
-  } — treat EACH book as one season of television (Book 1 → Season 1, Book 2 → Season 2, and so on). Produce one cohesive document that ties the whole series together, not separate per-book treatments. Use ONLY the actual characters, names, places, and events from the source material; do not invent a different story (you may extrapolate plausible season/episode structure that stays true to the material).
+  }, treat EACH book as one season of television (Book 1 → Season 1, Book 2 → Season 2, and so on). Produce one cohesive document that ties the whole series together, not separate per-book treatments. Use ONLY the actual characters, names, places, and events from the source material; do not invent a different story (you may extrapolate plausible season/episode structure that stays true to the material).
 
 WRITING RULES: present tense; focus on conflict and character; emphasize visual storytelling; avoid screenplay formatting; avoid excessive backstory; maintain professional development language.
 
 Use Markdown, with these sections in THIS exact order:
 
-# ${seriesTitle} — Series Treatment
+# ${seriesTitle}: Series Treatment
 
 ## Producer Summary
 A one-page executive overview at the very top: the franchise logline, genre and format, the hook, the world, the core characters in a line each, the season-by-season throughline (${bookCount} season${
@@ -376,17 +378,17 @@ The overarching premise and the engine that sustains the series across all seaso
 Visual language, pacing, realism, violence/humor levels, production style, and comparable shows.
 
 ## World Building
-The world that holds across the series — locations, institutions, politics, history, culture, recurring conflicts, and the story engines.
+The world that holds across the series, locations, institutions, politics, history, culture, recurring conflicts, and the story engines.
 
 ## Themes
-3–5 themes that run through the whole series and how they deepen season to season.
+3 to 5 themes that run through the whole series and how they deepen season to season.
 
 ## Character Bible
-For EACH principal character (across the series): **Name** — strengths, weaknesses, key relationships, internal and external conflict, and their multi-season arc across the franchise (beginning state → transformational pressure → crisis → decision → ending state over the life of the series).
+For EACH principal character (across the series): **Name**: strengths, weaknesses, key relationships, internal and external conflict, and their multi-season arc across the franchise (beginning state → transformational pressure → crisis → decision → ending state over the life of the series).
 
 ## Season-by-Season Breakdown
 For EACH season (one per book), a subsection:
-### Season N — [Book Title] : [Season Title]
+### Season N: [Book Title], [Season Title]
 - **Arc:** the season's central engine and where it lands.
 - **Key turns:** the major escalations, midpoint, and finale.
 - **Transformations:** how the principals change this season.
@@ -399,18 +401,19 @@ The long arc: the mythology, recurring antagonists, and how the series builds an
 Relevance, market timing, audience demand, and cultural significance.
 
 ## Comparables
-3–5 comparable streaming series — for each, the similarities and the key difference that makes this franchise distinct.
+3 to 5 comparable streaming series, for each, the similarities and the key difference that makes this franchise distinct.
 
 ## Commercial Viability
 A scorecard rating originality, market fit, franchise potential, character strength, concept clarity, and audience appeal (each High / Medium / Low with a one-line justification), then a one-sentence bottom line.
 
-Be concrete and faithful to the source throughout. Write it as a document a producer could circulate.`;
+Be concrete and faithful to the source throughout. Write it as a document a producer could circulate.
+${SCREEN_DOC_HOUSE_RULES}`;
 }
 
 // --- Pitch deck (slide-based) ------------------------------------------------
-export const PITCH_DECK_SYSTEM = `You are a film and television development executive who builds crisp, investor-ready pitch decks. You write in punchy, confident pitch language — short, vivid bullets, not paragraphs.
+export const PITCH_DECK_SYSTEM = `You are a film and television development executive who builds crisp, investor-ready pitch decks. You write in punchy, confident pitch language, short, vivid bullets, not paragraphs.
 
-ABSOLUTE RULE: Every claim about the STORY — premise, characters, names, world, setting, plot, conflict, season arc, ending — must come directly from the source material you are given. Never invent, rename, or embellish story facts. Do not infer the ending, twists, character fates, or events that aren't explicitly in the source, and do not add genre conventions just because they fit the category. Comparable titles, audience, and "why now" are positioning (you may speak to the real book's genre and tone), but never fabricate in-story facts to support them.`;
+ABSOLUTE RULE: Every claim about the STORY, premise, characters, names, world, setting, plot, conflict, season arc, ending, must come directly from the source material you are given. Never invent, rename, or embellish story facts. Do not infer the ending, twists, character fates, or events that aren't explicitly in the source, and do not add genre conventions just because they fit the category. Comparable titles, audience, and "why now" are positioning (you may speak to the real book's genre and tone), but never fabricate in-story facts to support them.`;
 
 export type PitchDeckInput =
   | { kind: "manuscript"; source: string; marketability?: string | null }
@@ -418,22 +421,23 @@ export type PitchDeckInput =
 
 /** Section-notes task for decks when the manuscript is too long for one OpenAI request. */
 export const PITCH_DECK_SECTION_TASK =
-  "Summarize this section faithfully for a TV pitch deck: the real plot events in order, the principal characters and their arcs, the world/setting, the central conflict and stakes, and the tone — using the real character and place names. Capture the real ending if it appears here. Invent nothing and add no genre conventions not present. These notes are the only source for the deck.";
+  "Summarize this section faithfully for a TV pitch deck: the real plot events in order, the principal characters and their arcs, the world/setting, the central conflict and stakes, and the tone, using the real character and place names. Capture the real ending if it appears here. Invent nothing and add no genre conventions not present. These notes are the only source for the deck.";
 
-const DECK_FORMAT_RULES = `Output the deck as Markdown, ONE SLIDE PER \`##\` heading. The \`##\` line is the slide title; under it put 3–6 tight bullet points (\`- \`) in pitch language — short, punchy, vivid, no long paragraphs. Do not use \`#\` (h1) or deeper-than-\`##\` headings. Keep the whole deck scannable, as if each slide were a single screen a producer sees.`;
+const DECK_FORMAT_RULES = `Output the deck as Markdown, ONE SLIDE PER \`##\` heading. The \`##\` line is the slide title; under it put 3 to 6 tight bullet points (\`- \`) in pitch language: short, punchy, vivid, no long paragraphs. After a slide's bullets, add one line that starts with \`Notes:\` and gives two or three sentences the author can say aloud when presenting that slide. Do not use \`#\` (h1) or deeper-than-\`##\` headings. Keep the whole deck scannable, as if each slide were a single screen a producer sees.
+${SCREEN_DOC_HOUSE_RULES}`;
 
-const DECK_GROUNDING = `HARD RULES — these override the pitch tone:
+const DECK_GROUNDING = `HARD RULES, these override the pitch tone:
 - Use ONLY characters, names, places, and events that appear in the source. Do not invent or rename anything.
 - Do NOT infer or invent the ending, twists, character fates, motivations, or events not explicitly in the source. If the source doesn't make something clear, keep that slide general rather than filling the gap.
 - Do NOT add "typical" genre beats or tropes that aren't in THIS book.
-- The source may be the prose itself or section-by-section notes covering the whole book — either way it is your complete and only knowledge of the story.
-Before you output, silently re-read your slides and check every character name, place, plot point, and arc against the source — delete or generalize anything not grounded there.`;
+- The source may be the prose itself or section-by-section notes covering the whole book, either way it is your complete and only knowledge of the story.
+Before you output, silently re-read your slides and check every character name, place, plot point, and arc against the source, delete or generalize anything not grounded there.`;
 
 /** Pitch deck for a single book. `source` is its treatment (preferred) or manuscript context. */
 export function buildPitchDeckPrompt(source: string, marketability?: string | null): string {
   return `Build a professional pitch deck for a streaming/TV adaptation of the book below. ${DECK_FORMAT_RULES}
 
-Use these slides, in order (use the book's real title and the real character/place names from the source — do not invent):
+Use these slides, in order (use the book's real title and the real character/place names from the source, do not invent):
 ## [Show Title]
 - A single-line logline, the format (e.g. limited series / ongoing series), and a one-line comp positioning ("X meets Y").
 ## Logline
@@ -443,17 +447,17 @@ Use these slides, in order (use the book's real title and the real character/pla
 - The world and the engine of the show.
 ## The World
 ## Main Characters
-- One bullet per principal: **Name** — who they are and their arc in a line.
+- One bullet per principal: **Name**: who they are and their arc in a line.
 ## Season Arc
 - The shape of Season One: beginning, turn, finale.
 ## Tone & Comparables
-- The tone, plus 3–5 real comparable series.
+- The tone, plus 3 to 5 real comparable series.
 ## Themes
 ## Future Seasons
 - Where it goes beyond Season One.
 ## Audience & Why Now
 ## The Ask
-- A closing slide: what's being sought (option/development), and a contact placeholder "[Your name · contact]".
+- A closing slide: what's being sought (option/development), and a contact placeholder the author's name and email from the GALLEYWRIGHT CONTEXT, or "[Your name, contact]" if none is given.
 
 ${DECK_GROUNDING}
 
@@ -463,29 +467,29 @@ ${source}
 ---${marketabilityBlock(marketability)}`;
 }
 
-/** Pitch deck for a whole series — each book is a season. */
+/** Pitch deck for a whole series, each book is a season. */
 export function buildSeriesPitchDeckPrompt(seriesTitle: string, bookCount: number, source: string): string {
   return `Build a professional FRANCHISE pitch deck for an ongoing streaming series adapted from the ${bookCount}-book source below. Treat each book as one season (Book 1 → Season 1, etc.). ${DECK_FORMAT_RULES}
 
-Use these slides, in order (use the real series/book titles and real character/place names from the source — do not invent):
+Use these slides, in order (use the real series/book titles and real character/place names from the source, do not invent):
 ## ${seriesTitle}
 - A single-line franchise logline, the format (ongoing series, ${bookCount} seasons), and a one-line comp positioning.
 ## The Franchise
 - The overarching premise and the engine that sustains it across seasons.
 ## The Series at a Glance
-- One bullet per season: **Season N — [Book Title]** — the season's arc in a line.
+- One bullet per season: **Season N, [Book Title]**: the season's arc in a line.
 ## The World
 ## Core Characters
-- One bullet per principal: **Name** — who they are and their multi-season arc in a line.
+- One bullet per principal: **Name**: who they are and their multi-season arc in a line.
 ## Character Arcs Across the Series
 ## Tone & Comparables
-- The tone, plus 3–5 real comparable series.
+- The tone, plus 3 to 5 real comparable series.
 ## Themes
 ## Franchise Roadmap
 - The long arc and the endgame across all seasons.
 ## Audience & Why Now
 ## The Ask
-- A closing slide: what's being sought, and a contact placeholder "[Your name · contact]".
+- A closing slide: what's being sought, and a contact placeholder the author's name and email from the GALLEYWRIGHT CONTEXT, or "[Your name, contact]" if none is given.
 
 ${DECK_GROUNDING}
 

@@ -48,7 +48,15 @@ export default function TreatmentPanel({ manuscriptId }: { manuscriptId: string 
             </option>
           ))}
         </select>
-        <span className="text-sm text-black/55 dark:text-white/55">· build with</span>
+        <span className="text-sm text-black/55 dark:text-white/55">Build with</span>
+        <button
+          type="button"
+          onClick={() => run(["anthropic"])}
+          disabled={pending}
+          className="rounded-md border border-indigo-600/60 px-3 py-1.5 text-sm font-medium text-indigo-700 hover:bg-indigo-50 disabled:opacity-60 dark:text-indigo-300 dark:hover:bg-indigo-500/10"
+        >
+          {pending && running.length === 1 && running[0] === "anthropic" ? "Building…" : "Claude (recommended)"}
+        </button>
         <button
           type="button"
           onClick={() => run(["openai"])}
@@ -56,14 +64,6 @@ export default function TreatmentPanel({ manuscriptId }: { manuscriptId: string 
           className="rounded-md border border-emerald-600/60 px-3 py-1.5 text-sm font-medium text-emerald-700 hover:bg-emerald-50 disabled:opacity-60 dark:text-emerald-300 dark:hover:bg-emerald-500/10"
         >
           {pending && running.length === 1 && running[0] === "openai" ? "Building…" : "OpenAI"}
-        </button>
-        <button
-          type="button"
-          onClick={() => run(["anthropic"])}
-          disabled={pending}
-          className="rounded-md border border-indigo-600/60 px-3 py-1.5 text-sm font-medium text-indigo-700 hover:bg-indigo-50 disabled:opacity-60 dark:text-indigo-300 dark:hover:bg-indigo-500/10"
-        >
-          {pending && running.length === 1 && running[0] === "anthropic" ? "Building…" : "Claude"}
         </button>
         <button
           type="button"
@@ -75,7 +75,7 @@ export default function TreatmentPanel({ manuscriptId }: { manuscriptId: string 
         </button>
       </div>
       <p className="text-xs text-black/50 dark:text-white/50">
-        Writes a pitch-ready treatment from the full manuscript — this can take a minute or two.
+        Writes a pitch-ready treatment from the full manuscript, your confirmed story bible and your season map if you have one. This can take a minute or two.
       </p>
       {pending && (
         <p className="text-xs text-black/50 dark:text-white/50">

@@ -257,8 +257,8 @@ function BibleScreen() {
         <dd>Petty Officer First Class, Navy SEAL team lead</dd>
       </dl>
       <p className="mt-3 rounded border border-amber-300 bg-amber-50 p-2 text-sm text-amber-900">
-        Possible continuity conflict: the brow names a five-man assault element, but two overwatch snipers also appear
-        in the mission. Are they the same team?
+        Timeline flag: at 1842 James has &ldquo;a little less than an hour&rdquo; to get his team ready, but Brandt says
+        they are wheels up at 2200. Which time is right?
       </p>
     </ScreenFrame>
   );

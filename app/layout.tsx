@@ -51,9 +51,20 @@ export default async function RootLayout({
               Galleywright
             </Link>
             <div className="flex items-center gap-4 text-sm">
-              <Link href="/" className="text-black/55 hover:text-accent dark:text-white/55">
-                All works
-              </Link>
+              {user ? (
+                <Link href="/" className="text-black/55 hover:text-accent dark:text-white/55">
+                  All works
+                </Link>
+              ) : (
+                <>
+                  <Link href="/welcome" className="text-black/55 hover:text-accent">
+                    What is Galleywright?
+                  </Link>
+                  <Link href="/login" className="text-black/55 hover:text-accent">
+                    Sign in
+                  </Link>
+                </>
+              )}
               {user && (
                 <Link href="/account" className="text-black/55 hover:text-accent dark:text-white/55">
                   {user.name || user.email}

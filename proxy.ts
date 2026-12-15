@@ -15,6 +15,12 @@ export function proxy(req: NextRequest) {
   if (verifySessionToken(req.cookies.get(SESSION_COOKIE)?.value, secret)) return NextResponse.next();
 
   const url = req.nextUrl.clone();
+  // A signed-out visitor to the front door sees what Galleywright is first.
+  if (req.nextUrl.pathname === "/") {
+    url.pathname = "/welcome";
+    url.search = "";
+    return NextResponse.redirect(url);
+  }
   url.pathname = "/login";
   url.search = "";
   url.searchParams.set("next", req.nextUrl.pathname + req.nextUrl.search);
@@ -23,5 +29,5 @@ export function proxy(req: NextRequest) {
 
 // Everything except the sign-in pages, Next internals and static files.
 export const config = {
-  matcher: ["/((?!login|forgot|reset|invite|_next/static|_next/image|favicon.ico|.*\\..*).*)"],
+  matcher: ["/((?!login|forgot|reset|invite|welcome|_next/static|_next/image|favicon.ico|.*\\..*).*)"],
 };

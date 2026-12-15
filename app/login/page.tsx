@@ -25,6 +25,13 @@ export default async function LoginPage({
       <div className="rounded-xl border border-black/10 bg-paper p-6 shadow-sm dark:border-white/15 dark:bg-white/5">
         <LoginForm next={next ?? "/"} setup={setup} />
       </div>
+      <p className="mt-4 text-sm text-black/55">
+        New here?{" "}
+        <a href="/welcome" className="text-accent underline">
+          See what Galleywright is
+        </a>
+        .
+      </p>
     </main>
   );
 }

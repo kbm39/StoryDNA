@@ -1,5 +1,7 @@
 "use server";
 
+import { seriesScreenContext } from "@/lib/screen-docs/gather.ts";
+import { cleanScreenDoc } from "@/lib/screen-docs/screen-docs.ts";
 import { assertManuscriptAccess, assertRowAccess, assertSeriesAccess, requireUser } from "@/lib/auth/dal.ts";
 
 import { revalidatePath } from "next/cache";
@@ -90,7 +92,7 @@ export async function generateSeriesTreatment(
   let result;
   try {
     const fn = provider === "openai" ? seriesOpenAI : seriesClaude;
-    const prompt = `${buildSeriesTreatmentInstructions(src.seriesTitle, src.bookCount)}\n\n---\nSOURCE (each book, in series order):\n\n${src.source}`;
+    const prompt = `${buildSeriesTreatmentInstructions(src.seriesTitle, src.bookCount)}\n\n---\nSOURCE (each book, in series order):\n\n${src.source}${await seriesScreenContext(seriesId)}`;
     result = await fn(prompt);
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : String(e) };
@@ -102,7 +104,7 @@ export async function generateSeriesTreatment(
     provider,
     model: result.model,
     format: "ongoing_series",
-    content: result.content,
+    content: cleanScreenDoc(result.content),
   });
   if (error) return { ok: false, error: `Saving the treatment failed: ${error.message}` };
 

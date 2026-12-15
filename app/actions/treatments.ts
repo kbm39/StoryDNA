@@ -1,5 +1,7 @@
 "use server";
 
+import { bookScreenContext } from "@/lib/screen-docs/gather.ts";
+import { cleanScreenDoc } from "@/lib/screen-docs/screen-docs.ts";
 import { assertManuscriptAccess, assertRowAccess } from "@/lib/auth/dal.ts";
 
 import { revalidatePath } from "next/cache";
@@ -31,7 +33,7 @@ export async function generateTreatment(
   let result;
   try {
     const fn = provider === "openai" ? treatmentOpenAI : treatmentClaude;
-    result = await fn(text, format);
+    result = await fn(`${text}${await bookScreenContext(manuscriptId)}`, format);
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : String(e) };
   }
@@ -42,7 +44,7 @@ export async function generateTreatment(
     provider,
     model: result.model,
     format,
-    content: result.content,
+    content: cleanScreenDoc(result.content),
   });
   if (error) return { ok: false, error: `Saving the treatment failed: ${error.message}` };
 

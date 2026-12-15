@@ -358,6 +358,22 @@ export default function WelcomePage() {
         </div>
       </section>
 
+      <section className="mx-auto w-full max-w-6xl px-4 pb-16 sm:px-6">
+        <h2 className="text-2xl">See it in 30 seconds</h2>
+        <video
+          className="mt-4 w-full rounded-lg border border-rule shadow-[0_10px_30px_-18px_rgba(27,31,36,0.35)]"
+          src="/welcome/galleywright-tour.mp4"
+          poster="/welcome/galleywright-tour-poster.jpg"
+          controls
+          muted
+          playsInline
+          preload="metadata"
+        >
+          A 30 second tour of Galleywright: the Editor-in-Chief&rsquo;s team recommendation, an expert&rsquo;s note
+          with rewrites, the revision plan, tracked changes and the story bible.
+        </video>
+      </section>
+
       <section className="border-y border-rule bg-paper">
         <div className="mx-auto w-full max-w-6xl px-4 py-16 sm:px-6">
           <h2 className="max-w-2xl text-3xl">Experts read. The Editor-in-Chief weighs. You decide.</h2>

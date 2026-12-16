@@ -14,7 +14,7 @@ import {
   eicReportMarkdown,
   findingsFromBibleFlags,
   flagsForManuscript,
-  bibleDecisionLines,
+  relevantDecisionLines,
   type BibleFlagRow,
   findingsFromEditorialIssues,
   findingsFromReviewJson,
@@ -267,7 +267,10 @@ export async function createEicReport(
       .eq("bible_id", b.id)
       .eq("kind", "decision")
       .eq("status", "confirmed");
-    ledgerLines = bibleDecisionLines((ledger ?? []) as Array<{ name: string; fields: Record<string, unknown> }>);
+    ledgerLines = relevantDecisionLines(
+      (ledger ?? []) as Array<{ name: string; fields: Record<string, unknown> }>,
+      gathered.findings,
+    );
   }
 
   const model = process.env.EIC_MODEL?.trim() || process.env.ANTHROPIC_MODEL?.trim() || "claude-opus-5-5";

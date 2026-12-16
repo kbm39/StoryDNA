@@ -214,6 +214,51 @@ export function bibleDecisionLines(
     .slice(0, max);
 }
 
+const STOP = new Set(
+  "the a an and or but of to in on at for with from by as is are was were be been it its this that these those he she they his her their him them not no so if then than into out up over after before about there here what when where which who why how all any can could would should will just also only very more most some such per vs".split(" "),
+);
+
+function words(t: string): Set<string> {
+  return new Set(
+    t
+      .toLowerCase()
+      .replace(/[\u2018\u2019']/g, "")
+      .split(/[^a-z0-9]+/)
+      .filter((w) => w.length > 2 && !STOP.has(w)),
+  );
+}
+
+/**
+ * A long ledger (hundreds of settled calls) cannot all go in one prompt. Keep
+ * the entries that share the most words with the findings being ranked, so the
+ * EIC sees the settled calls these findings could be relitigating.
+ */
+export function relevantDecisionLines(
+  entries: Array<{ name: string; fields: Record<string, unknown> }>,
+  findings: ExpertFinding[],
+  max = 80,
+): string[] {
+  if (entries.length <= max) return bibleDecisionLines(entries, max);
+  const findingWords = findings.map((f) => words(`${f.title} ${f.observation} ${f.excerpt ?? ""}`));
+  const scored = entries.map((e, i) => {
+    const ew = words(`${e.name} ${s(e.fields.Detail)} ${s(e.fields.Anchor)}`);
+    let best = 0;
+    for (const fw of findingWords) {
+      let n = 0;
+      for (const w of ew) if (fw.has(w)) n++;
+      if (n > best) best = n;
+    }
+    return { e, i, best };
+  });
+  const top = scored
+    .filter((x) => x.best >= 3)
+    .sort((a, b) => b.best - a.best || a.i - b.i)
+    .slice(0, max)
+    .sort((a, b) => a.i - b.i)
+    .map((x) => x.e);
+  return bibleDecisionLines(top, max);
+}
+
 export function findingsFromBibleFlags(flags: BibleFlagRow[]): ExpertFinding[] {
   return flags.map((f, i) => ({
     ref: `arc-${i + 1}`,

@@ -133,3 +133,16 @@ test("bibleDecisionLines turns ledger entries into settled lines", () => {
   const lines = bibleDecisionLines([{ name: "Epigraph stays Psalm 130:7", fields: { Date: "2026-11-30", Detail: "Author's choice." } }]);
   assert.equal(lines[0], "Settled by the author (2026-11-30): Epigraph stays Psalm 130:7. Author's choice.");
 });
+
+import { relevantDecisionLines } from "./consolidate.ts";
+
+test("relevantDecisionLines picks the ledger entries that match the findings", () => {
+  const entries = Array.from({ length: 100 }, (_, i) => ({ name: `Unrelated ruling ${i} about weather patterns`, fields: {} }));
+  entries.push({ name: "Malibu climax: Rafi's hundred yard shot stays", fields: { Detail: "Castellano confrontation in the wine cellar is earned" } });
+  const [f] = findingsFromEditorialIssues([
+    { text: "The Malibu climax resolves through Rafi's shot, so James never earns a confrontation with Castellano.", area: null, severity: null, source_section: null, owning_reviewer: null },
+  ]);
+  const lines = relevantDecisionLines(entries, [f!], 5);
+  assert.equal(lines.length, 1);
+  assert.ok(lines[0]!.includes("Malibu climax"));
+});

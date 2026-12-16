@@ -14,6 +14,18 @@ import { mergeProposals } from "@/lib/story-bible/merge-proposals.ts";
 import { listLineEditorChapterHeadings } from "@/experts/line-editor/live-hard-cap.ts";
 import { buildFlagFixPrompt, FLAG_FIX_SYSTEM, parseFlagFixes, type FlagFixes } from "@/lib/story-bible/flag-fixes.ts";
 import { contextAround } from "@/lib/rework/rework.ts";
+import {
+  ASK_ARCHIVIST_SYSTEM,
+  buildAskPrompt,
+  findPassages,
+  parseAskAnswer,
+  questionTerms,
+  relevantEntries,
+  type ArchivistAnswer,
+  type AskBook,
+  type AskEntry,
+} from "@/lib/story-bible/ask.ts";
+import { estimateCallCostUsd, usageFromAnthropicMessage } from "@/lib/editorial-generation/literary-agent-cost.ts";
 
 export interface StoryBible {
   id: string;
@@ -402,4 +414,130 @@ export async function proposeFlagFixes(
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : "The request failed." };
   }
+}
+
+/**
+ * Ask the Archivist a continuity question. It answers only from the story
+ * bible and the series' own manuscripts, with exact quotes, and reports any
+ * contradiction it finds. Nothing is saved unless the author saves a flag.
+ */
+export async function askArchivist(
+  manuscriptId: string,
+  question: string,
+): Promise<{ ok: true; answer: ArchivistAnswer; cost_usd: number | null; searched: number } | Fail> {
+  await assertManuscriptAccess(manuscriptId);
+  const q = question.trim();
+  if (q.length < 4) return { ok: false, error: "Type a question first." };
+  if (q.length > 600) return { ok: false, error: "Keep the question under 600 characters." };
+  if (!process.env.ANTHROPIC_API_KEY?.trim()) return { ok: false, error: "ANTHROPIC_API_KEY is not set." };
+  const ensured = await ensureBible(manuscriptId);
+  if (!ensured.ok) return ensured;
+  const supabase = getSupabaseAdmin();
+  const meta = await getManuscriptMeta(manuscriptId);
+  if (!meta) return { ok: false, error: "Manuscript not found." };
+
+  const { data: rows, error } = await supabase
+    .from("story_bible_entries")
+    .select("kind, name, fields, status")
+    .eq("bible_id", ensured.bible.id)
+    .in("status", ["confirmed", "proposed"]);
+  if (error) return { ok: false, error: friendly(error.message) };
+  const entries = (rows ?? []) as AskEntry[];
+
+  // Every book in the series this author owns, in reading order; a standalone book reads only itself.
+  let bookRows: Array<{ id: string; title: string; series_order: number | null }> = [
+    { id: manuscriptId, title: meta.title, series_order: meta.series_order ?? null },
+  ];
+  if (meta.series_id) {
+    const own = await supabase.from("manuscripts").select("owner_id").eq("id", manuscriptId).maybeSingle();
+    const ownerId = (own.data as { owner_id?: string | null } | null)?.owner_id ?? null;
+    let qb = supabase
+      .from("manuscripts")
+      .select("id, title, series_order, archived")
+      .eq("series_id", meta.series_id)
+      .order("series_order", { ascending: true, nullsFirst: false });
+    if (ownerId) qb = qb.eq("owner_id", ownerId);
+    const list = await qb;
+    const live = ((list.data ?? []) as Array<{ id: string; title: string; series_order: number | null; archived: boolean | null }>).filter(
+      (m) => !m.archived,
+    );
+    if (live.length) bookRows = live.slice(0, 12);
+  }
+  const books: AskBook[] = [];
+  for (const b of bookRows) {
+    const ctx = await getManuscriptReviewContext(b.id);
+    const text = ctx?.extractedText ?? "";
+    if (!text.trim()) continue;
+    books.push({
+      title: b.title.replace(/_/g, " "),
+      order: b.series_order,
+      text,
+      chapters: listLineEditorChapterHeadings(text).map((h) => ({ title: h.title, start: h.start, end: h.end })),
+    });
+  }
+
+  const terms = questionTerms(q, entries);
+  const matched = relevantEntries(entries, terms);
+  const passages = findPassages(books, terms);
+  const series = meta.series_id
+    ? ((await supabase.from("series").select("title").eq("id", meta.series_id).maybeSingle()).data as { title?: string } | null)?.title ?? null
+    : null;
+
+  const model = process.env.REWORK_MODEL?.trim() || process.env.ANTHROPIC_MODEL?.trim() || "claude-opus-4-8";
+  try {
+    const { default: Anthropic } = await import("@anthropic-ai/sdk");
+    const response = await new Anthropic().messages.create({
+      model,
+      max_tokens: 2000,
+      system: ASK_ARCHIVIST_SYSTEM,
+      messages: [
+        {
+          role: "user",
+          content: buildAskPrompt({
+            question: q,
+            bookTitle: meta.title.replace(/_/g, " "),
+            seriesTitle: series,
+            books: books.map((b) => ({ title: b.title, order: b.order })),
+            entries: matched,
+            passages,
+          }),
+        },
+      ],
+    });
+    const raw = response.content.map((b) => (b.type === "text" ? b.text : "")).join("");
+    const answer = parseAskAnswer(raw);
+    if (!answer) return { ok: false, error: "The Archivist did not return a usable answer. Try asking again." };
+    const cost = estimateCallCostUsd(response.model || model, usageFromAnthropicMessage(response.usage));
+    return { ok: true, answer, cost_usd: cost, searched: books.length };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : "The request failed." };
+  }
+}
+
+/** Save a contradiction the Archivist found as a continuity flag, chosen by the author. */
+export async function saveArchivistFlag(
+  manuscriptId: string,
+  flag: { summary: string; quotes: Array<{ label: string; quote: string }> },
+) {
+  await assertManuscriptAccess(manuscriptId);
+  const summary = flag.summary.trim();
+  if (!summary) return { ok: false as const, error: "Nothing to save." };
+  const ensured = await ensureBible(manuscriptId);
+  if (!ensured.ok) return ensured;
+  const quotes = flag.quotes.filter((x) => x.quote?.trim()).slice(0, 4);
+  const { error } = await getSupabaseAdmin()
+    .from("story_bible_entries")
+    .insert({
+      bible_id: ensured.bible.id,
+      kind: "flag",
+      name: summary.length > 90 ? `${summary.slice(0, 87)}...` : summary,
+      fields: { Where: quotes.map((x) => x.label).filter(Boolean).join("; "), Detail: summary },
+      evidence: quotes.map((x) => ({ excerpt: x.quote.trim(), ...(x.label ? { locator: x.label } : {}) })),
+      status: "confirmed",
+      source: "author",
+      updated_at: new Date().toISOString(),
+    });
+  if (error) return { ok: false as const, error: friendly(error.message) };
+  revalidatePath(`/manuscripts/${manuscriptId}/editors/story-bible`);
+  return { ok: true as const };
 }

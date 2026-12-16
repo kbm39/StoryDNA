@@ -2,6 +2,7 @@ import { loadStoryBible } from "@/app/actions/story-bible";
 import { KIND_SPECS } from "@/lib/story-bible/kinds";
 import SectionIntro from "../SectionIntro";
 import { ArchivistRunner, KindSection, SectionEditor } from "./StoryBibleClient";
+import AskArchivist from "./AskArchivist";
 import { manuscriptPageAccess } from "@/lib/auth/dal.ts";
 
 export const dynamic = "force-dynamic";
@@ -26,6 +27,7 @@ export default async function StoryBiblePage({ params }: { params: Promise<{ id:
           ? `${proposedCount} Archivist proposals are waiting for your decision.`
           : "Confirmed entries are canon; the editors will check against them."}
       </SectionIntro>
+      <AskArchivist manuscriptId={id} />
       <ArchivistRunner manuscriptId={id} lastRun={lastRun} />
       <SectionEditor manuscriptId={id} section="overview" title="Series overview" initial={bible.overview} />
       <KindSection manuscriptId={id} kind="flag" entries={entries.filter((e) => e.kind === "flag")} />

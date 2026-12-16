@@ -3,7 +3,10 @@
 import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
 import { createTeamPlan, latestTeamPlan, type SavedTeamPlan } from "@/app/actions/editor-in-chief.ts";
+import { listLineEditorChaptersAction } from "@/app/actions/line-editor-execute.ts";
 import { AUTHOR_INTENTS } from "@/lib/editor-in-chief/team-plan.ts";
+import { describeScope } from "@/lib/editor-in-chief/chapter-scope.ts";
+import ChapterPicker, { type PickerChapter } from "../ChapterPicker";
 import TeamRunner from "./TeamRunner";
 
 /**
@@ -13,6 +16,8 @@ import TeamRunner from "./TeamRunner";
 export default function TeamPlanner({ manuscriptId }: { manuscriptId: string }) {
   const [intent, setIntent] = useState<string>("general");
   const [note, setNote] = useState("");
+  const [chapters, setChapters] = useState<PickerChapter[]>([]);
+  const [scope, setScope] = useState<number[] | null>(null);
   const [saved, setSaved] = useState<SavedTeamPlan | null>(null);
   const [currentVersionId, setCurrentVersionId] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -28,7 +33,11 @@ export default function TeamPlanner({ manuscriptId }: { manuscriptId: string }) 
       if (res.plan) {
         setIntent(res.plan.intent_key);
         setNote(res.plan.author_note ?? "");
+        setScope(res.plan.plan.scope?.chapter_indices ?? null);
       }
+    });
+    listLineEditorChaptersAction(manuscriptId).then((res) => {
+      if (live && res.ok) setChapters(res.chapters);
     });
     return () => {
       live = false;
@@ -36,9 +45,10 @@ export default function TeamPlanner({ manuscriptId }: { manuscriptId: string }) 
   }, [manuscriptId]);
 
   function plan() {
+    if (scope && scope.length === 0) return setMessage("Tick at least one chapter, or choose the whole book.");
     setMessage("The Editor-in-Chief is reading the book and the reports on file. This takes about a minute.");
     startTransition(async () => {
-      const res = await createTeamPlan(manuscriptId, intent, note);
+      const res = await createTeamPlan(manuscriptId, intent, note, scope);
       if (!res.ok) return setMessage(res.error);
       setSaved(res.plan);
       setMessage(null);
@@ -82,6 +92,13 @@ export default function TeamPlanner({ manuscriptId }: { manuscriptId: string }) 
             className="mt-1 w-full rounded border border-black/15 bg-paper px-2 py-1"
           />
         </label>
+        <div className="mt-3">
+          <ChapterPicker chapters={chapters} value={scope} onChange={setScope} disabled={pending} />
+          <p className="mt-1 text-xs text-black/55">
+            Choose chapters to plan a pass on just those, for example after a rewrite. The team then reads only
+            those chapters, and step two builds the plan from their findings.
+          </p>
+        </div>
         <button
           type="button"
           onClick={plan}
@@ -99,6 +116,7 @@ export default function TeamPlanner({ manuscriptId }: { manuscriptId: string }) 
           <h3 className="font-serif text-lg">Recommended team</h3>
           <p className="mt-1 text-xs text-black/55">
             Planned {saved!.created_at.slice(0, 10)} for: {AUTHOR_INTENTS.find((i) => i.key === saved!.intent_key)?.label}.
+            {p.scope ? ` Covers only: ${describeScope(p.scope)}.` : " Covers the whole book."}
             {stale && " You have uploaded a newer draft since this plan; consider planning again."}
           </p>
           {p.summary && <p className="mt-3 text-sm leading-relaxed">{p.summary}</p>}

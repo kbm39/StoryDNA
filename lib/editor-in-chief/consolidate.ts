@@ -51,6 +51,8 @@ export interface ReportSetAside {
 }
 
 export interface EicReport {
+  /** Chapters this plan covers; absent or null for the whole book. */
+  scope?: { chapter_indices: number[]; chapter_titles: string[] } | null;
   summary: string;
   priorities: ReportPriority[];
   conflicts: ReportConflict[];
@@ -357,6 +359,9 @@ export function eicReportMarkdown(args: {
   const out: string[] = [];
   out.push(`# Editor-in-Chief report: ${args.title}`);
   out.push(`Goal for this pass: ${args.intentLabel}. Prepared ${args.date}.`);
+  if (args.report.scope?.chapter_titles.length) {
+    out.push(`Covers only these chapters: ${args.report.scope.chapter_titles.join(", ")}.`);
+  }
   out.push(`## Summary`, args.report.summary);
   out.push(`## Revision plan, in order`);
   for (const p of args.report.priorities) {

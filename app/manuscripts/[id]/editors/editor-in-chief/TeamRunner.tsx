@@ -65,7 +65,7 @@ async function chaptersFor(manuscriptId: string, expertKey: string): Promise<Cha
   return res.ok ? res.chapters : [];
 }
 
-async function runJob(manuscriptId: string, job: TeamJob): Promise<Outcome> {
+async function runJob(manuscriptId: string, job: TeamJob, scoped: boolean): Promise<Outcome> {
   try {
     switch (job.expert_key) {
       case "literary_agent": {
@@ -75,13 +75,18 @@ async function runJob(manuscriptId: string, job: TeamJob): Promise<Outcome> {
           : { ok: false, error: r.error ?? "Could not start the Literary Agent." };
       }
       case "developmental_editor": {
-        const r = await executeDevelopmentalEditorAction(manuscriptId, DEVELOPMENTAL_EDITOR_EXECUTE_ACK);
+        const r = await executeDevelopmentalEditorAction(
+          manuscriptId,
+          DEVELOPMENTAL_EDITOR_EXECUTE_ACK,
+          job.chapter_indices.length ? job.chapter_indices : undefined,
+        );
         return r.ok ? { ok: true, cost: r.cost_usd ?? 0, note: r.persist_warning ?? undefined } : { ok: false, error: r.error_message };
       }
       case "archivist": {
         const r = await runArchivistForBible(manuscriptId, true, {
           chapterIndices: job.chapter_indices.length ? job.chapter_indices : undefined,
-          replace: job.id.endsWith(":0") || job.id === "archivist",
+          // A chapter pass adds proposals; it never clears the ones already waiting.
+          replace: !scoped && (job.id.endsWith(":0") || job.id === "archivist"),
         });
         return r.ok
           ? { ok: true, cost: r.cost_usd ?? 0, note: `${r.proposed} continuity proposals for the story bible.` }
@@ -156,6 +161,7 @@ export default function TeamRunner({ manuscriptId, saved }: { manuscriptId: stri
   const [running, setRunning] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
   const stopRef = useRef(false);
+  const scope = saved.plan.scope?.chapter_indices ?? null;
 
   async function start() {
     stopRef.current = false;
@@ -167,7 +173,7 @@ export default function TeamRunner({ manuscriptId, saved }: { manuscriptId: stri
         chaptersByExpert[s.expert_key] = await chaptersFor(manuscriptId, s.expert_key);
       }
     }
-    const planned = planTeamJobs(saved.plan.steps, chaptersByExpert);
+    const planned = planTeamJobs(saved.plan.steps, chaptersByExpert, scope);
     const remembered = loadDone(manuscriptId, saved.id);
     const initial: Record<string, JobState> = {};
     for (const j of planned) initial[j.id] = remembered[j.id] ?? { status: "waiting" };
@@ -197,7 +203,7 @@ export default function TeamRunner({ manuscriptId, saved }: { manuscriptId: stri
       }
       update(job.id, { status: "running" });
       setStatus(`${job.name}: ${job.label}…`);
-      const out = await runJob(manuscriptId, job);
+      const out = await runJob(manuscriptId, job, Boolean(scope));
       if (out.ok) {
         spent += out.cost;
         update(job.id, { status: "done", cost: out.cost, note: out.note });
@@ -218,9 +224,11 @@ export default function TeamRunner({ manuscriptId, saved }: { manuscriptId: stri
     <section className="mt-6 rounded-lg border border-accent/30 bg-paper p-4">
       <h4 className="font-semibold">Run the team</h4>
       <p className="mt-1 text-sm text-black/70">
-        Runs every recommended expert in this order. Experts that read two chapters at a time go
-        through the whole book. Keep this page open while it works; if you leave, run it again and
-        it picks up where it stopped.
+        Runs every recommended expert in this order.{" "}
+        {scope
+          ? "This pass covers only the chapters you chose: experts that read two chapters at a time go through just those chapters, and the Developmental Editor reads them together. The Literary Agent and Screen Adaptation, if recommended, still read the whole book."
+          : "Experts that read two chapters at a time go through the whole book."}{" "}
+        Keep this page open while it works; if you leave, run it again and it picks up where it stopped.
       </p>
       <div className="mt-3 flex flex-wrap items-end gap-3">
         <label className="text-sm">

@@ -20,6 +20,8 @@ import {
   type ExpertFinding,
 } from "@/lib/editor-in-chief/consolidate.ts";
 import { AUTHOR_INTENTS } from "@/lib/editor-in-chief/team-plan.ts";
+import { describeScope, filterFindingsToScope, normalizeScope, scopeText } from "@/lib/editor-in-chief/chapter-scope.ts";
+import { listLineEditorChapterHeadings } from "@/experts/line-editor/live-hard-cap.ts";
 import { getManuscriptMeta, getManuscriptReviewContext } from "@/lib/reviews.ts";
 import { passageInDraft } from "@/lib/edit-choices/overlap.ts";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
@@ -201,8 +203,10 @@ export async function createEicReport(
   manuscriptId: string,
   intentKey: string,
   authorNote: string,
+  chapterIndices: number[] | null = null,
 ): Promise<{ ok: true; report: SavedEicReport } | Fail> {
   await assertManuscriptAccess(manuscriptId);
+  if (chapterIndices && chapterIndices.length === 0) return { ok: false, error: "Tick at least one chapter, or choose the whole book." };
   const intent = AUTHOR_INTENTS.find((i) => i.key === intentKey);
   if (!intent) return { ok: false, error: "Pick a goal for this pass." };
   if (!process.env.ANTHROPIC_API_KEY?.trim()) return { ok: false, error: "ANTHROPIC_API_KEY is not set." };
@@ -211,6 +215,17 @@ export async function createEicReport(
   if (!gathered) return { ok: false, error: "Manuscript not found." };
   if (gathered.findings.length === 0) {
     return { ok: false, error: "No expert has saved findings for this book yet. Run the recommended experts first." };
+  }
+  // A chapter pass keeps findings quoting those chapters, plus book-wide story
+  // and scene notes that quote no passage, so a structural problem is not hidden.
+  const draftText = (await getManuscriptReviewContext(manuscriptId))?.extractedText ?? "";
+  const headings = listLineEditorChapterHeadings(draftText);
+  const scope = normalizeScope(chapterIndices, headings);
+  if (scope) {
+    gathered.findings = filterFindingsToScope(gathered.findings, scopeText(draftText, headings, scope));
+    if (gathered.findings.length === 0) {
+      return { ok: false, error: "No saved findings fall in the chapters you chose. Run the experts on those chapters first." };
+    }
   }
   // Decided points leave the plan: accepted ones are being fixed, rejected and
   // deferred ones are the author's call (Constitution Section 9).
@@ -246,7 +261,9 @@ export async function createEicReport(
             content: buildEicReportUserPrompt({
               title: gathered.title,
               intentLabel: `${intent.label}. ${intent.hint}`,
-              authorNote,
+              authorNote: scope
+                ? `This plan covers only these chapters: ${describeScope(scope)}. Every finding below is on them or is a book-wide note. ${authorNote}`.trim()
+                : authorNote,
               bibleSummary: b ? `${b.title}. ${(b.overview ?? "").slice(0, 1200)}` : null,
               findings: gathered.findings,
               authorDecisions: settledLinesFromDecisions(decided.values()),
@@ -264,6 +281,7 @@ export async function createEicReport(
 
   const report = parseEicReport(raw, gathered.findings);
   if (!report) return { ok: false, error: "The Editor-in-Chief did not return a usable report. Try again." };
+  report.scope = scope;
 
   const { data, error } = await supabase
     .from("eic_reports")

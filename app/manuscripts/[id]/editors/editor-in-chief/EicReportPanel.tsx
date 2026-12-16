@@ -9,6 +9,10 @@ import {
 } from "@/app/actions/eic-report.ts";
 import { groupLineFindings, type ExpertFinding } from "@/lib/editor-in-chief/consolidate.ts";
 import { AUTHOR_INTENTS } from "@/lib/editor-in-chief/team-plan.ts";
+import { describeScope } from "@/lib/editor-in-chief/chapter-scope.ts";
+import { latestTeamPlan } from "@/app/actions/editor-in-chief.ts";
+import { listLineEditorChaptersAction } from "@/app/actions/line-editor-execute.ts";
+import ChapterPicker, { type PickerChapter } from "../ChapterPicker";
 import FindingChoices, { type ChoosableFinding } from "../../FindingChoices.tsx";
 
 function toChoosable(f: ExpertFinding): ChoosableFinding {
@@ -79,6 +83,8 @@ export default function EicReportPanel({ manuscriptId }: { manuscriptId: string 
   const [changed, setChanged] = useState<Set<string>>(new Set());
   const [intent, setIntent] = useState("general");
   const [note, setNote] = useState("");
+  const [chapters, setChapters] = useState<PickerChapter[]>([]);
+  const [scope, setScope] = useState<number[] | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -92,6 +98,13 @@ export default function EicReportPanel({ manuscriptId }: { manuscriptId: string 
       setCurrentVersionId(res.currentVersionId);
       setChanged(new Set(res.changedRefs));
       if (res.report) setIntent(res.report.intent_key);
+      // Start from the latest team plan's chapters, so a chapter pass stays a chapter pass.
+      latestTeamPlan(manuscriptId).then((tp) => {
+        if (live && tp.ok) setScope(tp.plan?.plan.scope?.chapter_indices ?? res.report?.report.scope?.chapter_indices ?? null);
+      });
+    });
+    listLineEditorChaptersAction(manuscriptId).then((res) => {
+      if (live && res.ok) setChapters(res.chapters);
     });
     return () => {
       live = false;
@@ -99,9 +112,10 @@ export default function EicReportPanel({ manuscriptId }: { manuscriptId: string 
   }, [manuscriptId]);
 
   function run() {
+    if (scope && scope.length === 0) return setMessage("Tick at least one chapter, or choose the whole book.");
     setMessage("The Editor-in-Chief is reading every expert's findings. This takes one to three minutes.");
     startTransition(async () => {
-      const res = await createEicReport(manuscriptId, intent, note);
+      const res = await createEicReport(manuscriptId, intent, note, scope);
       if (!res.ok) return setMessage(res.error);
       setSaved(res.report);
       setChanged(new Set());
@@ -146,6 +160,12 @@ export default function EicReportPanel({ manuscriptId }: { manuscriptId: string 
           : `On file: ${Object.entries(available).map(([k, v]) => `${k} ${v}`).join(", ")}.`}
       </p>
 
+      <div className="mt-3">
+        <ChapterPicker chapters={chapters} value={scope} onChange={setScope} disabled={pending} />
+        <p className="mt-1 text-xs text-black/55">
+          With chapters chosen, the plan keeps only findings on those chapters, plus book-wide story notes so a big problem is not hidden.
+        </p>
+      </div>
       <div className="mt-3 flex flex-wrap items-end gap-3">
         <label className="text-sm">
           <span className="block text-xs text-black/60">Goal</span>
@@ -190,6 +210,7 @@ export default function EicReportPanel({ manuscriptId }: { manuscriptId: string 
           <p className="text-xs text-black/55">
             Built {saved.created_at.slice(0, 10)} from {saved.findings.length} findings, for:{" "}
             {AUTHOR_INTENTS.find((i) => i.key === saved.intent_key)?.label}.
+            {r.scope ? ` Covers only: ${describeScope(r.scope)}.` : ""}
             {currentVersionId && saved.manuscript_version_id !== currentVersionId && " A newer draft has been saved since. Passages you already changed are marked and offer no fix; build the plan again for a fresh one."}
           </p>
           {r.summary && <p className="mt-3 max-w-[70ch] leading-relaxed">{r.summary}</p>}

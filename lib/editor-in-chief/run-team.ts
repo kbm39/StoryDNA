@@ -38,14 +38,36 @@ export function chapterBatches(chapters: Chapter[], size = 2): Array<{ indices: 
   return out;
 }
 
-export function planTeamJobs(steps: TeamPlanStep[], chaptersByExpert: Record<string, Chapter[]>): TeamJob[] {
+/** Experts that can read a chosen set of chapters in one call. */
+export const SCOPED_SINGLE_EXPERTS = new Set(["developmental_editor"]);
+
+/**
+ * Plan the jobs. With `scope` (chapter numbers the author chose), batched
+ * experts read only those chapters and the Developmental Editor reads them
+ * together; whole-book experts (Literary Agent, Screen Adaptation) still read
+ * the whole book.
+ */
+export function planTeamJobs(
+  steps: TeamPlanStep[],
+  chaptersByExpert: Record<string, Chapter[]>,
+  scope: readonly number[] | null = null,
+): TeamJob[] {
+  const want = scope && scope.length ? new Set(scope) : null;
   const jobs: TeamJob[] = [];
   for (const step of steps) {
     if (!BATCHED_EXPERTS.has(step.expert_key)) {
-      jobs.push({ id: step.expert_key, expert_key: step.expert_key, name: step.name, label: "Whole book", chapter_indices: [] });
+      const scoped = want && SCOPED_SINGLE_EXPERTS.has(step.expert_key);
+      jobs.push({
+        id: step.expert_key,
+        expert_key: step.expert_key,
+        name: step.name,
+        label: scoped ? "Chosen chapters" : "Whole book",
+        chapter_indices: scoped ? [...want].sort((a, b) => a - b) : [],
+      });
       continue;
     }
-    const chapters = chaptersByExpert[step.expert_key] ?? [];
+    const all = chaptersByExpert[step.expert_key] ?? [];
+    const chapters = want ? all.filter((c) => want.has(c.index)) : all;
     const batches = chapters.length ? chapterBatches(chapters) : [{ indices: [], label: "Whole book" }];
     batches.forEach((b, i) =>
       jobs.push({ id: `${step.expert_key}:${i}`, expert_key: step.expert_key, name: step.name, label: b.label, chapter_indices: b.indices }),

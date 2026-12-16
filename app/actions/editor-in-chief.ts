@@ -17,6 +17,7 @@ import {
   type PriorRun,
   type TeamPlan,
 } from "@/lib/editor-in-chief/team-plan.ts";
+import { describeScope, normalizeScope, scopeSample } from "@/lib/editor-in-chief/chapter-scope.ts";
 import { getManuscriptMeta, getManuscriptReviewContext } from "@/lib/reviews.ts";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
@@ -112,6 +113,7 @@ export async function createTeamPlan(
   manuscriptId: string,
   intentKey: string,
   authorNote: string,
+  chapterIndices: number[] | null = null,
 ): Promise<{ ok: true; plan: SavedTeamPlan } | Fail> {
   await assertManuscriptAccess(manuscriptId);
   if (!AUTHOR_INTENTS.some((i) => i.key === intentKey)) return { ok: false, error: "Pick a goal for this pass." };
@@ -129,7 +131,10 @@ export async function createTeamPlan(
     const s = await supabase.from("series").select("title").eq("id", meta.series_id).maybeSingle();
     seriesTitle = (s.data as { title?: string } | null)?.title ?? null;
   }
-  const chapterTitles = listLineEditorChapterHeadings(text).map((h) => h.title);
+  const headings = listLineEditorChapterHeadings(text);
+  const chapterTitles = headings.map((h) => h.title);
+  if (chapterIndices && chapterIndices.length === 0) return { ok: false, error: "Tick at least one chapter, or choose the whole book." };
+  const scope = normalizeScope(chapterIndices, headings);
   const currentVersionId = ctx?.manuscriptVersionId ?? meta.current_version_id ?? null;
 
   const user = buildTeamPlanUserPrompt({
@@ -137,8 +142,9 @@ export async function createTeamPlan(
     wordCount: meta.word_count ?? null,
     seriesTitle,
     seriesOrder: meta.series_order ?? null,
-    chapterTitles,
-    excerpt: sampleManuscript(text),
+    chapterTitles: scope ? scope.chapter_titles : chapterTitles,
+    excerpt: scope ? scopeSample(text, headings, scope) : sampleManuscript(text),
+    scopeDescription: scope ? describeScope(scope) : null,
     bibleSummary: await bibleSummary(manuscriptId, meta.series_id ?? null),
     priorRuns: await loadPriorRuns(manuscriptId, currentVersionId),
     intentKey: intentKey as AuthorIntentKey,
@@ -166,8 +172,9 @@ export async function createTeamPlan(
     return { ok: false, error: e instanceof Error ? e.message : "The Editor-in-Chief request failed." };
   }
 
-  const plan = parseTeamPlan(raw, chapterTitles.length);
+  const plan = parseTeamPlan(raw, scope ? scope.chapter_indices.length : chapterTitles.length);
   if (!plan) return { ok: false, error: "The Editor-in-Chief did not return a usable plan. Try again." };
+  plan.scope = scope;
 
   const { data, error } = await supabase
     .from("eic_team_plans")

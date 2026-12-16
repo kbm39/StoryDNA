@@ -40,3 +40,16 @@ test("the Medical Expert runs two chapters at a time", () => {
   assert.deepEqual(jobs.map((j) => j.id), ["medical_expert:0", "medical_expert:1"]);
   assert.deepEqual(jobs[1]!.chapter_indices, [2]);
 });
+
+test("a chapter scope limits batched experts and the Developmental Editor to the chosen chapters", () => {
+  const jobs = planTeamJobs(
+    [step("developmental_editor", "Developmental Editor", 1), step("line_editor", "Line Editor", 2), step("literary_agent", "Literary Agent", 3)],
+    { line_editor: chapters },
+    [2, 1],
+  );
+  assert.deepEqual(jobs.map((j) => j.id), ["developmental_editor", "line_editor:0", "literary_agent"]);
+  assert.deepEqual(jobs[0]!.chapter_indices, [1, 2]);
+  assert.equal(jobs[0]!.label, "Chosen chapters");
+  assert.deepEqual(jobs[1]!.chapter_indices, [1, 2]);
+  assert.equal(jobs[2]!.label, "Whole book");
+});

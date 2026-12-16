@@ -14,6 +14,8 @@
   --accent-hover: #873a25;
   --leaf: #5f6b2f; /* olive canopy */
   --asphalt: #56626e; /* slate street */
+  --ochre: #dba94a; /* sunlit leaves and the yellow street sign */
+  --ochre-edge: #c4923a;
   --muted: #6a6058;
   --rule: #e2d8c8;
 }
@@ -28,6 +30,8 @@
   --color-rule: var(--rule);
   --color-leaf: var(--leaf);
   --color-asphalt: var(--asphalt);
+  --color-ochre: var(--ochre);
+  --color-ochre-edge: var(--ochre-edge);
   /* Secondary highlights (formerly indigo) take the olive of the street's trees. */
   --color-indigo-50: #f3f4e8;
   --color-indigo-100: #e6e9cf;

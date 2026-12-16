@@ -42,31 +42,31 @@ export default async function RootLayout({
           data-* attributes onto <body> before React hydrates, which would
           otherwise trip a harmless hydration mismatch warning. */}
       <body className="flex min-h-full flex-col" suppressHydrationWarning>
-        <header className="sticky top-0 z-20 border-b border-rule bg-paper/90 backdrop-blur">
+        <header className="sticky top-0 z-20 border-b border-ochre-edge bg-ochre text-foreground">
           <div className="mx-auto flex w-full max-w-6xl items-center justify-between px-6 py-3">
             <Link
               href="/"
-              className="font-serif text-xl font-medium tracking-tight hover:text-accent"
+              className="font-serif text-xl font-medium tracking-tight text-foreground hover:underline underline-offset-4"
             >
               Galleywright
             </Link>
             <div className="flex items-center gap-4 text-sm">
               {user ? (
-                <Link href="/" className="text-black/55 hover:text-accent dark:text-white/55">
+                <Link href="/" className="text-[#4a423b] hover:text-foreground hover:underline underline-offset-4">
                   All works
                 </Link>
               ) : (
                 <>
-                  <Link href="/welcome" className="text-black/55 hover:text-accent">
+                  <Link href="/welcome" className="text-[#4a423b] hover:text-foreground hover:underline underline-offset-4">
                     What is Galleywright?
                   </Link>
-                  <Link href="/login" className="text-black/55 hover:text-accent">
+                  <Link href="/login" className="text-[#4a423b] hover:text-foreground hover:underline underline-offset-4">
                     Sign in
                   </Link>
                 </>
               )}
               {user && (
-                <Link href="/account" className="text-black/55 hover:text-accent dark:text-white/55">
+                <Link href="/account" className="text-[#4a423b] hover:text-foreground hover:underline underline-offset-4">
                   {user.name || user.email}
                 </Link>
               )}
@@ -74,7 +74,7 @@ export default async function RootLayout({
                 <form action={logout}>
                   <button
                     type="submit"
-                    className="text-black/55 hover:text-accent dark:text-white/55"
+                    className="text-[#4a423b] hover:text-foreground hover:underline underline-offset-4"
                   >
                     Log out
                   </button>

@@ -14,6 +14,7 @@ import { latestTeamPlan } from "@/app/actions/editor-in-chief.ts";
 import { listLineEditorChaptersAction } from "@/app/actions/line-editor-execute.ts";
 import ChapterPicker, { type PickerChapter } from "../ChapterPicker";
 import FindingChoices, { type ChoosableFinding } from "../../FindingChoices.tsx";
+import WalkThrough from "./WalkThrough";
 
 function toChoosable(f: ExpertFinding): ChoosableFinding {
   return {
@@ -86,6 +87,7 @@ export default function EicReportPanel({ manuscriptId }: { manuscriptId: string 
   const [chapters, setChapters] = useState<PickerChapter[]>([]);
   const [scope, setScope] = useState<number[] | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [walking, setWalking] = useState(false);
   const [pending, startTransition] = useTransition();
 
   useEffect(() => {
@@ -214,6 +216,24 @@ export default function EicReportPanel({ manuscriptId }: { manuscriptId: string 
             {currentVersionId && saved.manuscript_version_id !== currentVersionId && " A newer draft has been saved since. Passages you already changed are marked and offer no fix; build the plan again for a fresh one."}
           </p>
           {r.summary && <p className="mt-3 max-w-[70ch] leading-relaxed">{r.summary}</p>}
+
+          {r.priorities.length > 0 && !walking && (
+            <button
+              type="button"
+              onClick={() => setWalking(true)}
+              className="mt-4 rounded bg-accent px-3 py-1.5 text-sm font-medium text-white"
+            >
+              Work through this plan one item at a time
+            </button>
+          )}
+          {walking && (
+            <WalkThrough
+              manuscriptId={manuscriptId}
+              reportId={saved.id}
+              ranks={r.priorities.map((p) => p.rank)}
+              onClose={() => setWalking(false)}
+            />
+          )}
 
           <h4 className="mt-6 text-lg">Revision plan, in order</h4>
           <ol className="mt-3 space-y-6">

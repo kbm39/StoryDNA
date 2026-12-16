@@ -7,7 +7,9 @@ import {
   listEditChoices,
   removeEditChoice,
   type EditChoice,
+  type FinishedPass,
 } from "@/app/actions/edit-choices.ts";
+import { proposeBibleUpdatesForPass } from "@/app/actions/story-bible";
 import { EDIT_CHOICES_CHANGED_EVENT } from "./FindingChoices.tsx";
 
 function download(filename: string, base64: string) {
@@ -31,6 +33,8 @@ export default function EditChoicesQueue({ manuscriptId }: { manuscriptId: strin
   const [savedDraft, setSavedDraft] = useState(false);
   const [pending, startTransition] = useTransition();
   const [confirming, setConfirming] = useState(false);
+  const [pass, setPass] = useState<FinishedPass | null>(null);
+  const [bibleNote, setBibleNote] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
     const res = await listEditChoices(manuscriptId);
@@ -86,6 +90,18 @@ export default function EditChoicesQueue({ manuscriptId }: { manuscriptId: strin
       }
       await refresh();
       setSavedDraft(true);
+      setPass(res.pass);
+      setBibleNote("The Archivist is checking whether this pass changes any canon...");
+      const changes = res.pass.changes;
+      void proposeBibleUpdatesForPass(manuscriptId, changes).then((b) =>
+        setBibleNote(
+          !b.ok
+            ? `The bible check could not run: ${b.error}`
+            : b.proposed === 0
+              ? "The Archivist found no bible updates needed for this pass."
+              : `The Archivist proposed ${b.proposed} bible update${b.proposed === 1 ? "" : "s"}. Review them on the Story Bible page.`,
+        ),
+      );
       setNote(
         `Saved as version ${res.versionNumber} with ${res.appliedCount} edit${res.appliedCount === 1 ? "" : "s"} applied. The earlier version is kept.` +
           (res.failed.length ? ` ${res.failed.length} could not be found word for word and are still listed below.` : ""),
@@ -169,6 +185,47 @@ export default function EditChoicesQueue({ manuscriptId }: { manuscriptId: strin
             </>
           )}
         </p>
+      )}
+      {pass && (
+        <div className="mt-3 rounded border border-black/10 p-3 text-sm dark:border-white/15">
+          <p className="font-semibold">Pass finished: {pass.newName.replace(/_/g, " ")}</p>
+          <ul className="mt-1 list-disc space-y-0.5 pl-5">
+            <li>
+              Paragraphs {pass.checks.paragraphsBefore} to {pass.checks.paragraphsAfter}.{" "}
+              {pass.checks.dashCount === 0 ? "Zero em or en dashes." : `${pass.checks.dashCount} em or en dashes found; see the change log.`}{" "}
+              {pass.checks.failedCount === 0 ? "Every chosen edit was applied." : `${pass.checks.failedCount} edits could not be applied.`}
+            </li>
+            <li>
+              {pass.summary.decisionsRecorded} decisions recorded since the last draft; {pass.summary.ledgerEntries} written to your{" "}
+              <a href={`/manuscripts/${manuscriptId}/editors/story-bible`} className="underline">decisions ledger</a>.
+            </li>
+            <li>
+              {pass.drive.status === "saved"
+                ? <>Saved to Google Drive: {pass.drive.files.map((f, k) => <span key={k}>{k ? ", " : ""}{f.link ? <a className="underline" href={f.link} target="_blank" rel="noreferrer">{f.name}</a> : f.name}</span>)}.</>
+                : pass.drive.status === "failed"
+                  ? `Not saved to Google Drive: ${pass.drive.error} The draft is saved here.`
+                  : "Google Drive saving is not set up yet."}
+            </li>
+            {bibleNote && <li>{bibleNote}</li>}
+            {pass.summary.bibleProposalsWaiting > 0 && (
+              <li>{pass.summary.bibleProposalsWaiting} earlier bible proposals are still waiting for your decision.</li>
+            )}
+          </ul>
+          <button
+            type="button"
+            className="mt-2 rounded border border-black/20 px-3 py-1"
+            onClick={() => {
+              const url = URL.createObjectURL(new Blob([pass.changeLog], { type: "text/plain;charset=utf-8" }));
+              const a = document.createElement("a");
+              a.href = url;
+              a.download = `${pass.newName}_change_log.txt`;
+              a.click();
+              URL.revokeObjectURL(url);
+            }}
+          >
+            Download the change log
+          </button>
+        </div>
       )}
       {choices.length > 0 && (
         <ol className="mt-3 space-y-2">

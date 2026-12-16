@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { importDecisionLedgerRows } from "@/app/actions/story-bible";
+import { exportDecisionLedgerCsv, importDecisionLedgerRows } from "@/app/actions/story-bible";
 import { ledgerRowsFromCsv } from "@/lib/story-bible/ledger-import";
 
 const BATCH = 200;
@@ -43,9 +43,36 @@ export default function LedgerImport({ manuscriptId }: { manuscriptId: string })
     });
   }
 
+  function onExport() {
+    startTransition(async () => {
+      const res = await exportDecisionLedgerCsv(manuscriptId);
+      if (!res.ok) return setMessage(res.error);
+      const url = URL.createObjectURL(new Blob([res.csv], { type: "text/csv;charset=utf-8" }));
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "Resolved-Decisions-Ledger.csv";
+      a.click();
+      URL.revokeObjectURL(url);
+      setMessage(`Downloaded ${res.count} decisions.`);
+    });
+  }
+
   return (
     <section className="my-6 rounded border border-gray-200 p-4">
-      <h3 className="font-semibold">Import your decisions ledger</h3>
+      <h3 className="font-semibold">Your decisions ledger</h3>
+      <p className="mt-1 text-sm text-gray-600">
+        Every call you settle in the app (rejecting a finding, telling an expert never to raise it again, or accepting
+        a story or scene change) is written here automatically. Sentence polish you accept is not logged.
+      </p>
+      <button
+        type="button"
+        className="mt-2 rounded border px-3 py-1 text-sm"
+        disabled={pending}
+        onClick={onExport}
+      >
+        Download the ledger as CSV
+      </button>
+      <h4 className="mt-4 font-semibold">Import an existing ledger</h4>
       <p className="mt-1 text-sm text-gray-600">
         Upload a CSV of the calls you have already settled, for example a Notion export of your Resolved-Decisions
         Ledger. It needs a Question column and a Decision column; Reasoning, Date Decided, Status and Scope are used

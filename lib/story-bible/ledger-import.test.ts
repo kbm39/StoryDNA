@@ -33,3 +33,16 @@ test("scope filter keeps matching and unscoped rows only", () => {
 test("a file without Question and Decision columns is refused", () => {
   assert.match(ledgerRowsFromCsv("A,B\n1,2").error ?? "", /Question column/);
 });
+
+import { ledgerCsv } from "./ledger-import.ts";
+
+test("ledgerCsv round-trips through the importer", () => {
+  const csv = ledgerCsv([
+    { name: 'PoR: "Two headshots"', fields: { Detail: "Keep, both on the page", Date: "2026-12-15", Scope: "Price of Redemption" }, status: "confirmed" },
+    { name: "Old call", fields: { Detail: "Was settled" }, status: "rejected" },
+  ]);
+  const { rows, skipped } = ledgerRowsFromCsv(csv);
+  assert.deepEqual(rows.map((r) => r.name), ['PoR: "Two headshots"']);
+  assert.equal(rows[0]!.fields.Detail, "Keep, both on the page");
+  assert.equal(skipped, 1);
+});

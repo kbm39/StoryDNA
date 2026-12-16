@@ -136,3 +136,34 @@ export function ledgerRowsFromCsv(
   }
   return { rows, skipped };
 }
+
+function csvCell(v: string): string {
+  return /[",\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
+}
+
+/**
+ * The ledger as CSV with the same columns the importer reads, so it can be
+ * opened in a spreadsheet, kept as a backup, or imported into Notion.
+ */
+export function ledgerCsv(entries: Array<{ name: string; fields: Record<string, unknown>; status?: string }>): string {
+  const cols = ["Question", "Decision", "Date Decided", "Status", "Scope", "Category", "Anchor Quote", "Manuscript Version"];
+  const str = (v: unknown) => (typeof v === "string" ? v : "");
+  const lines = [cols.join(",")];
+  for (const e of entries) {
+    lines.push(
+      [
+        e.name,
+        str(e.fields.Detail),
+        str(e.fields.Date),
+        e.status === "rejected" ? "Superseded" : "Settled",
+        str(e.fields.Scope),
+        str(e.fields.Category),
+        str(e.fields.Anchor),
+        str(e.fields.Version),
+      ]
+        .map(csvCell)
+        .join(","),
+    );
+  }
+  return lines.join("\r\n") + "\r\n";
+}

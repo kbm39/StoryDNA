@@ -590,3 +590,21 @@ export async function importDecisionLedgerRows(
   revalidatePath(`/manuscripts/${manuscriptId}/editors/story-bible`);
   return { ok: true, added: fresh.length, alreadyThere: clean.length - fresh.length };
 }
+
+/** The whole Resolved-Decisions Ledger as CSV text, for download. */
+export async function exportDecisionLedgerCsv(manuscriptId: string): Promise<{ ok: true; csv: string; count: number } | Fail> {
+  await assertManuscriptAccess(manuscriptId);
+  const ensured = await ensureBible(manuscriptId);
+  if (!ensured.ok) return ensured;
+  const { data, error } = await getSupabaseAdmin()
+    .from("story_bible_entries")
+    .select("name, fields, status, created_at")
+    .eq("bible_id", ensured.bible.id)
+    .eq("kind", "decision")
+    .order("created_at", { ascending: true })
+    .limit(10000);
+  if (error) return { ok: false, error: friendly(error.message) };
+  const rows = (data ?? []) as Array<{ name: string; fields: Record<string, unknown>; status: string }>;
+  const { ledgerCsv } = await import("@/lib/story-bible/ledger-import.ts");
+  return { ok: true, csv: ledgerCsv(rows), count: rows.length };
+}

@@ -12,6 +12,18 @@ import { countManuscriptWords } from "@/lib/word-count";
 import { dedupeChoices, passageInDraft, passagesOverlap } from "@/lib/edit-choices/overlap.ts";
 import { getManuscriptReviewContext } from "@/lib/reviews.ts";
 import { baseDraftName } from "@/lib/draft-name.ts";
+import {
+  buildChangeLog,
+  countWords,
+  dashReport,
+  nextRevisedName,
+  pacificTimestamp,
+  paragraphNumber,
+  paragraphsOf,
+  type AppliedChange,
+  type DecidedNoChange,
+} from "@/lib/finish-pass/change-log.ts";
+import { uploadToDrive, type DriveResult } from "@/lib/drive/upload.ts";
 
 const DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
@@ -210,7 +222,7 @@ export async function exportTrackedChangesDocx(
  */
 export async function saveChoicesAsNewVersion(
   manuscriptId: string,
-): Promise<Ok<{ versionNumber: number; appliedCount: number; failed: EditChoice[] }> | Fail> {
+): Promise<Ok<{ versionNumber: number; appliedCount: number; failed: EditChoice[]; pass: FinishedPass }> | Fail> {
   await assertManuscriptAccess(manuscriptId);
   const listed = await listEditChoices(manuscriptId);
   if (!listed.ok) return listed;
@@ -228,6 +240,7 @@ export async function saveChoicesAsNewVersion(
   const { data: blob, error: dlErr } = await supabase.storage.from(MANUSCRIPTS_BUCKET).download(manuscript.storage_path);
   if (dlErr || !blob) return { ok: false, error: `Could not load the .docx: ${dlErr?.message ?? "missing file"}` };
 
+  const baseText = (await getManuscriptReviewContext(manuscriptId))?.extractedText ?? "";
   const byId = new Map(listed.choices.map((c) => [c.id, c]));
   // Never apply two edits to the same passage; the later choice wins.
   const { kept, dropped } = dedupeChoices(listed.choices);
@@ -262,7 +275,8 @@ export async function saveChoicesAsNewVersion(
   const versionNumber = ((last as { version_number?: number } | null)?.version_number ?? 0) + 1;
 
   const baseName = baseDraftName(manuscript.original_filename || `${manuscript.title || "manuscript"}.docx`);
-  const filename = `${baseName} (Galleywright v${versionNumber}).docx`;
+  const newName = nextRevisedName(baseName, versionNumber);
+  const filename = `${newName}.docx`;
   const storagePath = `${manuscriptId}/v${versionNumber}-${filename.replace(/[^a-zA-Z0-9._-]/g, "_")}`;
   const { error: upErr } = await supabase.storage
     .from(MANUSCRIPTS_BUCKET)
@@ -306,10 +320,163 @@ export async function saveChoicesAsNewVersion(
     .in("id", [...result.applied.map((a) => a.id), ...dropped.map((d) => d.choice.id)]);
   revalidatePath(`/manuscripts/${manuscriptId}`, "layout");
 
+  const failed = result.failed.map((f) => byId.get(f.id)!).filter(Boolean);
+  const pass = await finishPass({
+    manuscriptId,
+    baseName,
+    newName,
+    baseText,
+    newText: extractedText,
+    baseVersionId: manuscript.current_version_id as string | null,
+    applied: result.applied.map((a) => byId.get(a.id)!).filter(Boolean),
+    failed,
+    docx: result.buffer,
+    storagePath,
+  });
+
   return {
     ok: true,
     versionNumber,
     appliedCount: result.applied.length,
-    failed: result.failed.map((f) => byId.get(f.id)!).filter(Boolean),
+    failed,
+    pass,
+  };
+}
+
+const EXPERT_NAMES: Record<string, string> = {
+  literary_agent: "Literary Agent",
+  developmental_editor: "Developmental Editor",
+  line_editor: "Line Editor",
+  military_expert: "Military Expert",
+  librarian: "Librarian",
+  humanizer: "Humanizer",
+  medical_expert: "Medical Expert",
+  us_law_enforcement: "US Law Enforcement Expert",
+  romance_expert: "Romance Expert",
+  archivist: "Archivist",
+};
+
+export interface FinishedPass {
+  newName: string;
+  changeLog: string;
+  checks: { paragraphsBefore: number; paragraphsAfter: number; dashCount: number; failedCount: number };
+  summary: { decisionsRecorded: number; ledgerEntries: number; bibleProposalsWaiting: number };
+  drive: DriveResult;
+  /** What changed, for the bible check that follows. */
+  changes: Array<{ before: string; after: string; paragraph: number | null; chapter: string | null }>;
+}
+
+/**
+ * After the new version is saved: write the change log next to it, run the
+ * checks, upload both files to Drive when set up, and gather the end-of-pass
+ * summary. Never fails the save; problems are reported in the result.
+ */
+async function finishPass(args: {
+  manuscriptId: string;
+  baseName: string;
+  newName: string;
+  baseText: string;
+  newText: string;
+  baseVersionId: string | null;
+  applied: EditChoice[];
+  failed: EditChoice[];
+  docx: Buffer;
+  storagePath: string;
+}): Promise<FinishedPass> {
+  const supabase = getSupabaseAdmin();
+  const baseParas = paragraphsOf(args.baseText);
+  const newParas = paragraphsOf(args.newText);
+  const dashes = dashReport(args.newText);
+
+  let since: string | null = null;
+  if (args.baseVersionId) {
+    const { data } = await supabase.from("manuscript_versions").select("created_at").eq("id", args.baseVersionId).maybeSingle();
+    since = (data as { created_at?: string } | null)?.created_at ?? null;
+  }
+  let decisionsQuery = supabase
+    .from("finding_decisions")
+    .select("expert_key, finding_title, decision, note, created_at")
+    .eq("manuscript_id", args.manuscriptId)
+    .order("created_at", { ascending: true })
+    .limit(2000);
+  if (since) decisionsQuery = decisionsQuery.gte("created_at", since);
+  const { data: decs } = await decisionsQuery;
+  const decisions = (decs ?? []) as Array<{ expert_key: string; finding_title: string | null; decision: string; note: string | null }>;
+  const decidedNoChange: DecidedNoChange[] = decisions
+    .filter((d) => d.decision === "rejected" || d.decision === "suppressed")
+    .map((d) => ({
+      expert: EXPERT_NAMES[d.expert_key] ?? d.expert_key,
+      findingTitle: d.finding_title,
+      decision: d.decision === "suppressed" ? "rejected, never raise again" : "left as is",
+      note: d.note,
+    }));
+
+  const applied: AppliedChange[] = args.applied.map((c) => ({
+    expert: EXPERT_NAMES[c.expert_key] ?? c.expert_key,
+    findingTitle: c.finding_title,
+    chapter: c.chapter_label,
+    before: c.before_text,
+    after: c.after_text,
+    paragraph: paragraphNumber(baseParas, c.before_text),
+  }));
+
+  const changeLog = buildChangeLog({
+    newName: args.newName,
+    baseName: args.baseName,
+    generated: pacificTimestamp(new Date()),
+    applied,
+    decidedNoChange,
+    checks: {
+      paragraphsBefore: baseParas.length,
+      paragraphsAfter: newParas.length,
+      wordsBefore: countWords(args.baseText),
+      wordsAfter: countWords(args.newText),
+      dashCount: dashes.count,
+      dashSamples: dashes.samples,
+      failed: args.failed.map((f) => ({ findingTitle: f.finding_title, before: f.before_text })),
+    },
+  });
+
+  const logPath = args.storagePath.replace(/\.docx$/i, "") + "_change_log.txt";
+  await supabase.storage
+    .from(MANUSCRIPTS_BUCKET)
+    .upload(logPath, Buffer.from(changeLog, "utf8"), { contentType: "text/plain; charset=utf-8", upsert: true });
+
+  // End-of-pass summary.
+  const meta = await supabase.from("manuscripts").select("series_id").eq("id", args.manuscriptId).maybeSingle();
+  const seriesId = (meta.data as { series_id?: string | null } | null)?.series_id ?? null;
+  const bible = await supabase
+    .from("story_bibles")
+    .select("id")
+    .eq(seriesId ? "series_id" : "standalone_manuscript_id", seriesId ?? args.manuscriptId)
+    .maybeSingle();
+  const bibleId = (bible.data as { id?: string } | null)?.id ?? null;
+  let ledgerEntries = 0;
+  let bibleProposalsWaiting = 0;
+  if (bibleId) {
+    let lq = supabase
+      .from("story_bible_entries")
+      .select("id", { count: "exact", head: true })
+      .eq("bible_id", bibleId)
+      .eq("kind", "decision")
+      .eq("source_manuscript_id", args.manuscriptId);
+    if (since) lq = lq.gte("updated_at", since);
+    ledgerEntries = (await lq).count ?? 0;
+    bibleProposalsWaiting =
+      (await supabase.from("story_bible_entries").select("id", { count: "exact", head: true }).eq("bible_id", bibleId).eq("status", "proposed")).count ?? 0;
+  }
+
+  const drive = await uploadToDrive([
+    { name: `${args.newName}.docx`, mime: DOCX_MIME, body: args.docx },
+    { name: `${args.newName}_change_log.txt`, mime: "text/plain", body: Buffer.from(changeLog, "utf8") },
+  ]);
+
+  return {
+    newName: args.newName,
+    changeLog,
+    checks: { paragraphsBefore: baseParas.length, paragraphsAfter: newParas.length, dashCount: dashes.count, failedCount: args.failed.length },
+    summary: { decisionsRecorded: decisions.length, ledgerEntries, bibleProposalsWaiting },
+    drive,
+    changes: applied.map((c) => ({ before: c.before, after: c.after, paragraph: c.paragraph, chapter: c.chapter })),
   };
 }

@@ -608,3 +608,77 @@ export async function exportDecisionLedgerCsv(manuscriptId: string): Promise<{ o
   const { ledgerCsv } = await import("@/lib/story-bible/ledger-import.ts");
   return { ok: true, csv: ledgerCsv(rows), count: rows.length };
 }
+
+/**
+ * After a pass is saved: propose the bible updates its changes require (the
+ * author's Rules 10 and 11). Additions arrive as proposed entries; an entry
+ * made wrong, or already disagreeing with the book, arrives as a continuity
+ * flag. Nothing becomes canon until the author approves it.
+ */
+export async function proposeBibleUpdatesForPass(
+  manuscriptId: string,
+  changes: Array<{ before: string; after: string; paragraph: number | null; chapter: string | null }>,
+): Promise<{ ok: true; proposed: number; cost_usd: number | null } | Fail> {
+  await assertManuscriptAccess(manuscriptId);
+  const list = (Array.isArray(changes) ? changes : [])
+    .filter((c) => typeof c?.before === "string" && c.before.trim())
+    .slice(0, 200);
+  if (list.length === 0) return { ok: true, proposed: 0, cost_usd: null };
+  if (!process.env.ANTHROPIC_API_KEY?.trim()) return { ok: false, error: "ANTHROPIC_API_KEY is not set." };
+  const ensured = await ensureBible(manuscriptId);
+  if (!ensured.ok) return ensured;
+  const meta = await getManuscriptMeta(manuscriptId);
+  const bookTitle = (meta?.title ?? "This book").replace(/_/g, " ").replace(/\s*REVISED[\s\S]*$/i, "").trim();
+  const supabase = getSupabaseAdmin();
+  const { data } = await supabase
+    .from("story_bible_entries")
+    .select("kind, name, fields")
+    .eq("bible_id", ensured.bible.id)
+    .eq("status", "confirmed")
+    .not("kind", "in", "(decision,flag)")
+    .limit(3000);
+  const { entriesTouchedBy, buildBiblePassPrompt, parseBiblePassProposals, BIBLE_PASS_SYSTEM } = await import(
+    "@/lib/finish-pass/bible-proposals.ts"
+  );
+  const entries = ((data ?? []) as Array<{ kind: string; name: string; fields: Record<string, unknown> }>).map((e) => ({
+    kind: e.kind,
+    name: e.name,
+    text: Object.values(e.fields ?? {})
+      .filter((v): v is string => typeof v === "string")
+      .join(" "),
+  }));
+  const model = process.env.ANTHROPIC_MODEL?.trim() || "claude-opus-5-5";
+  let raw = "";
+  let cost: number | null = null;
+  try {
+    const { default: Anthropic } = await import("@anthropic-ai/sdk");
+    const res = await new Anthropic().messages.create({
+      model,
+      max_tokens: 4000,
+      system: BIBLE_PASS_SYSTEM,
+      messages: [{ role: "user", content: buildBiblePassPrompt(bookTitle, list, entriesTouchedBy(list, entries)) }],
+    });
+    raw = res.content.map((x) => (x.type === "text" ? x.text : "")).join("");
+    cost = estimateCallCostUsd(res.model || model, usageFromAnthropicMessage(res.usage));
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : "The Archivist request failed." };
+  }
+  const proposals = parseBiblePassProposals(raw, bookTitle);
+  if (proposals.length) {
+    const { error } = await supabase.from("story_bible_entries").insert(
+      proposals.map((p) => ({
+        bible_id: ensured.bible.id,
+        kind: p.kind,
+        name: p.name,
+        fields: p.fields,
+        evidence: p.evidence,
+        status: "proposed",
+        source: "archivist",
+        source_manuscript_id: manuscriptId,
+      })),
+    );
+    if (error) return { ok: false, error: friendly(error.message) };
+    revalidatePath(`/manuscripts/${manuscriptId}/editors/story-bible`);
+  }
+  return { ok: true, proposed: proposals.length, cost_usd: cost };
+}

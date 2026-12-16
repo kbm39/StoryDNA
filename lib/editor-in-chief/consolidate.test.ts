@@ -77,3 +77,59 @@ test("memo keeps the experts' options verbatim and groups line work by chapter",
   assert.match(md, /CHAPTER TWELVE: 1 proposed fixes/);
   assert.equal(groupLineFindings(all).length, 1);
 });
+
+// Report accuracy (12/15/26 Price of Redemption EIC report review).
+import {
+  bibleDecisionLines,
+  findingLine,
+  flagsForManuscript,
+  shortTitle,
+} from "./consolidate.ts";
+
+test("flagsForManuscript keeps only this book's flags and hand-entered ones", () => {
+  const flags = [
+    { name: "a", fields: {}, source_manuscript_id: "por" },
+    { name: "b", fields: {}, source_manuscript_id: "nbfat" },
+    { name: "c", fields: {}, source_manuscript_id: null },
+    { name: "d", fields: {} },
+  ];
+  assert.deepEqual(flagsForManuscript(flags, "por").map((f) => f.name), ["a", "c", "d"]);
+});
+
+test("bible flags carry their first quoted passage as the excerpt", () => {
+  const [f] = findingsFromBibleFlags([
+    { name: "Clock", fields: { Detail: "x" }, evidence: [{ excerpt: "" }, { excerpt: "It was eighteen forty-two." }] },
+  ]);
+  assert.equal(f!.excerpt, "It was eighteen forty-two.");
+});
+
+test("shortTitle never cuts a word in half", () => {
+  const long = "The Malibu climax resolves through the dirty cops conveniently massacring each other and Castellano being dropped at a hundred yards by a prone, bleeding Rafi.";
+  const t = shortTitle(long, 90);
+  assert.ok(t.endsWith("..."));
+  assert.ok(long.startsWith(t.slice(0, -3)));
+  assert.ok(!/\sh\.\.\.$/.test(t));
+  assert.equal(shortTitle("Short."), "Short.");
+});
+
+test("findingLine prints a finding once, in full", () => {
+  const [la] = findingsFromEditorialIssues([
+    {
+      text: "The Malibu climax resolves through the dirty cops conveniently massacring each other and Castellano being dropped at a hundred yards by a prone, bleeding Rafi, so James never earns a genuine, costly confrontation. Second sentence here.",
+      area: "ending", severity: "HIGH", source_section: "Ending Assessment", owning_reviewer: null,
+    },
+  ]);
+  const line = findingLine(la!);
+  assert.equal((line.match(/The Malibu climax/g) ?? []).length, 1);
+  assert.ok(line.includes("Second sentence here."));
+});
+
+test("findingLine shortens a run-on list of locations", () => {
+  const [f] = findingsFromBibleFlags([{ name: "Photo", fields: { Where: "Chapter One, ".repeat(30), Detail: "Two photos." } }]);
+  assert.ok(findingLine(f!).includes("several places"));
+});
+
+test("bibleDecisionLines turns ledger entries into settled lines", () => {
+  const lines = bibleDecisionLines([{ name: "Epigraph stays Psalm 130:7", fields: { Date: "2026-11-30", Detail: "Author's choice." } }]);
+  assert.equal(lines[0], "Settled by the author (2026-11-30): Epigraph stays Psalm 130:7. Author's choice.");
+});

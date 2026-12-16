@@ -13,6 +13,9 @@ import {
   EIC_REPORT_SYSTEM,
   eicReportMarkdown,
   findingsFromBibleFlags,
+  flagsForManuscript,
+  bibleDecisionLines,
+  type BibleFlagRow,
   findingsFromEditorialIssues,
   findingsFromReviewJson,
   parseEicReport,
@@ -144,11 +147,12 @@ export async function gatherExpertFindings(
   if (bibleId) {
     const { data } = await supabase
       .from("story_bible_entries")
-      .select("name, fields")
+      .select("name, fields, evidence, source_manuscript_id")
       .eq("bible_id", bibleId)
       .eq("kind", "flag")
       .neq("status", "rejected");
-    flags = findingsFromBibleFlags((data ?? []) as Array<{ name: string; fields: Record<string, unknown> }>);
+    // A series bible carries flags from every book in the series; keep only this book's.
+    flags = findingsFromBibleFlags(flagsForManuscript((data ?? []) as BibleFlagRow[], manuscriptId));
   }
 
   const all = [
@@ -239,12 +243,24 @@ export async function createEicReport(
   const supabase = getSupabaseAdmin();
   const bible = await supabase
     .from("story_bibles")
-    .select("title, overview")
+    .select("id, title, overview")
     .eq(gathered.seriesId ? "series_id" : "standalone_manuscript_id", gathered.seriesId ?? manuscriptId)
     .maybeSingle();
-  const b = bible.data as { title?: string; overview?: string | null } | null;
+  const b = bible.data as { id?: string; title?: string; overview?: string | null } | null;
+  // The author's Resolved-Decisions Ledger in the story bible: settled calls the
+  // EIC must not rank again as new defects (Constitution Section 9).
+  let ledgerLines: string[] = [];
+  if (b?.id) {
+    const { data: ledger } = await supabase
+      .from("story_bible_entries")
+      .select("name, fields")
+      .eq("bible_id", b.id)
+      .eq("kind", "decision")
+      .eq("status", "confirmed");
+    ledgerLines = bibleDecisionLines((ledger ?? []) as Array<{ name: string; fields: Record<string, unknown> }>);
+  }
 
-  const model = process.env.EIC_MODEL?.trim() || process.env.ANTHROPIC_MODEL?.trim() || "claude-opus-4-8";
+  const model = process.env.EIC_MODEL?.trim() || process.env.ANTHROPIC_MODEL?.trim() || "claude-opus-5-5";
   let raw = "";
   let resolvedModel = model;
   let costUsd: number | null = null;
@@ -266,7 +282,7 @@ export async function createEicReport(
                 : authorNote,
               bibleSummary: b ? `${b.title}. ${(b.overview ?? "").slice(0, 1200)}` : null,
               findings: gathered.findings,
-              authorDecisions: settledLinesFromDecisions(decided.values()),
+              authorDecisions: [...settledLinesFromDecisions(decided.values()), ...ledgerLines],
             }),
           },
         ],

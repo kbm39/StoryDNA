@@ -36,7 +36,7 @@ export interface SavedTeamPlan {
 }
 
 function resolveModel(): string {
-  return process.env.EIC_MODEL?.trim() || process.env.ANTHROPIC_MODEL?.trim() || "claude-opus-4-8";
+  return process.env.EIC_MODEL?.trim() || process.env.ANTHROPIC_MODEL?.trim() || "claude-opus-5-5";
 }
 
 /** Which experts already have saved work on this book, and on which draft. */

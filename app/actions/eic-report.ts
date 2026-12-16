@@ -13,12 +13,25 @@ import {
   EIC_REPORT_SYSTEM,
   eicReportMarkdown,
   findingsFromBibleFlags,
+  flagsForManuscript,
+  relevantDecisionLines,
+  type BibleFlagRow,
   findingsFromEditorialIssues,
   findingsFromReviewJson,
   parseEicReport,
   type EicReport,
   type ExpertFinding,
 } from "@/lib/editor-in-chief/consolidate.ts";
+import {
+  VERIFY_SYSTEM,
+  applyVerdicts,
+  buildVerifyUserPrompt,
+  findingsToVerify,
+  manuscriptWindows,
+  mergeVerdicts,
+  parseVerifyVerdicts,
+  type FindingVerification,
+} from "@/lib/editor-in-chief/verify-findings.ts";
 import { AUTHOR_INTENTS } from "@/lib/editor-in-chief/team-plan.ts";
 import { describeScope, filterFindingsToScope, normalizeScope, scopeText } from "@/lib/editor-in-chief/chapter-scope.ts";
 import { listLineEditorChapterHeadings } from "@/experts/line-editor/live-hard-cap.ts";
@@ -144,11 +157,12 @@ export async function gatherExpertFindings(
   if (bibleId) {
     const { data } = await supabase
       .from("story_bible_entries")
-      .select("name, fields")
+      .select("name, fields, evidence, source_manuscript_id")
       .eq("bible_id", bibleId)
       .eq("kind", "flag")
       .neq("status", "rejected");
-    flags = findingsFromBibleFlags((data ?? []) as Array<{ name: string; fields: Record<string, unknown> }>);
+    // A series bible carries flags from every book in the series; keep only this book's.
+    flags = findingsFromBibleFlags(flagsForManuscript((data ?? []) as BibleFlagRow[], manuscriptId));
   }
 
   const all = [
@@ -239,15 +253,82 @@ export async function createEicReport(
   const supabase = getSupabaseAdmin();
   const bible = await supabase
     .from("story_bibles")
-    .select("title, overview")
+    .select("id, title, overview")
     .eq(gathered.seriesId ? "series_id" : "standalone_manuscript_id", gathered.seriesId ?? manuscriptId)
     .maybeSingle();
-  const b = bible.data as { title?: string; overview?: string | null } | null;
+  const b = bible.data as { id?: string; title?: string; overview?: string | null } | null;
+  // The author's Resolved-Decisions Ledger in the story bible: settled calls the
+  // EIC must not rank again as new defects (Constitution Section 9).
+  let ledgerLines: string[] = [];
+  if (b?.id) {
+    const { data: ledger } = await supabase
+      .from("story_bible_entries")
+      .select("name, fields")
+      .eq("bible_id", b.id)
+      .eq("kind", "decision")
+      .eq("status", "confirmed");
+    ledgerLines = relevantDecisionLines(
+      (ledger ?? []) as Array<{ name: string; fields: Record<string, unknown> }>,
+      gathered.findings,
+    );
+  }
 
-  const model = process.env.EIC_MODEL?.trim() || process.env.ANTHROPIC_MODEL?.trim() || "claude-opus-4-8";
+  const model = process.env.EIC_MODEL?.trim() || process.env.ANTHROPIC_MODEL?.trim() || "claude-opus-5-5";
   let raw = "";
   let resolvedModel = model;
   let costUsd: number | null = null;
+
+  // Fact check: story and scene findings are checked against the whole
+  // manuscript before ranking. A finding the page already answers is set aside
+  // with the quote; the author can still overrule it. EIC_VERIFY=off skips it.
+  const allFindings = gathered.findings;
+  let toRank = allFindings;
+  let verifiedSetAside: Array<{ ref: string; action: "set_aside"; reason: string }> = [];
+  if (process.env.EIC_VERIFY?.trim().toLowerCase() !== "off" && draftText.trim()) {
+    const checks = findingsToVerify(allFindings);
+    if (checks.length) {
+      const windows = manuscriptWindows(draftText);
+      const known = new Set(checks.map((f) => f.ref));
+      const verdicts: FindingVerification[] = [];
+      try {
+        const { default: Anthropic } = await import("@anthropic-ai/sdk");
+        const client = new Anthropic();
+        for (let i = 0; i < windows.length; i++) {
+          const res = await client.messages
+            .stream({
+              model,
+              max_tokens: 6_000,
+              system: VERIFY_SYSTEM,
+              messages: [
+                {
+                  role: "user",
+                  content: buildVerifyUserPrompt({
+                    title: gathered.title,
+                    windowIndex: i,
+                    windowCount: windows.length,
+                    windowText: windows[i]!,
+                    findings: checks,
+                  }),
+                },
+              ],
+            })
+            .finalMessage();
+          const text = res.content.map((x) => (x.type === "text" ? x.text : "")).join("");
+          verdicts.push(...parseVerifyVerdicts(text, known, draftText));
+          const c = estimateCallCostUsd(res.model || model, usageFromAnthropicMessage(res.usage));
+          if (c != null) costUsd = (costUsd ?? 0) + c;
+        }
+        const applied = applyVerdicts(allFindings, mergeVerdicts(verdicts));
+        toRank = applied.kept;
+        verifiedSetAside = applied.setAside;
+      } catch {
+        // A failed check must not block the report; rank everything as before.
+        toRank = allFindings;
+        verifiedSetAside = [];
+      }
+    }
+  }
+
   try {
     const { default: Anthropic } = await import("@anthropic-ai/sdk");
     const response = await new Anthropic().messages
@@ -265,8 +346,8 @@ export async function createEicReport(
                 ? `This plan covers only these chapters: ${describeScope(scope)}. Every finding below is on them or is a book-wide note. ${authorNote}`.trim()
                 : authorNote,
               bibleSummary: b ? `${b.title}. ${(b.overview ?? "").slice(0, 1200)}` : null,
-              findings: gathered.findings,
-              authorDecisions: settledLinesFromDecisions(decided.values()),
+              findings: toRank,
+              authorDecisions: [...settledLinesFromDecisions(decided.values()), ...ledgerLines],
             }),
           },
         ],
@@ -274,14 +355,16 @@ export async function createEicReport(
       .finalMessage();
     raw = response.content.map((x) => (x.type === "text" ? x.text : "")).join("");
     resolvedModel = response.model || model;
-    costUsd = estimateCallCostUsd(resolvedModel, usageFromAnthropicMessage(response.usage));
+    const eicCost = estimateCallCostUsd(resolvedModel, usageFromAnthropicMessage(response.usage));
+    if (eicCost != null) costUsd = (costUsd ?? 0) + eicCost;
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : "The Editor-in-Chief request failed." };
   }
 
-  const report = parseEicReport(raw, gathered.findings);
+  const report = parseEicReport(raw, toRank);
   if (!report) return { ok: false, error: "The Editor-in-Chief did not return a usable report. Try again." };
   report.scope = scope;
+  report.set_aside = [...verifiedSetAside, ...report.set_aside];
 
   const { data, error } = await supabase
     .from("eic_reports")

@@ -117,7 +117,7 @@ export function findingsFromReviewJson(
       expert_key: expertKey,
       expert: EXPERT_LABELS[expertKey] ?? expertKey,
       level: levelFor(expertKey, issueType),
-      title: s(f.title) || s(f.observation).slice(0, 90) || "Untitled finding",
+      title: s(f.title) || shortTitle(s(f.observation)) || "Untitled finding",
       observation: s(f.observation),
       recommendation: s(f.recommendation),
       severity: s(f.severity) || null,
@@ -129,6 +129,18 @@ export function findingsFromReviewJson(
   });
 }
 
+/**
+ * A title short enough for a heading, cut at a word boundary and marked with
+ * "..." when cut, so a report never shows a word broken off mid-letter.
+ */
+export function shortTitle(text: string, max = 140): string {
+  const t = text.trim();
+  if (t.length <= max) return t;
+  const cut = t.slice(0, max);
+  const at = cut.lastIndexOf(" ");
+  return `${(at > max / 2 ? cut.slice(0, at) : cut).replace(/[,;:.\s]+$/, "")}...`;
+}
+
 /** Literary Agent issues live in editorial_issues as plain text with an owner. */
 export function findingsFromEditorialIssues(
   issues: Array<{ text: string; area: string | null; severity: string | null; source_section: string | null; owning_reviewer: string | null; success_criterion?: string | null }>,
@@ -138,7 +150,7 @@ export function findingsFromEditorialIssues(
     expert_key: "literary_agent",
     expert: "Literary Agent",
     level: /line|prose|sentence/i.test(`${x.area ?? ""} ${x.owning_reviewer ?? ""}`) ? "line" : "story",
-    title: x.text.split(/(?<=[.!?])\s/)[0]!.slice(0, 120),
+    title: shortTitle(x.text.split(/(?<=[.!?])\s/)[0]!),
     observation: x.text,
     recommendation: x.success_criterion ?? "",
     severity: x.severity,
@@ -160,9 +172,94 @@ function flagFixSummary(raw: unknown): string {
   return [s(fx.reply), ...parts].filter(Boolean).join(" ");
 }
 
-export function findingsFromBibleFlags(
-  flags: Array<{ name: string; fields: Record<string, unknown> }>,
-): ExpertFinding[] {
+export interface BibleFlagRow {
+  name: string;
+  fields: Record<string, unknown>;
+  evidence?: unknown;
+  source_manuscript_id?: string | null;
+}
+
+/** The first quoted passage saved with a flag, or null. */
+function firstFlagExcerpt(evidence: unknown): string | null {
+  if (!Array.isArray(evidence)) return null;
+  for (const e of evidence) {
+    const x = s((e as { excerpt?: unknown } | null)?.excerpt);
+    if (x) return x;
+  }
+  return null;
+}
+
+/**
+ * A series bible holds flags raised on every book in the series. Only flags
+ * raised on this manuscript (or entered by hand with no source book) belong in
+ * this manuscript's report; a flag about another book's scene is not evidence
+ * about this one (Constitution Section 6: the authoritative manuscript version
+ * is the supreme evidence source).
+ */
+export function flagsForManuscript<T extends BibleFlagRow>(flags: T[], manuscriptId: string): T[] {
+  return flags.filter((f) => !f.source_manuscript_id || f.source_manuscript_id === manuscriptId);
+}
+
+/** Resolved-Decisions Ledger entries from the story bible, as lines for the EIC prompt. */
+export function bibleDecisionLines(
+  entries: Array<{ name: string; fields: Record<string, unknown> }>,
+  max = 80,
+): string[] {
+  return entries
+    .map((e) => {
+      const detail = s(e.fields.Detail);
+      const date = s(e.fields.Date);
+      return `Settled by the author${date ? ` (${date})` : ""}: ${s(e.name)}${detail ? `. ${detail.slice(0, 400)}` : ""}`;
+    })
+    .slice(0, max);
+}
+
+const STOP = new Set(
+  "the a an and or but of to in on at for with from by as is are was were be been it its this that these those he she they his her their him them not no so if then than into out up over after before about there here what when where which who why how all any can could would should will just also only very more most some such per vs".split(" "),
+);
+
+function words(t: string): Set<string> {
+  return new Set(
+    t
+      .toLowerCase()
+      .replace(/[\u2018\u2019']/g, "")
+      .split(/[^a-z0-9]+/)
+      .filter((w) => w.length > 2 && !STOP.has(w)),
+  );
+}
+
+/**
+ * A long ledger (hundreds of settled calls) cannot all go in one prompt. Keep
+ * the entries that share the most words with the findings being ranked, so the
+ * EIC sees the settled calls these findings could be relitigating.
+ */
+export function relevantDecisionLines(
+  entries: Array<{ name: string; fields: Record<string, unknown> }>,
+  findings: ExpertFinding[],
+  max = 80,
+): string[] {
+  if (entries.length <= max) return bibleDecisionLines(entries, max);
+  const findingWords = findings.map((f) => words(`${f.title} ${f.observation} ${f.excerpt ?? ""}`));
+  const scored = entries.map((e, i) => {
+    const ew = words(`${e.name} ${s(e.fields.Detail)} ${s(e.fields.Anchor)}`);
+    let best = 0;
+    for (const fw of findingWords) {
+      let n = 0;
+      for (const w of ew) if (fw.has(w)) n++;
+      if (n > best) best = n;
+    }
+    return { e, i, best };
+  });
+  const top = scored
+    .filter((x) => x.best >= 3)
+    .sort((a, b) => b.best - a.best || a.i - b.i)
+    .slice(0, max)
+    .sort((a, b) => a.i - b.i)
+    .map((x) => x.e);
+  return bibleDecisionLines(top, max);
+}
+
+export function findingsFromBibleFlags(flags: BibleFlagRow[]): ExpertFinding[] {
   return flags.map((f, i) => ({
     ref: `arc-${i + 1}`,
     expert_key: "archivist",
@@ -174,7 +271,7 @@ export function findingsFromBibleFlags(
     severity: null,
     issue_type: "continuity",
     locator: s(f.fields.Where) || null,
-    excerpt: null,
+    excerpt: firstFlagExcerpt(f.evidence),
     alternatives: [],
   }));
 }
@@ -347,6 +444,27 @@ export function groupLineFindings(findings: ExpertFinding[]): Array<{ chapter: s
   return [...groups.entries()].map(([chapter, items]) => ({ chapter, items }));
 }
 
+/** A locator short enough to read; a long list of places reads as "several places". */
+function shortLocator(locator: string | null): string {
+  if (!locator) return "";
+  const l = locator.trim();
+  return l.length <= 160 ? l : "several places (see the expert's page)";
+}
+
+/**
+ * One finding for the report: the expert, where, and the finding in full.
+ * The title is left out when the finding text already opens with it, so a
+ * sentence is never printed twice or cut off mid-word.
+ */
+export function findingLine(f: ExpertFinding): string {
+  const where = shortLocator(f.locator);
+  const head = `**${f.expert}${where ? `, ${where}` : ""}:**`;
+  const title = f.title.replace(/\.\.\.$/, "").replace(/[.!?]+$/, "");
+  const obs = f.observation.trim();
+  const body = !obs ? `${f.title}.` : obs.startsWith(title) ? obs : `${f.title}. ${obs}`;
+  return `${head} ${body}`;
+}
+
 /** House-memo Markdown for the Word download. */
 export function eicReportMarkdown(args: {
   title: string;
@@ -371,7 +489,7 @@ export function eicReportMarkdown(args: {
     for (const r of p.refs) {
       const f = byRef.get(r);
       if (!f) continue;
-      out.push(`- **${f.expert}${f.locator ? `, ${f.locator}` : ""}:** ${f.title}. ${f.observation.slice(0, 600)}`);
+      out.push(`- ${findingLine(f)}`);
       f.alternatives.forEach((a, i) => out.push(`  - Option ${String.fromCharCode(65 + i)}: ${a === "[CUT]" ? "Cut the passage." : a}`));
     }
   }

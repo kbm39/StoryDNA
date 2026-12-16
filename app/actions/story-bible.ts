@@ -541,3 +541,70 @@ export async function saveArchivistFlag(
   revalidatePath(`/manuscripts/${manuscriptId}/editors/story-bible`);
   return { ok: true as const };
 }
+
+/**
+ * Add Resolved-Decisions Ledger rows (parsed in the browser from a CSV export)
+ * as confirmed "decision" entries. Rows already in the bible with the same
+ * name are skipped, so importing the same export twice adds nothing. Sent in
+ * batches by the caller to stay under the request size limit.
+ */
+export async function importDecisionLedgerRows(
+  manuscriptId: string,
+  rows: Array<{ name: string; fields: Record<string, string> }>,
+): Promise<{ ok: true; added: number; alreadyThere: number } | Fail> {
+  await assertManuscriptAccess(manuscriptId);
+  const clean = (Array.isArray(rows) ? rows : [])
+    .filter((r) => typeof r?.name === "string" && r.name.trim() && r.fields && typeof r.fields === "object")
+    .slice(0, 500);
+  if (clean.length === 0) return { ok: false, error: "No ledger rows to add." };
+  const ensured = await ensureBible(manuscriptId);
+  if (!ensured.ok) return ensured;
+  const supabase = getSupabaseAdmin();
+  const existing = await supabase
+    .from("story_bible_entries")
+    .select("name")
+    .eq("bible_id", ensured.bible.id)
+    .eq("kind", "decision");
+  if (existing.error) return { ok: false, error: friendly(existing.error.message) };
+  const have = new Set(((existing.data ?? []) as Array<{ name: string }>).map((r) => r.name.trim().toLowerCase()));
+  const fresh = clean.filter((r) => !have.has(r.name.trim().toLowerCase()));
+  if (fresh.length) {
+    const now = new Date().toISOString();
+    const { error } = await supabase.from("story_bible_entries").insert(
+      fresh.map((r) => ({
+        bible_id: ensured.bible.id,
+        kind: "decision",
+        name: r.name.trim().slice(0, 300),
+        fields: Object.fromEntries(
+          Object.entries(r.fields)
+            .filter(([, v]) => typeof v === "string")
+            .map(([k, v]) => [k, (v as string).slice(0, 4000)]),
+        ),
+        status: "confirmed",
+        source: "notion_import",
+        updated_at: now,
+      })),
+    );
+    if (error) return { ok: false, error: friendly(error.message) };
+  }
+  revalidatePath(`/manuscripts/${manuscriptId}/editors/story-bible`);
+  return { ok: true, added: fresh.length, alreadyThere: clean.length - fresh.length };
+}
+
+/** The whole Resolved-Decisions Ledger as CSV text, for download. */
+export async function exportDecisionLedgerCsv(manuscriptId: string): Promise<{ ok: true; csv: string; count: number } | Fail> {
+  await assertManuscriptAccess(manuscriptId);
+  const ensured = await ensureBible(manuscriptId);
+  if (!ensured.ok) return ensured;
+  const { data, error } = await getSupabaseAdmin()
+    .from("story_bible_entries")
+    .select("name, fields, status, created_at")
+    .eq("bible_id", ensured.bible.id)
+    .eq("kind", "decision")
+    .order("created_at", { ascending: true })
+    .limit(10000);
+  if (error) return { ok: false, error: friendly(error.message) };
+  const rows = (data ?? []) as Array<{ name: string; fields: Record<string, unknown>; status: string }>;
+  const { ledgerCsv } = await import("@/lib/story-bible/ledger-import.ts");
+  return { ok: true, csv: ledgerCsv(rows), count: rows.length };
+}

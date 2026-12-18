@@ -39,6 +39,18 @@ import {
   parseCanonChecks,
   type FactCheck,
 } from "./fact-check.ts";
+import {
+  itemKey,
+  PROPOSE_BATCH,
+  PROPOSE_FIX_SYSTEM,
+  buildProposePrompt,
+  corpusFor,
+  itemTerms,
+  needsModelProposal,
+  parseProposals,
+  reviewItems,
+  type ReviewItem,
+} from "./review.ts";
 
 /** Calls in flight at once, so a whole book fits inside one request. */
 const CONCURRENCY = 4;
@@ -144,6 +156,8 @@ function premiseToChecks(
 
 export interface FactCheckRun {
   checks: FactCheck[];
+  /** One review item per check, with its proposed fix. */
+  items: ReviewItem[];
   costUsd: number | null;
   checkedFindings: number;
   booksSearched: number;
@@ -247,12 +261,62 @@ export async function runFactChecks(args: {
     }
   });
   checks.push(...results.flat());
+  const merged = mergeChecks(checks);
+
+  // A proposed fix for every flagged item. Wording that names something the
+  // books never mention is dropped, and the item keeps its default proposal.
+  const items = reviewItems(merged, args.findings);
+  const corpus = corpusFor(books, entries);
+  const toPropose = items.filter(needsModelProposal);
+  const proposeBatches: ReviewItem[][] = [];
+  for (let i = 0; i < toPropose.length; i += PROPOSE_BATCH) proposeBatches.push(toPropose.slice(i, i + PROPOSE_BATCH));
+  const proposals = await pool(proposeBatches, async (batch) => {
+    const evidence = gatherEvidence(books, entries, [...new Set(batch.flatMap((it) => itemTerms(it)))]);
+    try {
+      const res = await client.messages
+        .stream({
+          model: args.model,
+          max_tokens: 6_000,
+          system: PROPOSE_FIX_SYSTEM,
+          messages: [{ role: "user", content: buildProposePrompt({ title: args.title, items: batch, evidence }) }],
+        })
+        .finalMessage();
+      addCost(res.model || args.model, res.usage);
+      return parseProposals(res.content.map((x) => (x.type === "text" ? x.text : "")).join(""), batch, corpus);
+    } catch (e) {
+      console.error("[fact-check] proposals failed", e instanceof Error ? e.message : e);
+      return new Map();
+    }
+  });
+  for (const map of proposals) {
+    for (const it of items) {
+      const p = map.get(it.item_key);
+      if (p) it.proposal = p;
+    }
+  }
 
   return {
-    checks: mergeChecks(checks),
+    checks: merged,
+    items,
     costUsd,
     checkedFindings: args.findings.length,
     booksSearched: books.length,
+  };
+}
+
+function reviewColumns(c: FactCheck, it: ReviewItem | undefined): Record<string, unknown> {
+  return {
+    item_key: itemKey(c),
+    expert_label: it?.expert ?? null,
+    finding_id: it?.finding_id ?? null,
+    finding_title: it?.finding_title ?? null,
+    claim: it?.claim?.slice(0, 4000) ?? null,
+    excerpt: it?.excerpt ?? null,
+    locator: it?.locator ?? null,
+    option_text: it?.option_text?.slice(0, 4000) ?? null,
+    proposed_action: it?.proposal.action ?? null,
+    proposed_text: it?.proposal.text?.slice(0, 4000) ?? null,
+    proposed_summary: it?.proposal.summary ?? null,
   };
 }
 
@@ -261,7 +325,10 @@ export async function saveFactChecks(
   manuscriptId: string,
   versionId: string | null,
   run: FactCheckRun,
+  /** False before migration 0054, which adds the review list columns. */
+  opts: { reviewColumns?: boolean } = {},
 ): Promise<{ ok: true } | { ok: false; error: string }> {
+  const withReview = opts.reviewColumns !== false;
   const supabase = getSupabaseAdmin();
   const runAt = new Date().toISOString();
   const del = await supabase.from("finding_fact_checks").delete().eq("manuscript_id", manuscriptId);
@@ -281,20 +348,25 @@ export async function saveFactChecks(
     });
     return error ? { ok: false, error: error.message } : { ok: true };
   }
-  const rows: Array<Record<string, unknown>> = run.checks.map((c, i) => ({
-    manuscript_id: manuscriptId,
-    manuscript_version_id: versionId,
-    finding_key: c.finding_key,
-    expert_key: c.expert_key,
-    target: c.target,
-    option_index: c.option_index,
-    verdict: c.verdict,
-    quote: c.quote,
-    source: c.source,
-    why: c.why,
-    cost_usd: i === 0 ? run.costUsd : null,
-    created_at: runAt,
-  }));
+  const byKey = new Map(run.items.map((it) => [it.item_key, it]));
+  const rows: Array<Record<string, unknown>> = run.checks.map((c, i) => {
+    const it = byKey.get(itemKey(c));
+    return {
+      manuscript_id: manuscriptId,
+      manuscript_version_id: versionId,
+      finding_key: c.finding_key,
+      expert_key: c.expert_key,
+      target: c.target,
+      option_index: c.option_index,
+      verdict: c.verdict,
+      quote: c.quote,
+      source: c.source,
+      why: c.why,
+      cost_usd: i === 0 ? run.costUsd : null,
+      created_at: runAt,
+      ...(withReview ? reviewColumns(c, it) : {}),
+    };
+  });
   rows.push({
     manuscript_id: manuscriptId,
     manuscript_version_id: versionId,
@@ -310,5 +382,9 @@ export async function saveFactChecks(
     created_at: runAt,
   });
   const { error } = await supabase.from("finding_fact_checks").insert(rows);
+  // Before migration 0054 the review columns do not exist; save the checks without them.
+  if (error && withReview && /item_key|proposed_|option_text|expert_label|schema cache/.test(error.message)) {
+    return saveFactChecks(manuscriptId, versionId, run, { reviewColumns: false });
+  }
   return error ? { ok: false, error: error.message } : { ok: true };
 }

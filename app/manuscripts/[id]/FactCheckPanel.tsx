@@ -4,6 +4,7 @@ import { useEffect, useState, useTransition } from "react";
 import { runBookFactCheck } from "@/app/actions/fact-check.ts";
 import { FACT_CHECKS_CHANGED_EVENT, factChecksFor, replaceFactChecks } from "@/lib/fact-check/client-store.ts";
 import type { FactCheckSummary } from "@/app/actions/fact-check.ts";
+import FactCheckReview from "./FactCheckReview.tsx";
 
 function when(iso: string): string {
   return new Date(iso).toLocaleString("en-US", { month: "long", day: "numeric", hour: "numeric", minute: "2-digit" });
@@ -12,7 +13,9 @@ function when(iso: string): string {
 /**
  * "Check facts": test every saved finding and proposed fix for this book
  * against the whole draft, the other books in the series and the story bible.
- * Results appear on each finding. Nothing in the manuscript changes.
+ * Every flagged fact is collected in one review list with a proposed fix, and
+ * also appears on its finding. Nothing in the manuscript changes until the
+ * author accepts a fix.
  */
 export default function FactCheckPanel({ manuscriptId }: { manuscriptId: string }) {
   const [summary, setSummary] = useState<FactCheckSummary | null>(null);
@@ -40,11 +43,12 @@ export default function FactCheckPanel({ manuscriptId }: { manuscriptId: string 
         setError(res.error);
         return;
       }
-      const { checkedAt, note, costUsd, stale, checks } = res;
-      replaceFactChecks(manuscriptId, { checkedAt, note, costUsd, stale, checks });
+      const { checkedAt, note, costUsd, stale, reviewReady, checks } = res;
+      replaceFactChecks(manuscriptId, { checkedAt, note, costUsd, stale, reviewReady, checks });
+      const waiting = checks.filter((c) => !c.review).length;
       setMessage(
-        res.flagged
-          ? `Done. ${res.flagged} finding${res.flagged === 1 ? " has" : "s have"} a fact check note. Look for the red and amber boxes on the findings below.`
+        checks.length
+          ? `Done. ${waiting} fact${waiting === 1 ? " needs" : "s need"} your attention. Each is listed below with a proposed fix to accept or reject.`
           : `Done. Nothing in your books or story bible contradicts the ${res.checked} findings on file.`,
       );
     });
@@ -52,6 +56,7 @@ export default function FactCheckPanel({ manuscriptId }: { manuscriptId: string 
 
   const contradicted = summary?.checks.filter((c) => c.verdict === "contradicted").length ?? 0;
   const other = (summary?.checks.length ?? 0) - contradicted;
+  const open = summary?.checks.filter((c) => !c.review).length ?? 0;
 
   return (
     <section className="mb-4 rounded-lg border border-black/10 bg-paper p-3 dark:border-white/15 dark:bg-white/5">
@@ -61,13 +66,13 @@ export default function FactCheckPanel({ manuscriptId }: { manuscriptId: string 
           <p className="mt-0.5 text-xs text-black/55 dark:text-white/55">
             Tests every expert&apos;s findings and proposed fixes against this draft, the other books in the
             series and your story bible. A note only counts when it can quote the passage that proves it.
-            It flags; you decide.
+            Everything it flags is listed below with a proposed fix. It proposes; you decide.
           </p>
           {summary?.checkedAt && (
             <p className="mt-1 text-xs">
               Last checked {when(summary.checkedAt)}.{" "}
               {contradicted || other
-                ? `${contradicted} conflict${contradicted === 1 ? "" : "s"} with your books, ${other} other note${other === 1 ? "" : "s"}.`
+                ? `${contradicted} conflict${contradicted === 1 ? "" : "s"} with your books, ${other} other note${other === 1 ? "" : "s"}, ${open} still to review.`
                 : "No problems found."}
               {summary.costUsd != null && ` Cost $${summary.costUsd.toFixed(2)}.`}
               {summary.stale && " You have saved a newer draft since, so run it again."}
@@ -85,6 +90,7 @@ export default function FactCheckPanel({ manuscriptId }: { manuscriptId: string 
       </div>
       {message && <p className="mt-2 text-xs text-emerald-800 dark:text-emerald-300">{message}</p>}
       {error && <p className="mt-2 text-xs text-red-700">{error}</p>}
+      {summary && <FactCheckReview manuscriptId={manuscriptId} summary={summary} />}
     </section>
   );
 }

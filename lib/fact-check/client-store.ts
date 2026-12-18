@@ -8,7 +8,7 @@ import { listFactChecks, type FactCheckSummary } from "@/app/actions/fact-check.
  */
 export const FACT_CHECKS_CHANGED_EVENT = "storydna:fact-checks-changed";
 
-const EMPTY: FactCheckSummary = { checkedAt: null, note: null, costUsd: null, stale: false, checks: [] };
+const EMPTY: FactCheckSummary = { checkedAt: null, note: null, costUsd: null, stale: false, reviewReady: true, checks: [] };
 const cache = new Map<string, Promise<FactCheckSummary>>();
 
 export function factChecksFor(manuscriptId: string): Promise<FactCheckSummary> {

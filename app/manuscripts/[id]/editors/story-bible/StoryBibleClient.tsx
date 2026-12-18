@@ -13,6 +13,7 @@ import {
 import { fieldText, KIND_SPECS, type BibleEntry, type BibleKind } from "@/lib/story-bible/kinds";
 import ChapterPicker, { type PickerChapter } from "../ChapterPicker";
 import FlagFixes from "./FlagFixes";
+import { VerificationNote } from "./BibleAudit";
 import type { FlagFixes as FlagFixesData } from "@/lib/story-bible/flag-fixes";
 
 export function ArchivistRunner({
@@ -264,6 +265,7 @@ export function KindSection({
           {spec.bodyField && fieldText(e.fields[spec.bodyField]) && (
             <p className="mt-1 max-w-[75ch] whitespace-pre-wrap text-sm">{fieldText(e.fields[spec.bodyField])}</p>
           )}
+          {kind !== "flag" && <VerificationNote manuscriptId={manuscriptId} entry={e} />}
           {e.evidence?.length > 0 && (
             <details className="mt-1 text-xs text-muted">
               <summary className="cursor-pointer">From the manuscript ({e.evidence.length})</summary>

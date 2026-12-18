@@ -239,7 +239,7 @@ export function findingsForCanonCheck(
 
 export const CANON_CHECK_SYSTEM = `You are the fact checker at a publishing house. Specialist editors have written findings about a novel and proposed fixes. Some findings rest on a wrong fact, and some fixes state facts the series contradicts: a wrong name, age, rank, relationship, weapon, place, date or event.
 
-You receive evidence: passages from the books in the series and entries from the author's story bible. Confirmed bible entries are the author's settled canon. Proposed entries are unconfirmed and weigh less than the books.
+You receive evidence: passages from the books in the series and entries from the author's story bible. Bible entries labeled "checked against the books" are settled canon. Entries labeled "unverified" have not been shown to match the books: they can help you find a passage, but they can never by themselves show that a claim or fix is wrong. Quote the books instead.
 
 For each finding, judge two things against the evidence only:
 1. The finding's claim. Is it contradicted by the evidence, or is the problem already handled on the page?
@@ -273,7 +273,8 @@ export function gatherEvidence(
     const text = `${e.kind}: ${e.name}. ${Object.entries(e.fields)
       .map(([k, v]) => `${k}: ${typeof v === "string" ? v : JSON.stringify(v)}`)
       .join(". ")}`;
-    const block = { label: `Story bible (${e.status}): ${e.name}`, text: text.slice(0, 1500) };
+    const proof = e.status === "confirmed" && e.verified === true;
+    const block = { label: `Story bible (${proof ? "checked against the books" : "unverified"}): ${e.name}`, text: text.slice(0, 1500) };
     if (used + block.text.length > budgetChars / 3) break;
     out.push(block);
     used += block.text.length;
@@ -373,6 +374,8 @@ export function parseCanonChecks(
     const quote = typeof x.quote === "string" ? x.quote.trim() : "";
     const block = quoteInEvidence(quote, evidence);
     if (!block) continue;
+    // An unchecked bible entry is not proof: the books must say it.
+    if (block.label.startsWith("Story bible (unverified")) continue;
     let target: "finding" | "option" = x.target === "option" ? "option" : "finding";
     let optionIndex: number | null = null;
     if (target === "option") {

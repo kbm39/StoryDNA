@@ -77,7 +77,7 @@ test("findingsForCanonCheck skips line notes that add no facts", () => {
 
 test("gatherEvidence includes bible entries and book passages", () => {
   const ev = gatherEvidence(books, entries, ["Bruce"]);
-  assert.ok(ev.some((e) => e.label.startsWith("Story bible (confirmed): Bruce Masters")));
+  assert.ok(ev.some((e) => e.label.startsWith("Story bible (unverified): Bruce Masters")));
   assert.ok(ev.some((e) => e.label === "Price of Redemption, CHAPTER EIGHT" && /twenty-five years/.test(e.text)));
   const prompt = buildCanonCheckPrompt({ title: "Price of Redemption", findings: [{ finding: de[0]! }], evidence: ev });
   assert.match(prompt, /\[E1\]/);
@@ -130,4 +130,16 @@ test("addedTerms ignores contractions and number words posing as names", () => {
   const t = addedTerms("He nodded.", "\"I'd go,\" he said. Twelve men. You're late.");
   assert.deepEqual(t.filter((x) => x.kind === "name").map((x) => x.term), []);
   assert.ok(t.some((x) => x.kind === "number" && x.term === "Twelve"));
+});
+
+test("an unverified bible entry can never be the proof that a fix is wrong", () => {
+  const unverified: AskEntry[] = [{ kind: "character", name: "Bruce Masters", status: "confirmed", fields: { Summary: "Rookie detective, 2 years on the force." } }];
+  const ev = gatherEvidence(books, unverified, ["Bruce"]);
+  assert.ok(ev.some((e) => e.label === "Story bible (unverified): Bruce Masters"));
+  const raw = JSON.stringify({
+    checks: [{ ref: de[0]!.ref, target: "finding", verdict: "contradicted", quote: "Rookie detective, 2 years on the force.", source: "x", why: "Bible says rookie." }],
+  });
+  assert.equal(parseCanonChecks(raw, [{ finding: de[0]! }], ev).length, 0);
+  const verified = gatherEvidence(books, [{ ...unverified[0]!, verified: true }], ["Bruce"]);
+  assert.ok(verified.some((e) => e.label === "Story bible (checked against the books): Bruce Masters"));
 });

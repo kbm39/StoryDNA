@@ -54,6 +54,12 @@ export interface BibleEntry {
   source: "author" | "notion_import" | "archivist";
   evidence: Array<{ excerpt: string; locator?: string }>;
   sort_order: number | null;
+  /** Bible audit result; null until checked (migration 0053). */
+  verification?: "supported" | "partly" | "contradicted" | "not_found" | "author_decision" | null;
+  verification_quote?: string | null;
+  verification_source?: string | null;
+  verification_why?: string | null;
+  verified_at?: string | null;
 }
 
 export function fieldText(value: unknown): string {

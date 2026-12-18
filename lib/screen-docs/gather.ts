@@ -20,6 +20,7 @@ async function confirmedBible(where: { series_id: string } | { standalone_manusc
     .select("kind, name, fields")
     .eq("bible_id", bibleId)
     .eq("status", "confirmed")
+    .or("verification.is.null,verification.neq.contradicted")
     .in("kind", BIBLE_KINDS)
     .order("kind")
     .limit(300);

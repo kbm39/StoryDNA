@@ -27,6 +27,7 @@ import {
 } from "@/lib/editor-in-chief/verify-findings.ts";
 import { findingKey } from "@/lib/decisions/decisions.ts";
 import type { AskBook, AskEntry } from "@/lib/story-bible/ask.ts";
+import { countsAsProof } from "@/lib/story-bible/audit.ts";
 import {
   CANON_CHECK_SYSTEM,
   buildCanonCheckPrompt,
@@ -104,11 +105,14 @@ export async function loadSeriesEvidence(
   if (bibleId) {
     const { data } = await supabase
       .from("story_bible_entries")
-      .select("kind, name, fields, status")
+      .select("kind, name, fields, status, verification")
       .eq("bible_id", bibleId)
       .in("status", ["confirmed", "proposed"])
       .neq("kind", "flag");
-    entries = (data ?? []) as AskEntry[];
+    // Entries the books contradict are left out until the author fixes or keeps them.
+    entries = ((data ?? []) as Array<AskEntry & { verification: string | null }>)
+      .filter((e) => e.verification !== "contradicted")
+      .map(({ verification, ...e }) => ({ ...e, verified: countsAsProof(verification) }));
   }
   return { books, entries };
 }

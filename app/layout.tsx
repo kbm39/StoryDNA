@@ -57,9 +57,12 @@ export default async function RootLayout({
                 </Link>
               ) : (
                 <>
-                  <Link href="/welcome" className="text-[#4a423b] hover:text-foreground hover:underline underline-offset-4">
-                    What is Galleywright?
-                  </Link>
+                  <a
+                    href="mailto:kmartin@pandkpublications.com?subject=Galleywright%20invitation"
+                    className="font-semibold text-foreground hover:underline underline-offset-4"
+                  >
+                    Request an invitation
+                  </a>
                   <Link href="/login" className="text-[#4a423b] hover:text-foreground hover:underline underline-offset-4">
                     Sign in
                   </Link>

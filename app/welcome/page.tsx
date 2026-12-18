@@ -264,6 +264,67 @@ function BibleScreen() {
   );
 }
 
+const EPISODES = [
+  "Mail Call",
+  "The Brow",
+  "Visiting Hours",
+  "Background",
+  "The Rooms His Father Walked Into",
+  "Not Bad for a Tuesday",
+];
+
+/** Real output: the limited series treatment for Not Bad for a Tuesday, shortened. */
+function TreatmentScreen() {
+  return (
+    <ScreenFrame label="Screen Adaptation · Treatment · Limited series, 6 episodes">
+      <p className="text-xs font-semibold uppercase tracking-wide text-muted">Logline</p>
+      <p className="mt-1 font-serif text-[15px] leading-6">
+        On the last night of a six-year career, Navy SEAL Petty Officer James Nichols captures a high-value target in
+        Afghanistan and loses the youngest man on his team, then reads a letter from his imprisoned father and makes a
+        vow on the flight home: he will trade his rifle for a badge.
+      </p>
+      <p className="mt-4 text-xs font-semibold uppercase tracking-wide text-muted">Episode guide</p>
+      <ol className="mt-1 grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
+        {EPISODES.map((t, i) => (
+          <li key={t}>
+            <span className="text-muted">{i + 1}.</span> {t}
+          </li>
+        ))}
+      </ol>
+      <p className="mt-4 text-xs font-semibold uppercase tracking-wide text-muted">Episode 1: Mail Call</p>
+      <p className="mt-1 text-sm text-black/75">
+        Cliffhanger: a cab in Norfolk, &ldquo;anywhere that has coffee and eggs,&rdquo; the application packet in his sea
+        bag, and the thought that closes the chapter, &ldquo;Not bad for a Tuesday,&rdquo; as James sleeps for the first
+        time since the LZ.
+      </p>
+    </ScreenFrame>
+  );
+}
+
+/** Real output: one slide of the pitch deck, with its speaker notes. */
+function DeckScreen() {
+  return (
+    <ScreenFrame label="Screen Adaptation · Pitch deck · Slide 3 of 12">
+      <div className="rounded-md bg-foreground px-5 py-5 text-paper">
+        <p className="font-serif text-2xl">The Hook</p>
+        <ul className="mt-3 list-disc space-y-1.5 pl-5 text-sm text-paper/90">
+          <li>
+            The best operator his commander has ever served with comes home to find the enemy is domestic, institutional,
+            and legally untouchable.
+          </li>
+          <li>He picks the one weapon that can reach it: a police shield.</li>
+          <li>Grief and loyalty over spectacle, where prestige TV finds its most durable hits.</li>
+        </ul>
+      </div>
+      <p className="mt-3 text-xs text-muted">Speaker notes</p>
+      <p className="mt-0.5 text-sm text-black/75">
+        Most special-ops thrillers keep the hero overseas. This one brings him home and makes the enemy the system he is
+        sworn to join. The gun is useless here.
+      </p>
+    </ScreenFrame>
+  );
+}
+
 const MASTHEAD: Array<{ name: string; reads: string }> = [
   { name: "Editor-in-Chief", reads: "Recommends which experts your book needs, then weighs everything they say into one plan." },
   { name: "Literary Agent", reads: "Reads like an agent deciding whether to ask for the full manuscript." },
@@ -338,19 +399,22 @@ export default function WelcomePage() {
             revision plan, and you decide every change.
           </p>
           <p className="mt-4 max-w-xl text-black/65">
-            It is built for novelists revising a full manuscript: thriller, romance, historical, literary. It is not a
-            drafting tool, and it never rewrites your book behind your back.
+            It is built for novelists writing and revising: thriller, romance, historical, literary. Run any expert on the
+            whole book or on a single new chapter. It never rewrites your book behind your back.
           </p>
           <div className="mt-8 flex flex-wrap items-center gap-4">
-            <Link
-              href="/login"
+            <a
+              href="mailto:kmartin@pandkpublications.com?subject=Galleywright%20invitation"
               className="rounded-md bg-accent px-5 py-2.5 text-sm font-semibold text-white hover:bg-accent-hover"
             >
-              Sign in
-            </Link>
+              Request an invitation
+            </a>
             <a href="#what-you-see" className="text-sm text-accent underline underline-offset-4">
               See what you get
             </a>
+            <Link href="/login" className="text-sm text-muted underline underline-offset-4">
+              Sign in
+            </Link>
           </div>
         </div>
         <div>
@@ -376,35 +440,6 @@ export default function WelcomePage() {
           note, editing chapter by chapter, the Literary Agent&rsquo;s read, the revision plan, tracked changes, the
           story bible, and from page to screen: season map, treatment and pitch deck.
         </video>
-      </section>
-
-      <section className="border-y border-rule bg-paper">
-        <div className="mx-auto w-full max-w-6xl px-4 py-16 sm:px-6">
-          <h2 className="max-w-2xl text-3xl">Experts read. The Editor-in-Chief weighs. You decide.</h2>
-          <div className="mt-10 grid gap-10 md:grid-cols-3">
-            <div>
-              <h3 className="text-xl">The experts</h3>
-              <p className="mt-2 text-black/70">
-                Each one reads for a single craft or field, the way a publishing house sends a manuscript to different
-                readers. Every problem comes with your exact words quoted, why it matters, and one or two ways to fix it.
-              </p>
-            </div>
-            <div>
-              <h3 className="text-xl">The Editor-in-Chief</h3>
-              <p className="mt-2 text-black/70">
-                Merges duplicate notes, settles disagreements by evidence and by whose specialty it is, and puts the work
-                in the order an editor would: story before scenes, scenes before sentences.
-              </p>
-            </div>
-            <div>
-              <h3 className="text-xl">You</h3>
-              <p className="mt-2 text-black/70">
-                Every fix is a proposal, never a decision. Choose an option, talk it through with the expert until it
-                fits, or keep your version. Galleywright remembers what you decided so the same note does not come back.
-              </p>
-            </div>
-          </div>
-        </div>
       </section>
 
       <section id="what-you-see" className="mx-auto w-full max-w-6xl scroll-mt-20 px-4 py-20 sm:px-6">
@@ -451,37 +486,15 @@ export default function WelcomePage() {
 
       <section className="border-y border-rule bg-paper">
         <div className="mx-auto w-full max-w-6xl px-4 py-20 sm:px-6">
-          <h2 className="text-3xl">What sets it apart</h2>
-          <div className="mt-10 grid gap-x-12 gap-y-8 md:grid-cols-2">
-            <div>
-              <h3 className="text-xl">Specialists, not one generic reader</h3>
-              <p className="mt-2 text-black/70">
-                Grammar checkers work sentence by sentence, and drafting assistants help you write new pages. Galleywright
-                reads the way an editorial house does, with experts in the real worlds your story touches: the military,
-                police and FBI procedure, medicine, history and romance.
-              </p>
-            </div>
-            <div>
-              <h3 className="text-xl">Your voice stays yours</h3>
-              <p className="mt-2 text-black/70">
-                Your story bible and your past decisions travel with every read, so the experts respect your style rules
-                and stop raising what you have already settled. The Humanizer looks for prose that has lost your voice.
-              </p>
-            </div>
-            <div>
-              <h3 className="text-xl">Edit as you write</h3>
-              <p className="mt-2 text-black/70">
-                Run any expert on the whole book or on a single new chapter. Revise, then have it read that chapter again
-                on your current draft.
-              </p>
-            </div>
-            <div>
-              <h3 className="text-xl">Nothing is lost</h3>
-              <p className="mt-2 text-black/70">
-                Every draft is kept with a note of what changed. Each expert&rsquo;s original wording is preserved under the
-                plan, and the same passage is never edited twice by accident.
-              </p>
-            </div>
+          <h2 className="max-w-2xl text-3xl">From page to screen</h2>
+          <p className="mt-3 max-w-2xl text-black/70">
+            When the book is ready, the Screen Adaptation expert turns it into what a producer asks for: a treatment with
+            an episode guide and a pitch deck with speaker notes, grounded in your pages and your story bible. These are
+            the real ones for <em>Not Bad for a Tuesday</em>, shortened.
+          </p>
+          <div className="mt-10 grid items-start gap-8 lg:grid-cols-2">
+            <TreatmentScreen />
+            <DeckScreen />
           </div>
         </div>
       </section>
@@ -550,8 +563,11 @@ export default function WelcomePage() {
       </section>
 
       <footer className="border-t border-rule">
-        <div className="mx-auto w-full max-w-6xl px-4 py-6 text-xs text-muted sm:px-6">
-          Galleywright is a P&amp;K Publications project.
+        <div className="mx-auto flex w-full max-w-6xl flex-wrap gap-x-6 gap-y-2 px-4 py-6 text-xs text-muted sm:px-6">
+          <span>Galleywright is a P&amp;K Publications project.</span>
+          <Link href="/privacy" className="underline underline-offset-4 hover:text-accent">
+            Privacy: your manuscript stays yours
+          </Link>
         </div>
       </footer>
     </main>

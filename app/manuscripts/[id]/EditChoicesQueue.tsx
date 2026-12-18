@@ -11,6 +11,7 @@ import {
 } from "@/app/actions/edit-choices.ts";
 import { proposeBibleUpdatesForPass } from "@/app/actions/story-bible";
 import { EDIT_CHOICES_CHANGED_EVENT } from "./FindingChoices.tsx";
+import FactCheckPanel from "./FactCheckPanel.tsx";
 
 function download(filename: string, base64: string) {
   const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
@@ -110,6 +111,8 @@ export default function EditChoicesQueue({ manuscriptId }: { manuscriptId: strin
   }
 
   return (
+    <>
+    <FactCheckPanel manuscriptId={manuscriptId} />
     <section
       id="chosen-edits"
       className="mb-4 rounded-lg border border-black/10 bg-paper p-3 dark:border-white/15 dark:bg-white/5"
@@ -261,5 +264,6 @@ export default function EditChoicesQueue({ manuscriptId }: { manuscriptId: strin
         </ol>
       )}
     </section>
+    </>
   );
 }

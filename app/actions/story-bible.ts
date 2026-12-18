@@ -9,6 +9,19 @@ import { executeExpert } from "@/lib/execute-expert/execute.ts";
 import { isValidContentHash } from "@/lib/execute-expert/pin.ts";
 import { ARCHIVIST_DRAFT_EXPERT_VERSION_ID } from "@/lib/archivist-dry-run/types.ts";
 import { BIBLE_KINDS, type BibleEntry, type BibleKind } from "@/lib/story-bible/kinds.ts";
+import {
+  AUDIT_KINDS,
+  AUDIT_MAX_PER_RUN,
+  BIBLE_AUDIT_SYSTEM,
+  auditBatches,
+  auditEvidence,
+  buildAuditPrompt,
+  parseAudit,
+  verifyOnConfirm,
+  type AuditEntry,
+  type AuditResult,
+} from "@/lib/story-bible/audit.ts";
+import { loadSeriesEvidence } from "@/lib/fact-check/run.ts";
 import { proposalsFromArchivistReview } from "@/lib/story-bible/from-archivist.ts";
 import { mergeProposals } from "@/lib/story-bible/merge-proposals.ts";
 import { listLineEditorChapterHeadings } from "@/experts/line-editor/live-hard-cap.ts";
@@ -42,7 +55,12 @@ export type BibleSection = "overview" | "continuity_flags" | "revisions_baked_in
 type Fail = { ok: false; error: string };
 
 const MIGRATION_HINT = "Database migration required. Apply supabase/migrations/0044_story_bible.sql.";
-const friendly = (m: string) => (/story_bible|archivist_runs/.test(m) ? MIGRATION_HINT : m);
+const friendly = (m: string) =>
+  /verification/.test(m)
+    ? "Database migration required. Apply supabase/migrations/0053_bible_verification.sql."
+    : /story_bible|archivist_runs/.test(m)
+      ? MIGRATION_HINT
+      : m;
 
 /** The bible for this manuscript's series, or for the book alone if it has no series. */
 async function ensureBible(manuscriptId: string): Promise<{ ok: true; bible: StoryBible } | Fail> {
@@ -82,7 +100,7 @@ export async function loadStoryBible(
   const [entries, run] = await Promise.all([
     supabase
       .from("story_bible_entries")
-      .select("id, kind, name, fields, status, source, evidence, sort_order")
+      .select("id, kind, name, fields, status, source, evidence, sort_order, verification, verification_quote, verification_source, verification_why, verified_at")
       .eq("bible_id", ensured.bible.id)
       .neq("status", "rejected")
       .order("sort_order", { ascending: true, nullsFirst: false })
@@ -127,11 +145,18 @@ export async function saveBibleEntry(
   const ensured = await ensureBible(manuscriptId);
   if (!ensured.ok) return ensured;
   const supabase = getSupabaseAdmin();
+  const now = new Date().toISOString();
   const row = {
     kind: entry.kind,
     name: entry.name.trim(),
     fields: entry.fields,
-    updated_at: new Date().toISOString(),
+    updated_at: now,
+    // What the author writes or corrects by hand is the author's own call.
+    verification: "author_decision",
+    verification_quote: null,
+    verification_source: null,
+    verification_why: "You wrote or edited this entry yourself.",
+    verified_at: now,
   };
   const { error } = entry.id
     ? await supabase.from("story_bible_entries").update(row).eq("id", entry.id).eq("bible_id", ensured.bible.id)
@@ -178,17 +203,26 @@ export async function decideBibleEntry(manuscriptId: string, entryId: string, de
           merged[k] = typeof cur === "string" && cur.trim() && !cur.includes(v) ? `${cur}\n${v}` : cur || v;
         } else if (cur == null) merged[k] = v;
       }
+      const evidence = [...((existing.evidence as unknown[]) ?? []), ...((p.evidence as unknown[]) ?? [])].slice(0, 8);
       await supabase
         .from("story_bible_entries")
         .update({
           fields: merged,
-          evidence: [...((existing.evidence as unknown[]) ?? []), ...((p.evidence as unknown[]) ?? [])].slice(0, 8),
+          evidence,
           updated_at: new Date().toISOString(),
+          // New facts were merged in, so the entry needs checking again.
+          ...(await confirmVerification(manuscriptId, p.evidence as Array<{ excerpt?: string; locator?: string }>, true)),
         })
         .eq("id", existing.id);
       await supabase.from("story_bible_entries").delete().eq("id", entryId);
     } else {
-      await supabase.from("story_bible_entries").update({ status: "confirmed" }).eq("id", entryId);
+      await supabase
+        .from("story_bible_entries")
+        .update({
+          status: "confirmed",
+          ...(await confirmVerification(manuscriptId, p.evidence as Array<{ excerpt?: string; locator?: string }>, false)),
+        })
+        .eq("id", entryId);
     }
   }
   revalidatePath(`/manuscripts/${manuscriptId}/editors/story-bible`);
@@ -440,7 +474,8 @@ export async function askArchivist(
     .from("story_bible_entries")
     .select("kind, name, fields, status")
     .eq("bible_id", ensured.bible.id)
-    .in("status", ["confirmed", "proposed"]);
+    .in("status", ["confirmed", "proposed"])
+    .or("verification.is.null,verification.neq.contradicted");
   if (error) return { ok: false, error: friendly(error.message) };
   const entries = (rows ?? []) as AskEntry[];
 
@@ -681,4 +716,158 @@ export async function proposeBibleUpdatesForPass(
     revalidatePath(`/manuscripts/${manuscriptId}/editors/story-bible`);
   }
   return { ok: true, proposed: proposals.length, cost_usd: cost };
+}
+
+
+/**
+ * Verification fields for a proposal the author confirms: supported when one
+ * of its passages is in the books word for word, otherwise not found. A merge
+ * adds new facts, so a merged entry is checked again in the next audit.
+ */
+async function confirmVerification(
+  manuscriptId: string,
+  evidence: Array<{ excerpt?: string; locator?: string }> | null,
+  merged: boolean,
+) {
+  const now = new Date().toISOString();
+  if (merged) {
+    return { verification: null, verification_quote: null, verification_source: null, verification_why: null, verified_at: null };
+  }
+  const { books } = await loadSeriesEvidence(manuscriptId);
+  const v = verifyOnConfirm(evidence ?? [], books);
+  return {
+    verification: v.verification,
+    verification_quote: v.quote,
+    verification_source: v.source,
+    verification_why: v.why,
+    verified_at: now,
+  };
+}
+
+const AUDIT_CONCURRENCY = 3;
+
+/**
+ * Bible audit: check confirmed, fact-bearing entries against every book in the
+ * series. Each click checks up to AUDIT_MAX_PER_RUN entries not yet checked;
+ * "start over" clears earlier results first. Only supported entries and the
+ * author's own decisions count as proof afterwards. Nothing is deleted.
+ */
+export async function auditStoryBible(
+  manuscriptId: string,
+  startOver = false,
+): Promise<
+  | { ok: true; checked: number; remaining: number; counts: Record<string, number>; cost_usd: number | null }
+  | Fail
+> {
+  await assertManuscriptAccess(manuscriptId);
+  if (!process.env.ANTHROPIC_API_KEY?.trim()) return { ok: false, error: "ANTHROPIC_API_KEY is not set." };
+  const ensured = await ensureBible(manuscriptId);
+  if (!ensured.ok) return ensured;
+  const supabase = getSupabaseAdmin();
+  if (startOver) {
+    const reset = await supabase
+      .from("story_bible_entries")
+      .update({ verification: null, verification_quote: null, verification_source: null, verification_why: null, verified_at: null })
+      .eq("bible_id", ensured.bible.id)
+      .eq("status", "confirmed")
+      .in("kind", [...AUDIT_KINDS])
+      .neq("verification", "author_decision");
+    if (reset.error) return { ok: false, error: friendly(reset.error.message) };
+  }
+  const { data, error } = await supabase
+    .from("story_bible_entries")
+    .select("id, kind, name, fields")
+    .eq("bible_id", ensured.bible.id)
+    .eq("status", "confirmed")
+    .in("kind", [...AUDIT_KINDS])
+    .is("verification", null)
+    .order("kind")
+    .order("name");
+  if (error) return { ok: false, error: friendly(error.message) };
+  const pending = (data ?? []) as AuditEntry[];
+  const todo = pending.slice(0, AUDIT_MAX_PER_RUN);
+
+  const { books } = await loadSeriesEvidence(manuscriptId);
+  if (!books.length) return { ok: false, error: "No book text found for this series. Upload a manuscript first." };
+  const seriesTitle = ensured.bible.title;
+  const model = process.env.ARCHIVIST_MODEL?.trim() || process.env.ANTHROPIC_MODEL?.trim() || "claude-opus-5-5";
+  let cost: number | null = null;
+  const results: AuditResult[] = [];
+  const batches = auditBatches(todo);
+  const { default: Anthropic } = await import("@anthropic-ai/sdk");
+  const client = new Anthropic();
+  let next = 0;
+  await Promise.all(
+    Array.from({ length: Math.min(AUDIT_CONCURRENCY, batches.length) }, async () => {
+      while (next < batches.length) {
+        const batch = batches[next++]!;
+        const passages = auditEvidence(books, batch);
+        try {
+          const res = await client.messages
+            .stream({
+              model,
+              max_tokens: 6_000,
+              system: BIBLE_AUDIT_SYSTEM,
+              messages: [{ role: "user", content: buildAuditPrompt({ seriesTitle, entries: batch, passages }) }],
+            })
+            .finalMessage();
+          const c = estimateCallCostUsd(res.model || model, usageFromAnthropicMessage(res.usage));
+          if (c != null) cost = (cost ?? 0) + c;
+          results.push(...parseAudit(res.content.map((x) => (x.type === "text" ? x.text : "")).join(""), batch, passages));
+        } catch (e) {
+          // A failed batch stays unchecked and is picked up by the next run.
+          console.error("[bible-audit] batch failed", e instanceof Error ? e.message : e);
+        }
+      }
+    }),
+  );
+
+  const now = new Date().toISOString();
+  for (const r of results) {
+    const { error: upErr } = await supabase
+      .from("story_bible_entries")
+      .update({
+        verification: r.verification,
+        verification_quote: r.quote,
+        verification_source: r.source,
+        verification_why: r.why,
+        verified_at: now,
+      })
+      .eq("id", r.id)
+      .eq("bible_id", ensured.bible.id);
+    if (upErr) return { ok: false, error: friendly(upErr.message) };
+  }
+
+  const all = await supabase
+    .from("story_bible_entries")
+    .select("verification")
+    .eq("bible_id", ensured.bible.id)
+    .eq("status", "confirmed")
+    .in("kind", [...AUDIT_KINDS]);
+  const counts: Record<string, number> = {};
+  for (const r of (all.data ?? []) as Array<{ verification: string | null }>) {
+    const k = r.verification ?? "unchecked";
+    counts[k] = (counts[k] ?? 0) + 1;
+  }
+  revalidatePath(`/manuscripts/${manuscriptId}/editors/story-bible`);
+  return { ok: true, checked: results.length, remaining: counts.unchecked ?? 0, counts, cost_usd: cost };
+}
+
+/** The author keeps an entry the audit could not back up, as their own decision. */
+export async function keepBibleEntryAsDecision(manuscriptId: string, entryId: string) {
+  await assertManuscriptAccess(manuscriptId);
+  const ensured = await ensureBible(manuscriptId);
+  if (!ensured.ok) return ensured;
+  const { error } = await getSupabaseAdmin()
+    .from("story_bible_entries")
+    .update({
+      verification: "author_decision",
+      verification_why: "You kept this entry as your own decision.",
+      verified_at: new Date().toISOString(),
+    })
+    .eq("id", entryId)
+    .eq("bible_id", ensured.bible.id);
+  if (error) return { ok: false as const, error: friendly(error.message) };
+  revalidatePath(`/manuscripts/${manuscriptId}/editors/story-bible`);
+  return { ok: true as const };
 }

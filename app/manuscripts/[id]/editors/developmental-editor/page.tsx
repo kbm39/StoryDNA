@@ -3,6 +3,7 @@ import SectionIntro from "../SectionIntro";
 import { SavedDevelopmentalReview } from "../SavedReviews";
 import { manuscriptPageAccess } from "@/lib/auth/dal.ts";
 import ScenesPanel from "../ScenesPanel";
+import FactCheckPanel from "../../FactCheckPanel";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -22,6 +23,7 @@ export default async function DevelopmentalEditorPage({
       </SectionIntro>
       <ScenesPanel manuscriptId={id} expertKey="developmental_editor" />
       <ExpertChapterRunner manuscriptId={id} expert="developmental_editor" />
+      <FactCheckPanel manuscriptId={id} />
       <SavedDevelopmentalReview manuscriptId={id} />
     </div>
   );

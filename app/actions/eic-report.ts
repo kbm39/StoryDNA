@@ -22,16 +22,8 @@ import {
   type EicReport,
   type ExpertFinding,
 } from "@/lib/editor-in-chief/consolidate.ts";
-import {
-  VERIFY_SYSTEM,
-  applyVerdicts,
-  buildVerifyUserPrompt,
-  findingsToVerify,
-  manuscriptWindows,
-  mergeVerdicts,
-  parseVerifyVerdicts,
-  type FindingVerification,
-} from "@/lib/editor-in-chief/verify-findings.ts";
+import { applyFactChecks } from "@/lib/fact-check/fact-check.ts";
+import { runFactChecks, saveFactChecks } from "@/lib/fact-check/run.ts";
 import { AUTHOR_INTENTS } from "@/lib/editor-in-chief/team-plan.ts";
 import { describeScope, filterFindingsToScope, normalizeScope, scopeText } from "@/lib/editor-in-chief/chapter-scope.ts";
 import { listLineEditorChapterHeadings } from "@/experts/line-editor/live-hard-cap.ts";
@@ -278,54 +270,28 @@ export async function createEicReport(
   let resolvedModel = model;
   let costUsd: number | null = null;
 
-  // Fact check: story and scene findings are checked against the whole
-  // manuscript before ranking. A finding the page already answers is set aside
-  // with the quote; the author can still overrule it. EIC_VERIFY=off skips it.
+  // Fact check: story and scene findings against the whole current draft,
+  // every finding that names something and every fix that adds a fact against
+  // the series and the story bible, and fixes that invent names. A finding the
+  // books contradict is set aside with the quote; the author can overrule it.
+  // The checks are saved so the expert pages show them too. EIC_VERIFY=off skips it.
   const allFindings = gathered.findings;
   let toRank = allFindings;
   let verifiedSetAside: Array<{ ref: string; action: "set_aside"; reason: string }> = [];
-  if (process.env.EIC_VERIFY?.trim().toLowerCase() !== "off" && draftText.trim()) {
-    const checks = findingsToVerify(allFindings);
-    if (checks.length) {
-      const windows = manuscriptWindows(draftText);
-      const known = new Set(checks.map((f) => f.ref));
-      const verdicts: FindingVerification[] = [];
-      try {
-        const { default: Anthropic } = await import("@anthropic-ai/sdk");
-        const client = new Anthropic();
-        for (let i = 0; i < windows.length; i++) {
-          const res = await client.messages
-            .stream({
-              model,
-              max_tokens: 6_000,
-              system: VERIFY_SYSTEM,
-              messages: [
-                {
-                  role: "user",
-                  content: buildVerifyUserPrompt({
-                    title: gathered.title,
-                    windowIndex: i,
-                    windowCount: windows.length,
-                    windowText: windows[i]!,
-                    findings: checks,
-                  }),
-                },
-              ],
-            })
-            .finalMessage();
-          const text = res.content.map((x) => (x.type === "text" ? x.text : "")).join("");
-          verdicts.push(...parseVerifyVerdicts(text, known, draftText));
-          const c = estimateCallCostUsd(res.model || model, usageFromAnthropicMessage(res.usage));
-          if (c != null) costUsd = (costUsd ?? 0) + c;
-        }
-        const applied = applyVerdicts(allFindings, mergeVerdicts(verdicts));
-        toRank = applied.kept;
-        verifiedSetAside = applied.setAside;
-      } catch {
-        // A failed check must not block the report; rank everything as before.
-        toRank = allFindings;
-        verifiedSetAside = [];
-      }
+  if (process.env.EIC_VERIFY?.trim().toLowerCase() !== "off") {
+    try {
+      const run = await runFactChecks({ manuscriptId, title: gathered.title, findings: allFindings, draftText, model });
+      if (run.costUsd != null) costUsd = (costUsd ?? 0) + run.costUsd;
+      const applied = applyFactChecks(allFindings, run.checks);
+      toRank = applied.kept;
+      verifiedSetAside = applied.setAside;
+      // A chapter pass checks only part of the book, so it does not replace a whole-book check.
+      if (!scope) await saveFactChecks(manuscriptId, gathered.currentVersionId, run);
+    } catch (e) {
+      // A failed check must not block the report; rank everything as before.
+      console.error("[eic-report] fact check failed", e instanceof Error ? e.message : e);
+      toRank = allFindings;
+      verifiedSetAside = [];
     }
   }
 

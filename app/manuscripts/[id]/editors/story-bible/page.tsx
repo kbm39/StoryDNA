@@ -4,6 +4,8 @@ import SectionIntro from "../SectionIntro";
 import { ArchivistRunner, KindSection, SectionEditor } from "./StoryBibleClient";
 import AskArchivist from "./AskArchivist";
 import LedgerImport from "./LedgerImport";
+import BibleAudit from "./BibleAudit";
+import { AUDIT_KINDS } from "@/lib/story-bible/audit";
 import { manuscriptPageAccess } from "@/lib/auth/dal.ts";
 
 export const dynamic = "force-dynamic";
@@ -18,6 +20,12 @@ export default async function StoryBiblePage({ params }: { params: Promise<{ id:
   }
   const { bible, entries, lastRun } = loaded;
   const proposedCount = entries.filter((e) => e.status === "proposed").length;
+  const auditCounts: Record<string, number> = {};
+  for (const e of entries) {
+    if (e.status !== "confirmed" || !(AUDIT_KINDS as readonly string[]).includes(e.kind)) continue;
+    const k = e.verification ?? "unchecked";
+    auditCounts[k] = (auditCounts[k] ?? 0) + 1;
+  }
   return (
     <div>
       <SectionIntro title={bible.title}>
@@ -26,9 +34,10 @@ export default async function StoryBiblePage({ params }: { params: Promise<{ id:
           : "This book is not in a series, so it has its own bible."}{" "}
         {proposedCount > 0
           ? `${proposedCount} Archivist proposals are waiting for your decision.`
-          : "Confirmed entries are canon; the editors will check against them."}
+          : "Confirmed entries are canon. The editors check against the ones the books back up, and against your own decisions."}
       </SectionIntro>
       <AskArchivist manuscriptId={id} />
+      <BibleAudit manuscriptId={id} counts={auditCounts} />
       <LedgerImport manuscriptId={id} />
       <ArchivistRunner manuscriptId={id} lastRun={lastRun} />
       <SectionEditor manuscriptId={id} section="overview" title="Series overview" initial={bible.overview} />

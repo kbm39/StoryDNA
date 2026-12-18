@@ -10,6 +10,8 @@ export interface AskEntry {
   name: string;
   status: "confirmed" | "proposed";
   fields: Record<string, unknown>;
+  /** True when the bible audit found it backed by the books, or the author kept it as their decision. */
+  verified?: boolean;
 }
 
 export interface AskBook {

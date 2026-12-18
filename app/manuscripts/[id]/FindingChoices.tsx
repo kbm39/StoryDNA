@@ -14,6 +14,8 @@ import {
 import { passagesInCurrentDraft, queueEditChoice } from "@/app/actions/edit-choices.ts";
 import { reworkFinding } from "@/app/actions/rework.ts";
 import type { ReworkTurn } from "@/lib/rework/rework.ts";
+import { FACT_CHECKS_CHANGED_EVENT, factChecksFor } from "@/lib/fact-check/client-store.ts";
+import type { SavedFactCheck } from "@/app/actions/fact-check.ts";
 
 export const EDIT_CHOICES_CHANGED_EVENT = "storydna:edit-choices-changed";
 
@@ -123,6 +125,23 @@ export default function FindingChoices({
     };
   }, [manuscriptId, before]);
   const [raises, setRaises] = useState(0);
+  const [facts, setFacts] = useState<SavedFactCheck[]>([]);
+
+  useEffect(() => {
+    let live = true;
+    const load = () =>
+      factChecksFor(manuscriptId).then((s) => {
+        if (live) setFacts(s.checks.filter((c) => c.finding_key === key && c.expert_key === expertKey));
+      });
+    void load();
+    window.addEventListener(FACT_CHECKS_CHANGED_EVENT, load);
+    return () => {
+      live = false;
+      window.removeEventListener(FACT_CHECKS_CHANGED_EVENT, load);
+    };
+  }, [manuscriptId, key, expertKey]);
+  const findingFact = facts.find((c) => c.target === "finding") ?? null;
+  const optionFacts = new Map(facts.filter((c) => c.target === "option" && c.option_index != null).map((c) => [c.option_index!, c]));
 
   useEffect(() => {
     let live = true;
@@ -282,6 +301,8 @@ export default function FindingChoices({
         <p className="mt-1 text-black/65 dark:text-white/65">{finding.recommendation}</p>
       )}
 
+      {findingFact && <FactNote check={findingFact} subject="This finding" />}
+
       {decision && (
         <div className="mt-2 flex flex-wrap items-center gap-2 rounded bg-foreground/[.05] px-2 py-1 text-xs">
           <span className="font-semibold">{DECISION_LABELS[decision.decision]}</span>
@@ -343,10 +364,13 @@ export default function FindingChoices({
                     : "border-black/10 dark:border-white/10"
                 }`}
               >
-                <p className="min-w-0 flex-1 whitespace-pre-wrap">
-                  <span className="font-semibold">{letter}. </span>
-                  {afterLabel(alternative)}
-                </p>
+                <div className="min-w-0 flex-1">
+                  <p className="whitespace-pre-wrap">
+                    <span className="font-semibold">{letter}. </span>
+                    {afterLabel(alternative)}
+                  </p>
+                  {optionFacts.get(i) && <FactNote check={optionFacts.get(i)!} subject={`Option ${letter}`} />}
+                </div>
                 {choosable && (
                   <div className="flex gap-1.5">
                     <button
@@ -527,5 +551,34 @@ export default function FindingChoices({
       )}
       {message && <p className="mt-1.5 text-xs text-black/60 dark:text-white/60">{message}</p>}
     </li>
+  );
+}
+
+/** A fact check note on a finding or one of its options. It informs; the author decides. */
+function FactNote({ check, subject }: { check: SavedFactCheck; subject: string }) {
+  const red = check.verdict === "contradicted";
+  const lead =
+    check.verdict === "contradicted"
+      ? `Fact check: ${subject} conflicts with your books.`
+      : check.verdict === "partly"
+        ? `Fact check: your books partly answer ${subject.toLowerCase()}.`
+        : "Fact check:";
+  return (
+    <div
+      className={`mt-1.5 rounded border px-2 py-1.5 text-xs ${
+        red ? "border-red-300 bg-red-50 text-red-950" : "border-amber-300 bg-amber-50 text-amber-950"
+      }`}
+    >
+      <p>
+        <span className="font-semibold">{lead}</span> {check.verdict === "not_in_books" ? check.why : null}
+      </p>
+      {check.quote && (
+        <p className="mt-0.5">
+          {check.source ? <span className="text-black/60">{check.source}: </span> : null}&ldquo;{check.quote}&rdquo;
+        </p>
+      )}
+      {check.verdict !== "not_in_books" && check.why && <p className="mt-0.5">{check.why}</p>}
+      <p className="mt-0.5 text-black/55">If the expert is right and the check is wrong, ignore this note.</p>
+    </div>
   );
 }

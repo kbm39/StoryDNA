@@ -64,8 +64,9 @@ export default function RevisionPanel({
           Upload a revised version (.docx)
         </label>
         <p className="text-xs text-black/55 dark:text-white/55">
-          Replaces this manuscript’s text — your issues stay attached. Upload the full revised
-          document (it overwrites the whole text, it doesn’t merge). Then re-check below.
+          Saves the full revised document as this book&apos;s next draft and gives the title the next
+          revision number (REVISED-27 becomes REVISED-28). Earlier drafts are kept, and your issues
+          stay attached. Then re-check below.
         </p>
         <div className="flex flex-wrap items-center gap-3">
           <input

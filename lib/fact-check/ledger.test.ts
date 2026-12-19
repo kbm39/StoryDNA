@@ -163,3 +163,15 @@ test("screen fixes replace one line of the script or one field of the season map
   assert.match(r.item.item_key, /^screen:map:/);
   assert.ok(r.item.proposals.length >= MIN_PROPOSALS);
 });
+
+test("a subject with many statements keeps every different value in the comparison", async () => {
+  const { distinctFacts } = await import("./ledger.ts");
+  const many: LedgerFact[] = [
+    ...Array.from({ length: 60 }, (_, i) => ({ quote: `Bruce, fifty-two, said line ${i}`, subject: "Bruce", attribute: "age" as const, value: "52", locator: null })),
+    { quote: "Bruce, forty-nine, said", subject: "Bruce", attribute: "age", value: "49", locator: "CHAPTER 30" },
+  ];
+  const d = distinctFacts(many);
+  assert.equal(d.length, 2);
+  const prompt = buildComparePrompt({ title: "PoR", textLabel: "the draft", groups: [["bruce", many]], evidence: [] });
+  assert.match(prompt, /forty-nine/);
+});

@@ -58,8 +58,25 @@ export const LEDGER_WINDOW_CHARS = 32_000;
 export const LEDGER_WINDOWS_PER_STEP = 4;
 /** Subjects compared in one consistency call. */
 export const LEDGER_GROUP_BATCH = 10;
-/** Most statements about one subject sent to a comparison. */
-export const LEDGER_FACTS_PER_SUBJECT = 30;
+/** Most distinct statements about one subject sent to a comparison. */
+export const LEDGER_FACTS_PER_SUBJECT = 80;
+
+/**
+ * The statements worth comparing for one subject: one per distinct fact.
+ * Repeats of the same value cannot conflict with each other, so dropping them
+ * keeps every different value in the comparison.
+ */
+export function distinctFacts(facts: readonly LedgerFact[]): LedgerFact[] {
+  const seen = new Set<string>();
+  const out: LedgerFact[] = [];
+  for (const f of facts) {
+    const k = `${f.attribute}|${f.value.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()}`;
+    if (seen.has(k)) continue;
+    seen.add(k);
+    out.push(f);
+  }
+  return out;
+}
 
 const ATTRS: FactAttribute[] = ["identity", "age", "family", "rank_or_job", "appearance", "place", "date_or_time", "event", "object", "other"];
 
@@ -183,7 +200,7 @@ export function buildComparePrompt(args: {
     .map(
       ([k, facts]) =>
         `SUBJECT: ${facts[0]?.subject ?? k}\n` +
-        facts
+        distinctFacts(facts)
           .slice(0, LEDGER_FACTS_PER_SUBJECT)
           .map((f) => `- (${f.locator ?? args.textLabel}) [${f.attribute}] "${f.quote}"`)
           .join("\n"),

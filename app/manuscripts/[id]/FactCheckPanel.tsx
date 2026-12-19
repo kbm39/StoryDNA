@@ -61,9 +61,14 @@ export default function FactCheckPanel({ manuscriptId }: { manuscriptId: string 
           error: e instanceof Error ? e.message : "The request failed.",
         }));
         if (!res.ok) {
+          const draftChanged = res.error.includes("newer draft");
           // One retry per step: a dropped request is common on a long run.
-          if (++failures <= 1) continue;
+          if (!draftChanged && ++failures <= 1) continue;
           setProgress(null);
+          if (draftChanged) {
+            setError(res.error);
+            return;
+          }
           setResumable(runId);
           setError(`${res.error} The work done so far is kept; click Resume to carry on.`);
           return;
@@ -74,11 +79,21 @@ export default function FactCheckPanel({ manuscriptId }: { manuscriptId: string 
         setProgress(null);
         if (res.list) replaceFactChecks(manuscriptId, res.list);
         const s = res.summary;
+        const u = s?.unread;
+        const gaps = u && (u.parts || u.groups || u.passages)
+          ? ` Some of the book could not be checked this time (${[
+              u.parts && `${u.parts} part${u.parts === 1 ? "" : "s"} of the text`,
+              u.groups && `${u.groups} group${u.groups === 1 ? "" : "s"} of facts`,
+              u.passages && `${u.passages} revised passage${u.passages === 1 ? "" : "s"}`,
+            ]
+              .filter(Boolean)
+              .join(", ")}); run it again to cover them.`
+          : "";
         const waiting = res.list?.checks.filter((c) => !c.review && c.skip_status !== "skipped").length ?? 0;
         setMessage(
           s && s.flagged
-            ? `Done. ${waiting} item${waiting === 1 ? " needs" : "s need"} your attention: ${s.flagged - s.lines - s.fixed} on expert findings, ${s.lines} from reading every line, ${s.fixed} in passages already revised.${s.skipped ? ` ${s.skipped} on your skip list were left out.` : ""}`
-            : `Done. Nothing in your books or story bible contradicts the ${s?.checked ?? 0} findings on file or any line of the book.`,
+            ? `Done. ${waiting} item${waiting === 1 ? " needs" : "s need"} your attention: ${s.flagged - s.lines - s.fixed} on expert findings, ${s.lines} from reading every line, ${s.fixed} in passages already revised.${s.skipped ? ` ${s.skipped} on your skip list were left out.` : ""}${gaps}`
+            : `Done. Nothing in your books or story bible contradicts the ${s?.checked ?? 0} findings on file or any line of the book.${gaps}`,
         );
         return;
       }

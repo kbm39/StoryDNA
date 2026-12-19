@@ -73,6 +73,10 @@ interface State {
   subjectNext: number;
   proposeNext: number;
   skipped: number;
+  /** The draft the run started on; a different draft mid-run stops it. */
+  draftHash: string | null;
+  /** Work a model call could not finish even after a retry, reported to the author. */
+  unread: { parts: number; groups: number; passages: number };
 }
 
 export interface StepResult {
@@ -85,7 +89,16 @@ export interface StepResult {
   costUsd: number | null;
   done: boolean;
   /** Filled when done. */
-  summary?: { flagged: number; checked: number; booksSearched: number; lines: number; fixed: number; skipped: number };
+  summary?: {
+    flagged: number;
+    checked: number;
+    booksSearched: number;
+    lines: number;
+    fixed: number;
+    skipped: number;
+    /** Parts of the book, subject groups and revised passages that could not be checked. */
+    unread: { parts: number; groups: number; passages: number };
+  };
 }
 
 type Fail = { ok: false; error: string };
@@ -154,6 +167,8 @@ export async function startRun(args: {
     subjectNext: 0,
     proposeNext: 0,
     skipped: 0,
+    draftHash: null,
+    unread: { parts: 0, groups: 0, passages: 0 },
   };
   const { data, error } = await getSupabaseAdmin()
     .from("fact_check_runs")
@@ -224,14 +239,29 @@ export async function step(
   if (stage === "done") return result("Done.", 1);
 
   const draft = (await getManuscriptReviewContext(manuscriptId))?.extractedText ?? "";
+  // A run reads one draft. If a newer draft was saved mid-run, its notes and offsets no longer line up.
+  const hash = quoteHash(draft);
+  if (state.draftHash == null) state.draftHash = hash;
+  else if (state.draftHash !== hash) {
+    await saveRun(runId, "done", state, cost, "draft changed");
+    return { ok: false, error: "You saved a newer draft while the check was running, so it stopped. Click Check facts again to check the new draft." };
+  }
+  state.unread ??= { parts: 0, groups: 0, passages: 0 };
   const { default: Anthropic } = await import("@anthropic-ai/sdk");
   const client = new Anthropic();
+  /** One model call, retried once; a second failure throws. */
   const call = async (system: string, user: string, maxTokens: number): Promise<string> => {
-    const res = await client.messages
-      .stream({ model: state.model, max_tokens: maxTokens, system, messages: [{ role: "user", content: user }] })
-      .finalMessage();
-    addCost(estimateCallCostUsd(res.model || state.model, usageFromAnthropicMessage(res.usage)));
-    return res.content.map((x) => (x.type === "text" ? x.text : "")).join("");
+    for (let attempt = 0; ; attempt++) {
+      try {
+        const res = await client.messages
+          .stream({ model: state.model, max_tokens: maxTokens, system, messages: [{ role: "user", content: user }] })
+          .finalMessage();
+        addCost(estimateCallCostUsd(res.model || state.model, usageFromAnthropicMessage(res.usage)));
+        return res.content.map((x) => (x.type === "text" ? x.text : "")).join("");
+      } catch (e) {
+        if (attempt >= 1) throw e;
+      }
+    }
   };
 
   if (stage === "findings") {
@@ -296,6 +326,7 @@ export async function step(
         return parseRecheck(raw, batch, evidence).map((issue) => ({ issue, passage: batch.find((p) => p.finding.ref === issue.ref)! }));
       } catch (e) {
         console.error("[fact-check] recheck failed", e instanceof Error ? e.message : e);
+        state.unread.passages += batch.length;
         return [];
       }
     });
@@ -329,6 +360,7 @@ export async function step(
         return parseExtracted(raw, text, locate);
       } catch (e) {
         console.error("[fact-check] extract failed", e instanceof Error ? e.message : e);
+        state.unread.parts += 1;
         return [];
       }
     });
@@ -369,6 +401,7 @@ export async function step(
         return parseConflicts(raw, batchGroups, evidence);
       } catch (e) {
         console.error("[fact-check] compare failed", e instanceof Error ? e.message : e);
+        state.unread.groups += keys.length;
         return [];
       }
     });
@@ -460,5 +493,6 @@ export async function step(
     lines,
     fixed,
     skipped: state.skipped,
+    unread: state.unread,
   });
 }

@@ -26,6 +26,7 @@ import {
 } from "@/lib/fact-check/review.ts";
 import type { DecisionRecord } from "@/lib/decisions/decisions.ts";
 import { replaceInText } from "@/lib/fact-check/screen.ts";
+import { looseKey } from "@/lib/humanizer/humanizer.ts";
 
 type Fail = { ok: false; error: string };
 
@@ -389,9 +390,9 @@ export async function resolveFactCheck(input: {
       let after = text;
       if (span) {
         const draft = (await getManuscriptReviewContext(input.manuscriptId))?.extractedText ?? "";
-        const squash = (x: string) => x.replace(/\s+/g, " ");
-        const d = squash(draft);
-        const sp = squash(span);
+        // Loose matching, as the edit queue and Word export use: quotes, ellipses, spacing and case count as equal.
+        const d = looseKey(draft).toLowerCase();
+        const sp = looseKey(span).toLowerCase();
         const first = d.indexOf(sp);
         const unique = first >= 0 && d.indexOf(sp, first + 1) < 0;
         if (unique) before = span;

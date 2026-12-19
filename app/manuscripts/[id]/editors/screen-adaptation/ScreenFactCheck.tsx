@@ -74,7 +74,9 @@ export default function ScreenFactCheck({
                 ? `${open.length} line${open.length === 1 ? "" : "s"} to review.`
                 : items.length
                   ? "Every flagged line has been reviewed."
-                  : "Nothing here conflicts with your books or story bible."
+                  : check.unchecked
+                    ? "Nothing flagged in the parts that were checked."
+                    : "Nothing here conflicts with your books or story bible."
               : "Not checked yet."}
           {check?.cost_usd != null && !checking && ` Cost $${check.cost_usd.toFixed(2)}.`}
         </p>
@@ -89,6 +91,11 @@ export default function ScreenFactCheck({
           </button>
         </div>
       </div>
+      {!checking && check?.unchecked ? (
+        <p className="mt-1 text-xs text-amber-800 dark:text-amber-200">
+          Part of this could not be checked this time. Click Check again to cover it.
+        </p>
+      ) : null}
       {locked && open.length > 0 && (
         <p className="mt-1 text-xs text-muted">Accepting fixes opens once this teleplay finishes writing.</p>
       )}

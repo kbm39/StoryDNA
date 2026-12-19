@@ -20,6 +20,7 @@ import {
 import {
   LEDGER_EXTRACT_SYSTEM,
   batchSubjects,
+  expandGroups,
   buildComparePrompt,
   buildExtractPrompt,
   groupFacts,
@@ -52,6 +53,8 @@ export interface ScreenFactCheck {
   cost_usd: number | null;
   /** The text checked; a later rewrite of the part makes the check stale. */
   text_hash: string;
+  /** Parts or fact groups that could not be checked even after a retry. */
+  unchecked?: number;
   items: SavedFactCheck[];
 }
 
@@ -157,14 +160,22 @@ export async function checkScreenFacts(passId: string, part: ScreenPart): Promis
   let cost: number | null = null;
   const { default: Anthropic } = await import("@anthropic-ai/sdk");
   const client = new Anthropic();
-  const call = async (system: string, user: string, maxTokens: number) => {
-    const res = await client.messages
-      .stream({ model: model(), max_tokens: maxTokens, system, messages: [{ role: "user", content: user }] })
-      .finalMessage();
-    const c = estimateCallCostUsd(res.model || model(), usageFromAnthropicMessage(res.usage));
-    if (c != null) cost = (cost ?? 0) + c;
-    return res.content.map((x) => (x.type === "text" ? x.text : "")).join("");
+  /** One model call, retried once; a second failure throws. */
+  const call = async (system: string, user: string, maxTokens: number): Promise<string> => {
+    for (let attempt = 0; ; attempt++) {
+      try {
+        const res = await client.messages
+          .stream({ model: model(), max_tokens: maxTokens, system, messages: [{ role: "user", content: user }] })
+          .finalMessage();
+        const c = estimateCallCostUsd(res.model || model(), usageFromAnthropicMessage(res.usage));
+        if (c != null) cost = (cost ?? 0) + c;
+        return res.content.map((x) => (x.type === "text" ? x.text : "")).join("");
+      } catch (e) {
+        if (attempt >= 1) throw e;
+      }
+    }
   };
+  let unchecked = 0;
 
   // 1. What the script states, quoted exactly.
   const windows = ledgerWindows(target.text, 16_000);
@@ -179,14 +190,20 @@ export async function checkScreenFacts(passId: string, part: ScreenPart): Promis
         return parseExtracted(raw, text, () => target.label);
       } catch (e) {
         console.error("[screen-fact-check] extract failed", e instanceof Error ? e.message : e);
+        unchecked++;
         return [] as LedgerFact[];
       }
     })
   ).flat();
 
   // 2. Compared with the novel, the series and the bible.
-  const groups = groupFacts(facts);
-  const batches = batchSubjects(subjectsToCompare(groups, corpusFor(books, entries)));
+  if (windows.length && unchecked === windows.length) {
+    return { ok: false, error: "The fact check could not read this text. Try Check again in a minute." };
+  }
+  const grouped = groupFacts(facts);
+  const groups = expandGroups(grouped);
+  const wanted = new Set(subjectsToCompare(grouped, corpusFor(books, entries)));
+  const batches = batchSubjects([...groups.keys()].filter((k) => wanted.has(k.replace(/#\d+$/, ""))));
   const conflicts = (
     await pool(batches, async (keys) => {
       const batchGroups = keys.map((k) => [k, groups.get(k) ?? []] as [string, LedgerFact[]]).filter(([, l]) => l.length);
@@ -201,6 +218,7 @@ export async function checkScreenFacts(passId: string, part: ScreenPart): Promis
         return parseConflicts(raw, batchGroups, evidence).filter((c) => !facts.some((f) => f.quote === c.other_quote));
       } catch (e) {
         console.error("[screen-fact-check] compare failed", e instanceof Error ? e.message : e);
+        unchecked++;
         return [];
       }
     })
@@ -218,6 +236,7 @@ export async function checkScreenFacts(passId: string, part: ScreenPart): Promis
     checked_at: new Date().toISOString(),
     cost_usd: cost,
     text_hash: quoteHash(target.text),
+    unchecked,
     items: items.map(toSaved),
   };
   const err = await saveCheck(row.manuscript_id, passId, check);

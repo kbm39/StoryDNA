@@ -42,6 +42,7 @@ import {
   batchSubjects,
   buildComparePrompt,
   buildExtractPrompt,
+  expandGroups,
   groupFacts,
   ledgerWindows,
   parseConflicts,
@@ -376,11 +377,13 @@ export async function step(
 
   if (stage === "compare") {
     const { books, entries } = await loadEvidenceWithDraft(manuscriptId, state.title, draft);
-    const groups = groupFacts(state.facts);
+    const grouped = groupFacts(state.facts);
+    const groups = expandGroups(grouped);
     if (!state.subjectBatches) {
       // The book's own text is not proof of itself, so the corpus here is the rest of the series and the bible.
       const others = books.filter((b) => b.title !== state.title.replace(/_/g, " "));
-      state.subjectBatches = batchSubjects(subjectsToCompare(groups, corpusFor(others, entries)));
+      const wanted = new Set(subjectsToCompare(grouped, corpusFor(others, entries)));
+      state.subjectBatches = batchSubjects([...groups.keys()].filter((k) => wanted.has(k.replace(/#\d+$/, ""))));
     }
     const batches = state.subjectBatches.slice(state.subjectNext, state.subjectNext + PER_STEP);
     const conflicts = await pool(batches, async (keys) => {

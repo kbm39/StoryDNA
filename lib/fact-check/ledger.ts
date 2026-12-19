@@ -166,6 +166,31 @@ export function subjectsToCompare(groups: Map<string, LedgerFact[]>, corpusLower
     .map(([k]) => k);
 }
 
+/**
+ * Subjects with more distinct statements than one comparison holds are split
+ * into several comparisons. Each part repeats the subject's first statements,
+ * so every later statement is still compared with the earliest ones and with
+ * the others in its part. Keys of extra parts end in "#2", "#3" and so on.
+ */
+export function expandGroups(groups: Map<string, LedgerFact[]>, max = LEDGER_FACTS_PER_SUBJECT): Map<string, LedgerFact[]> {
+  const out = new Map<string, LedgerFact[]>();
+  const anchor = Math.floor(max / 4);
+  for (const [k, list] of groups) {
+    const distinct = distinctFacts(list);
+    if (distinct.length <= max) {
+      out.set(k, distinct);
+      continue;
+    }
+    const head = distinct.slice(0, anchor);
+    const rest = distinct.slice(anchor);
+    const size = max - anchor;
+    for (let i = 0, n = 1; i < rest.length; i += size, n++) {
+      out.set(n === 1 ? k : `${k}#${n}`, [...head, ...rest.slice(i, i + size)]);
+    }
+  }
+  return out;
+}
+
 export function batchSubjects(keys: readonly string[], size = LEDGER_GROUP_BATCH): string[][] {
   const out: string[][] = [];
   for (let i = 0; i < keys.length; i += size) out.push(keys.slice(i, i + size));

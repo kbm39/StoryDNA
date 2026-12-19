@@ -175,3 +175,16 @@ test("a subject with many statements keeps every different value in the comparis
   const prompt = buildComparePrompt({ title: "PoR", textLabel: "the draft", groups: [["bruce", many]], evidence: [] });
   assert.match(prompt, /forty-nine/);
 });
+
+test("a subject with more distinct facts than one comparison holds is split, keeping its first facts in every part", async () => {
+  const { expandGroups } = await import("./ledger.ts");
+  const facts: LedgerFact[] = Array.from({ length: 150 }, (_, i) => ({ quote: `q${i} words here`, subject: "Bruce", attribute: "event" as const, value: `v${i}`, locator: null }));
+  const out = expandGroups(new Map([["bruce", facts]]), 80);
+  assert.deepEqual([...out.keys()], ["bruce", "bruce#2", "bruce#3"]);
+  const covered = new Set([...out.values()].flat().map((f) => f.value));
+  assert.equal(covered.size, 150);
+  for (const part of out.values()) {
+    assert.ok(part.length <= 80);
+    assert.equal(part[0]!.value, "v0");
+  }
+});

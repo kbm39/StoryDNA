@@ -6,7 +6,7 @@ import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { listLineEditorChapterHeadings } from "@/experts/line-editor/live-hard-cap.ts";
 import { estimateCallCostUsd, usageFromAnthropicMessage } from "@/lib/editorial-generation/literary-agent-cost.ts";
 import { findingKey, type DecisionRecord } from "@/lib/decisions/decisions.ts";
-import { passageInDraft } from "@/lib/edit-choices/overlap.ts";
+import { passageInDraft, passagesOverlap } from "@/lib/edit-choices/overlap.ts";
 import { recordDecision } from "@/app/actions/decisions.ts";
 import { queueEditChoice } from "@/app/actions/edit-choices.ts";
 import { loadEvidenceWithDraft } from "@/lib/fact-check/run.ts";
@@ -234,7 +234,13 @@ export async function resolveDevFix(input: {
   } else {
     const draft = (await getManuscriptReviewContext(input.manuscriptId))?.extractedText ?? "";
     const skipped: string[] = [];
+    const done: string[] = [];
     for (const e of plan.edits) {
+      // An edit overlapping one already queued from this plan would replace it in the queue.
+      if (done.some((d) => passagesOverlap(d, e.before))) {
+        skipped.push(e.where ?? "a passage");
+        continue;
+      }
       if (!passageInDraft(e.before, draft)) {
         skipped.push(e.where ?? "a passage");
         continue;
@@ -248,8 +254,10 @@ export async function resolveDevFix(input: {
         before: e.before,
         after: e.after || "[CUT]",
       });
-      if (q.ok) queued++;
-      else skipped.push(e.where ?? "a passage");
+      if (q.ok) {
+        queued++;
+        done.push(e.before);
+      } else skipped.push(e.where ?? "a passage");
     }
     if (!queued) return { ok: false, error: "None of this plan's edits could be queued; the passages have changed. Propose fixes again." };
     const d = await recordDecision({
@@ -260,7 +268,7 @@ export async function resolveDevFix(input: {
     });
     if (d.ok) decision = d.record;
     message = `Accepted. ${queued} edit${queued === 1 ? " is" : "s are"} in your chosen edits.${
-      skipped.length ? ` ${skipped.length} could not be queued because the passage has changed (${skipped.join(", ")}).` : ""
+      skipped.length ? ` ${skipped.length} could not be queued because the passage has changed or overlaps another edit (${skipped.join(", ")}).` : ""
     }`;
   }
 

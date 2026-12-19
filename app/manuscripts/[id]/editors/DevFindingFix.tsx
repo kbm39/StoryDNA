@@ -119,7 +119,20 @@ export default function DevFindingFix({
 
   return (
     <div className="mt-3 rounded-md border border-accent/30 p-3">
-      {!plans.length ? (
+      {!plans.length && decided ? (
+        <div className="flex flex-wrap items-center gap-2 rounded bg-foreground/[.05] px-2 py-1 text-xs">
+          <span className="font-semibold">
+            {fix!.status === "rejected" ? "Rejected" : fix!.chosen?.kind === "on_my_own" ? "Revising on your own" : `Accepted: ${fix!.chosen?.title}`}
+          </span>
+          {fix!.decided_at && <span className="text-black/55">{fix!.decided_at.slice(0, 10)}</span>}
+          <button type="button" disabled={pending} onClick={reopen} className="underline">
+            Undo
+          </button>
+          <button type="button" onClick={() => setTalkOpen((v) => !v)} className="underline">
+            {talkOpen ? "Close the conversation" : "Talk it through with the editor"}
+          </button>
+        </div>
+      ) : !plans.length ? (
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <button
             type="button"

@@ -11,7 +11,7 @@
  * mention. Pure: model calls and storage live in app/actions/dev-fix.ts.
  */
 
-import { passageInDraft } from "../edit-choices/overlap.ts";
+import { passageInDraft, passagesOverlap } from "../edit-choices/overlap.ts";
 import { extractJson, inventedInWording } from "../fact-check/review.ts";
 
 export interface DevFinding {
@@ -100,13 +100,19 @@ export function chapterNumber(word: string): number | null {
   return null;
 }
 
-const CHAPTER_REF = /\bchapters?\s+((?:[a-z]+-)?[a-z]+|\d+)/gi;
+const CHAPTER_REF = /\bchapters?\s+([a-z]+(?:[- ][a-z]+)?|\d+)/gi;
+
+/** A chapter number from the words after "Chapter": two words if they make one number ("Twenty One"), else the first. */
+export function chapterNumberAt(words: string): number | null {
+  const two = words.trim().split(/\s+/).slice(0, 2).join(" ");
+  return chapterNumber(two) ?? chapterNumber(two.split(/\s+/)[0] ?? "");
+}
 
 /** Chapter numbers a note mentions. */
 export function chaptersMentioned(text: string): number[] {
   const out = new Set<number>();
   for (const m of text.matchAll(CHAPTER_REF)) {
-    const n = chapterNumber(m[1]!);
+    const n = chapterNumberAt(m[1]!);
     if (n != null && n > 0) out.add(n);
   }
   return [...out];
@@ -132,8 +138,8 @@ export function passagesFor(finding: DevFinding, draft: string, chapters: readon
     used += t.length;
   };
   const numbered = chapters.map((c) => {
-    const m = /chapter\s+(\S+)/i.exec(c.title);
-    return { ...c, n: m ? chapterNumber(m[1]!) : null };
+    const m = /chapter\s+(.+)/i.exec(c.title);
+    return { ...c, n: m ? chapterNumberAt(m[1]!) : null };
   });
   const text = `${finding.title} ${finding.observation} ${finding.recommendation} ${finding.locator ?? ""} ${finding.excerpt ?? ""}`;
   // The chapter holding each quote the note makes.
@@ -219,7 +225,8 @@ export function parseDevPlans(raw: string, draft: string, corpusLower: string): 
       if (before.length < 6 || !passageInDraft(before, draft)) continue;
       if (after === before) continue;
       if (after && corpusLower.trim() && inventedInWording(before, after, corpusLower).length) continue;
-      if (edits.some((x) => passageInDraft(x.before, before) || passageInDraft(before, x.before))) continue;
+      // One edit per passage, judged the way the edit queue judges it, so accepting never drops an edit silently.
+      if (edits.some((x) => passagesOverlap(x.before, before))) continue;
       edits.push({ where: typeof e.where === "string" && e.where.trim() ? noDash(e.where) : null, before, after });
     }
     if (!edits.length) return;

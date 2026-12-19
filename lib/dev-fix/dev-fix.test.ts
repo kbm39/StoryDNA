@@ -105,3 +105,23 @@ test("talking it through can offer a plan, checked like any other", () => {
   assert.equal(parseDevChat(JSON.stringify({ answer: "Just an answer." }), DRAFT, corpus)!.plan, null);
   assert.equal(houseStyle("arc — that he"), "arc, that he");
 });
+
+test("two-word chapter numbers resolve whole, and overlapping edits in a plan keep only the first", async () => {
+  const { chapterNumberAt } = await import("./dev-fix.ts");
+  assert.deepEqual(chaptersMentioned("in Chapter Twenty One and in chapter Fifteen and later"), [21, 15]);
+  assert.equal(chapterNumberAt("TWENTY ONE"), 21);
+  assert.equal(chapterNumberAt("Twenty and"), 20);
+  const raw = JSON.stringify({
+    plans: [
+      {
+        title: "Overlap",
+        approach: "x",
+        edits: [
+          { replace: "Bruce turned in the car.", with: "Bruce turned." },
+          { replace: "Bruce turned in the car. \"You are good at seeing the board.", with: "Bruce looked at him." },
+        ],
+      },
+    ],
+  });
+  assert.equal(parseDevPlans(raw, DRAFT, corpus).plans[0]!.edits.length, 1);
+});

@@ -12,6 +12,7 @@ import {
   FACT_ASK_SYSTEM,
   buildFactAskPrompt,
   canRewrite,
+  queuesEdit,
   corpusFor,
   itemKey,
   itemTerms,
@@ -38,6 +39,8 @@ const friendly = (m: string) =>
 
 export interface FactCheckReviewState {
   status: ReviewStatus;
+  /** Which proposal the author accepted, when known. */
+  chosen_index?: number | null;
   chosen_text: string | null;
   note: string | null;
   decided_at: string;
@@ -61,7 +64,10 @@ export interface SavedFactCheck {
   excerpt: string | null;
   locator: string | null;
   option_text: string | null;
-  proposal: Proposal | null;
+  /** At least three choices on runs since three proposals; one on older runs; none before 0054. */
+  proposals: Proposal[];
+  /** Index into proposals of the recommended one. */
+  recommended: number;
   review: FactCheckReviewState | null;
 }
 
@@ -78,6 +84,7 @@ export interface FactCheckSummary {
 const BASE_COLUMNS = "finding_key, expert_key, target, option_index, verdict, quote, source, why, cost_usd, created_at, manuscript_version_id";
 const REVIEW_COLUMNS =
   ", item_key, expert_label, finding_id, finding_title, claim, excerpt, locator, option_text, proposed_action, proposed_text, proposed_summary";
+const MULTI_COLUMNS = ", proposals, recommended_index";
 
 type Row = {
   finding_key: string;
@@ -102,6 +109,8 @@ type Row = {
   proposed_action?: string | null;
   proposed_text?: string | null;
   proposed_summary?: string | null;
+  proposals?: Proposal[] | null;
+  recommended_index?: number | null;
 };
 
 function toSaved(r: Row, reviews: Map<string, FactCheckReviewState>): SavedFactCheck {
@@ -124,23 +133,41 @@ function toSaved(r: Row, reviews: Map<string, FactCheckReviewState>): SavedFactC
     excerpt: r.excerpt ?? null,
     locator: r.locator ?? null,
     option_text: r.option_text ?? null,
-    proposal:
-      r.proposed_action && r.proposed_summary
-        ? { action: r.proposed_action as ProposalAction, text: r.proposed_text ?? null, summary: r.proposed_summary }
-        : null,
+    ...savedProposals(r),
     review: reviews.get(key) ?? null,
   };
+}
+
+function savedProposals(r: Row): { proposals: Proposal[]; recommended: number } {
+  const many = Array.isArray(r.proposals) ? r.proposals.filter((p) => p && typeof p.summary === "string" && p.action) : [];
+  if (many.length) {
+    const rec = r.recommended_index ?? 0;
+    return { proposals: many, recommended: rec >= 0 && rec < many.length ? rec : 0 };
+  }
+  if (r.proposed_action && r.proposed_summary) {
+    return {
+      proposals: [{ action: r.proposed_action as ProposalAction, text: r.proposed_text ?? null, summary: r.proposed_summary }],
+      recommended: 0,
+    };
+  }
+  return { proposals: [], recommended: 0 };
 }
 
 async function loadReviews(manuscriptId: string): Promise<{ ok: true; reviews: Map<string, FactCheckReviewState> } | Fail> {
   const { data, error } = await getSupabaseAdmin()
     .from("fact_check_reviews")
-    .select("item_key, status, chosen_text, note, decided_at")
+    .select("*")
     .eq("manuscript_id", manuscriptId);
   if (error) return { ok: false, error: friendly(error.message) };
   const reviews = new Map<string, FactCheckReviewState>();
   for (const r of (data ?? []) as Array<FactCheckReviewState & { item_key: string }>) {
-    reviews.set(r.item_key, { status: r.status, chosen_text: r.chosen_text, note: r.note, decided_at: r.decided_at });
+    reviews.set(r.item_key, {
+      status: r.status,
+      chosen_index: r.chosen_index ?? null,
+      chosen_text: r.chosen_text,
+      note: r.note,
+      decided_at: r.decided_at,
+    });
   }
   return { ok: true, reviews };
 }
@@ -154,7 +181,8 @@ export async function listFactChecks(manuscriptId: string): Promise<({ ok: true 
     const r = await supabase.from("finding_fact_checks").select(columns).eq("manuscript_id", manuscriptId);
     return { data: r.data as unknown, error: r.error };
   };
-  let res = await fetchRows(BASE_COLUMNS + REVIEW_COLUMNS);
+  let res = await fetchRows(BASE_COLUMNS + REVIEW_COLUMNS + MULTI_COLUMNS);
+  if (res.error && /proposals|recommended_index/.test(res.error.message)) res = await fetchRows(BASE_COLUMNS + REVIEW_COLUMNS);
   if (res.error && friendly(res.error.message) === REVIEW_MIGRATION_HINT) {
     reviewReady = false;
     res = await fetchRows(BASE_COLUMNS);
@@ -221,7 +249,9 @@ export async function resolveFactCheck(input: {
   manuscriptId: string;
   itemKey: string;
   status: ReviewStatus;
-  /** Wording to use instead of the proposal's, such as a revision from the questions. */
+  /** Which proposal to accept; the recommended one when left out. */
+  choice?: number | null;
+  /** Wording to use instead of any proposal, such as a revision from the questions. */
   text?: string | null;
   note?: string | null;
 }): Promise<{ ok: true; review: FactCheckReviewState; decision: DecisionRecord | null; queued: boolean; message: string } | Fail> {
@@ -231,7 +261,12 @@ export async function resolveFactCheck(input: {
   if (!loaded.ok) return loaded;
   const it = loaded.item;
   const own = input.text?.trim() || null;
-  const action: ProposalAction | null = own ? "use_text" : (it.proposal?.action ?? null);
+  const index = own ? null : (input.choice ?? it.recommended);
+  const picked = index != null ? (it.proposals[index] ?? null) : null;
+  if (input.status === "accepted" && !own && !picked) {
+    return { ok: false, error: "That proposal is no longer on file. Run Check facts again." };
+  }
+  const action: ProposalAction | null = own ? "use_text" : (picked?.action ?? null);
   let decision: DecisionRecord | null = null;
   let queued = false;
   let chosen: string | null = null;
@@ -239,8 +274,8 @@ export async function resolveFactCheck(input: {
 
   if (input.status === "accepted") {
     if (!action) return { ok: false, error: "This check has no proposed fix yet. Run Check facts again to get one." };
-    if (action === "use_text") {
-      const text = own ?? it.proposal?.text ?? "";
+    if (queuesEdit(action)) {
+      const text = own ?? picked?.text ?? "";
       if (!text.trim()) return { ok: false, error: "The proposed fix has no wording to use." };
       if (!it.excerpt?.trim()) return { ok: false, error: "This finding did not quote the manuscript, so the fix cannot become an edit. Apply it by hand." };
       if (!canRewrite(it)) return { ok: false, error: "The quoted passage is too long to replace safely in one edit. Apply the fix by hand." };
@@ -264,10 +299,16 @@ export async function resolveFactCheck(input: {
         excerpt: it.excerpt,
         decision: "accepted_modified",
         chosenText: text,
-        note: "Corrected by the fact check review.",
+        note:
+          action === "use_option"
+            ? `The fact check review chose the expert's option ${String.fromCharCode(65 + (picked?.option_index ?? 0))}.`
+            : "Corrected by the fact check review.",
       });
       if (d.ok) decision = d.record;
-      message = "Accepted. The corrected wording is in your chosen edits.";
+      message =
+        action === "use_option"
+          ? `Accepted. The expert's option ${String.fromCharCode(65 + (picked?.option_index ?? 0))} is in your chosen edits.`
+          : "Accepted. The corrected wording is in your chosen edits.";
     } else if (action === "set_aside") {
       const d = await recordDecision({
         manuscriptId: input.manuscriptId,
@@ -283,6 +324,10 @@ export async function resolveFactCheck(input: {
       message = "Accepted. The finding is set aside, and the experts will be told not to raise it again.";
     } else if (action === "avoid_option") {
       message = `Accepted. Option ${String.fromCharCode(65 + (it.option_index ?? 0))} is marked as wrong on the facts. Pick another option on the finding, or leave the passage.`;
+    } else if (action === "keep_as_written") {
+      message = "Accepted. The passage stays exactly as you wrote it.";
+    } else if (action === "revise_by_hand") {
+      message = "Accepted. Marked for you to revise by hand; nothing was queued.";
     } else {
       message = "Accepted. The finding stays open on its expert's page for you to decide.";
     }
@@ -290,24 +335,29 @@ export async function resolveFactCheck(input: {
 
   const review: FactCheckReviewState = {
     status: input.status,
+    chosen_index: input.status === "accepted" ? index : null,
     chosen_text: chosen,
     note: input.note?.trim().slice(0, 2000) || null,
     decided_at: new Date().toISOString(),
   };
-  const { error } = await getSupabaseAdmin()
-    .from("fact_check_reviews")
-    .upsert(
-      {
-        manuscript_id: input.manuscriptId,
-        item_key: it.item_key,
-        status: review.status,
-        proposed_action: action,
-        chosen_text: review.chosen_text,
-        note: review.note,
-        decided_at: review.decided_at,
-      },
-      { onConflict: "manuscript_id,item_key" },
-    );
+  const row: Record<string, unknown> = {
+    manuscript_id: input.manuscriptId,
+    item_key: it.item_key,
+    status: review.status,
+    proposed_action: input.status === "accepted" ? action : null,
+    chosen_index: review.chosen_index,
+    chosen_text: review.chosen_text,
+    note: review.note,
+    decided_at: review.decided_at,
+  };
+  const upsert = (r: Record<string, unknown>) =>
+    getSupabaseAdmin().from("fact_check_reviews").upsert(r, { onConflict: "manuscript_id,item_key" });
+  let { error } = await upsert(row);
+  if (error && /chosen_index/.test(error.message)) {
+    // Before migration 0055.
+    delete row.chosen_index;
+    ({ error } = await upsert(row));
+  }
   if (error) return { ok: false, error: friendly(error.message) };
   return { ok: true, review, decision, queued, message };
 }
@@ -334,7 +384,7 @@ export async function reopenFactCheck(
   const was = prior.data as { status: ReviewStatus; proposed_action: ProposalAction | null } | null;
 
   let decision: DecisionRecord | null = null;
-  if (was?.status === "accepted" && (was.proposed_action === "set_aside" || was.proposed_action === "use_text")) {
+  if (was?.status === "accepted" && was.proposed_action && (was.proposed_action === "set_aside" || queuesEdit(was.proposed_action))) {
     const loaded = await loadItem(manuscriptId, key);
     if (loaded.ok) {
       const it = loaded.item;
@@ -387,11 +437,13 @@ export async function askAboutFactCheck(input: {
     target: s.target,
     option_index: s.option_index,
     option_text: s.option_text,
+    alternatives: [],
     verdict: s.verdict,
     quote: s.quote,
     source: s.source,
     why: s.why,
-    proposal: s.proposal ?? { action: "keep_finding", text: null, summary: "No fix proposed yet." },
+    proposals: s.proposals,
+    recommended: s.recommended,
   };
 
   const meta = await getManuscriptMeta(input.manuscriptId);

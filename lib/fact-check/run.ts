@@ -263,8 +263,9 @@ export async function runFactChecks(args: {
   checks.push(...results.flat());
   const merged = mergeChecks(checks);
 
-  // A proposed fix for every flagged item. Wording that names something the
-  // books never mention is dropped, and the item keeps its default proposal.
+  // Three or more proposed fixes for every flagged item, one recommended.
+  // Wording that names something the books never mention is dropped, and
+  // proposals that invent nothing fill each item up to three.
   const items = reviewItems(merged, args.findings);
   const corpus = corpusFor(books, entries);
   const toPropose = items.filter(needsModelProposal);
@@ -276,7 +277,7 @@ export async function runFactChecks(args: {
       const res = await client.messages
         .stream({
           model: args.model,
-          max_tokens: 6_000,
+          max_tokens: 10_000,
           system: PROPOSE_FIX_SYSTEM,
           messages: [{ role: "user", content: buildProposePrompt({ title: args.title, items: batch, evidence }) }],
         })
@@ -291,7 +292,10 @@ export async function runFactChecks(args: {
   for (const map of proposals) {
     for (const it of items) {
       const p = map.get(it.item_key);
-      if (p) it.proposal = p;
+      if (p) {
+        it.proposals = p.proposals;
+        it.recommended = p.recommended;
+      }
     }
   }
 
@@ -304,8 +308,20 @@ export async function runFactChecks(args: {
   };
 }
 
-function reviewColumns(c: FactCheck, it: ReviewItem | undefined): Record<string, unknown> {
+/** Actions migration 0054 accepts in proposed_action. */
+const SINGLE_ACTIONS = new Set(["use_text", "set_aside", "avoid_option", "keep_finding"]);
+
+function reviewColumns(c: FactCheck, it: ReviewItem | undefined, full: boolean): Record<string, unknown> {
+  let rec = it?.proposals[it.recommended];
+  if (!full && rec && !SINGLE_ACTIONS.has(rec.action)) rec = it?.proposals.find((p) => SINGLE_ACTIONS.has(p.action));
+  const multi = full
+    ? {
+        proposals: it?.proposals.map((p) => ({ ...p, text: p.text?.slice(0, 4000) ?? null })) ?? null,
+        recommended_index: it ? it.recommended : null,
+      }
+    : {};
   return {
+    ...multi,
     item_key: itemKey(c),
     expert_label: it?.expert ?? null,
     finding_id: it?.finding_id ?? null,
@@ -314,9 +330,10 @@ function reviewColumns(c: FactCheck, it: ReviewItem | undefined): Record<string,
     excerpt: it?.excerpt ?? null,
     locator: it?.locator ?? null,
     option_text: it?.option_text?.slice(0, 4000) ?? null,
-    proposed_action: it?.proposal.action ?? null,
-    proposed_text: it?.proposal.text?.slice(0, 4000) ?? null,
-    proposed_summary: it?.proposal.summary ?? null,
+    // The recommended proposal, for anything that reads only one.
+    proposed_action: rec?.action ?? null,
+    proposed_text: rec?.text?.slice(0, 4000) ?? null,
+    proposed_summary: rec?.summary ?? null,
   };
 }
 
@@ -325,10 +342,13 @@ export async function saveFactChecks(
   manuscriptId: string,
   versionId: string | null,
   run: FactCheckRun,
-  /** False before migration 0054, which adds the review list columns. */
-  opts: { reviewColumns?: boolean } = {},
+  /**
+   * Which review list columns the database has: "full" from migration 0055,
+   * "single" (one proposal per check) from 0054, "none" before that.
+   */
+  opts: { reviewColumns?: "full" | "single" | "none" } = {},
 ): Promise<{ ok: true } | { ok: false; error: string }> {
-  const withReview = opts.reviewColumns !== false;
+  const level = opts.reviewColumns ?? "full";
   const supabase = getSupabaseAdmin();
   const runAt = new Date().toISOString();
   const del = await supabase.from("finding_fact_checks").delete().eq("manuscript_id", manuscriptId);
@@ -364,7 +384,7 @@ export async function saveFactChecks(
       why: c.why,
       cost_usd: i === 0 ? run.costUsd : null,
       created_at: runAt,
-      ...(withReview ? reviewColumns(c, it) : {}),
+      ...(level === "none" ? {} : reviewColumns(c, it, level === "full")),
     };
   });
   rows.push({
@@ -382,9 +402,12 @@ export async function saveFactChecks(
     created_at: runAt,
   });
   const { error } = await supabase.from("finding_fact_checks").insert(rows);
-  // Before migration 0054 the review columns do not exist; save the checks without them.
-  if (error && withReview && /item_key|proposed_|option_text|expert_label|schema cache/.test(error.message)) {
-    return saveFactChecks(manuscriptId, versionId, run, { reviewColumns: false });
+  // An older database lacks some review columns; save what it can hold.
+  if (error && level === "full" && /proposals|recommended_index|proposed_action_check/.test(error.message)) {
+    return saveFactChecks(manuscriptId, versionId, run, { reviewColumns: "single" });
+  }
+  if (error && level !== "none" && /item_key|proposed_|option_text|expert_label|schema cache/.test(error.message)) {
+    return saveFactChecks(manuscriptId, versionId, run, { reviewColumns: "none" });
   }
   return error ? { ok: false, error: error.message } : { ok: true };
 }

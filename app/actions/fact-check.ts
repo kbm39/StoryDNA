@@ -379,14 +379,16 @@ export async function resolveFactCheck(input: {
       const text = own ?? picked?.text ?? "";
       if (!text.trim()) return { ok: false, error: "The proposed fix has no wording to use." };
       if (!it.excerpt?.trim()) return { ok: false, error: "This finding did not quote the manuscript, so the fix cannot become an edit. Apply it by hand." };
-      if (!canRewrite(it)) return { ok: false, error: "The quoted passage is too long to replace safely in one edit. Apply the fix by hand." };
+      // A span edit replaces only its own words; whole-passage wording needs a passage short enough to have been seen whole.
+      const span = own ? null : (picked?.target ?? null);
+      if (!span && !canRewrite(it)) return { ok: false, error: "The quoted passage is too long to replace safely in one edit. Apply the fix by hand." };
       const q = await queueEditChoice({
         manuscriptId: input.manuscriptId,
         expertKey: it.expert_key,
         findingId: it.finding_id || it.finding_key,
         findingTitle: it.finding_title,
         chapterLabel: it.locator,
-        before: it.excerpt,
+        before: span ?? it.excerpt,
         after: text,
       });
       if (!q.ok) return q;

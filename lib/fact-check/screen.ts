@@ -135,14 +135,15 @@ export function screenReview(c: LineConflict, part: ScreenPart): { check: FactCh
     quote: c.other_quote,
     source: c.other_source,
     why: c.why,
+    // Fallbacks for when no edits could be written; "revise it yourself" is listed last and never recommended.
     proposals: [
-      { action: "revise_by_hand", text: null, summary: `Change this line of the script so it agrees with ${c.other_source}. You edit it by hand.` },
       {
         action: "keep_as_written",
         text: null,
         summary: "Keep it. The change is deliberate for the screen version, and the novel stays as it is.",
       },
       { action: "set_aside", text: null, summary: "This is not a real conflict. Set it aside." },
+      { action: "revise_by_hand", text: null, summary: `Change this line of the script so it agrees with ${c.other_source}. You edit it by hand.` },
     ],
     recommended: 0,
   };

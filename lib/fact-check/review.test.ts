@@ -8,8 +8,12 @@ import {
   buildProposePrompt,
   corpusFor,
   MIN_PROPOSALS,
+  buildMoreEditsPrompt,
   defaultProposals,
   mergeProposals,
+  needsMoreEdits,
+  pickRecommended,
+  substantiveCount,
   itemKey,
   needsModelProposal,
   parseFactAsk,
@@ -90,12 +94,14 @@ test("defaultProposals gives at least three choices in every case, best first", 
   assert.deepEqual(only.map((p) => p.action), ["keep_as_written", "revise_by_hand", "set_aside"]);
 });
 
-test("mergeProposals keeps the model's recommendation and fills to three without repeats", () => {
+test("mergeProposals fills to three without repeats and always recommends a concrete edit", () => {
   const a = { action: "use_text" as const, text: "One.", summary: "a" };
   const b = { action: "keep_as_written" as const, text: null, summary: "b" };
   const merged = mergeProposals([a, b], 1, [b, { action: "revise_by_hand", text: null, summary: "c" }]);
   assert.deepEqual(merged.proposals.map((p) => p.summary), ["a", "b", "c"]);
-  assert.equal(merged.recommended, 1);
+  assert.equal(merged.recommended, 0, "keep as written cannot be recommended while an edit exists");
+  const noEdits = mergeProposals([{ action: "revise_by_hand", text: null, summary: "x" }, b], 0, []);
+  assert.equal(noEdits.proposals[noEdits.recommended]!.action, "keep_as_written", "revise it yourself is never recommended");
 });
 
 test("sortForReview puts conflicts first, then invented names, then partial answers", () => {
@@ -151,7 +157,8 @@ test("parseProposals keeps three or more choices, drops invented wording and bad
     ],
   });
   const p3 = parseProposals(later, items, corpus).get(opt.item_key)!;
-  assert.equal(p3.proposals[p3.recommended]!.summary, "Recommended.");
+  assert.equal(p3.proposals[p3.recommended]!.action, "use_option", "a concrete edit is recommended over revise it yourself");
+  assert.ok(!p3.proposals.some((p, n) => n === p3.recommended && p.action === "revise_by_hand"));
 
   const fin = items.find((i) => i.target === "finding")!;
   const aside = JSON.stringify({
@@ -201,20 +208,68 @@ test("parseFactAsk keeps only quotes found in the books and drops a revision tha
   assert.match(prompt, /Author: Is she at Cedars\?/);
 });
 
-test("a passage too long to show whole is never rewritten", () => {
-  const long = findingsFromReviewJson("line_editor", [
-    {
-      title: "Long passage",
-      observation: "Too much.",
-      manuscript_evidence: [{ excerpt: "Monique worked nights in the ER at Cedars. ".repeat(100) }],
-      suggested_alternatives: ["Monique worked nights in the ER at St. Joseph's under Brennan."],
-    },
-  ]);
+test("a long passage is edited span by span, never rewritten whole, and a passage too long to show is never sent", () => {
+  const mk = (n: number) =>
+    findingsFromReviewJson("line_editor", [
+      {
+        title: "Long passage",
+        observation: "Too much.",
+        manuscript_evidence: [{ excerpt: "Monique worked nights in the ER at Cedars. ".repeat(n) }],
+        suggested_alternatives: ["Monique worked nights in the ER at St. Joseph's under Brennan."],
+      },
+    ]);
+  const long = mk(100);
   const items = reviewItems(inventedNameChecks(long, books, entries), long);
   assert.equal(items.length, 1);
-  assert.equal(needsModelProposal(items[0]!), false);
-  const raw = JSON.stringify({ items: [{ key: items[0]!.item_key, proposals: [{ action: "use_text", text: "Monique worked nights at Cedars.", summary: "Shorter." }] }] });
-  assert.equal(parseProposals(raw, items, corpus).size, 0);
+  assert.equal(needsModelProposal(items[0]!), true);
+  const whole = JSON.stringify({ items: [{ key: items[0]!.item_key, proposals: [{ action: "use_text", text: "Monique worked nights at Cedars.", summary: "Shorter." }] }] });
+  const w = parseProposals(whole, items, corpus).get(items[0]!.item_key);
+  assert.ok(!w || !w.proposals.some((p) => p.action === "use_text"), "no whole-passage rewrite of a long passage");
+  const span = JSON.stringify({
+    items: [
+      {
+        key: items[0]!.item_key,
+        recommended: 0,
+        proposals: [
+          { action: "use_text", replace: "Monique worked nights in the ER at Cedars.", text: "Monique worked the night shift in the Cedars ER.", summary: "Tighter." },
+          { action: "use_text", replace: "not in the passage at all", text: "x", summary: "Bad span." },
+        ],
+      },
+    ],
+  });
+  const sp = parseProposals(span, items, corpus).get(items[0]!.item_key)!;
+  const edits = sp.proposals.filter((p) => p.action === "use_text");
+  assert.equal(edits.length, 1);
+  assert.equal(edits[0]!.target, "Monique worked nights in the ER at Cedars.");
+  assert.equal(sp.recommended, sp.proposals.indexOf(edits[0]!));
   const ask = parseFactAsk(JSON.stringify({ answer: "Here.", quotes: [], revised: "Monique worked nights at Cedars." }), [], items[0]!, corpus)!;
   assert.equal(ask.revised, null);
+
+  const huge = mk(400);
+  assert.equal(needsModelProposal(reviewItems(inventedNameChecks(huge, books, entries), huge)[0]!), false);
 });
+
+test("a second pass adds edits and keeps the recommendation on an edit", () => {
+  const items = reviewItems(inventedNameChecks(le, books, entries), le);
+  const it = { ...items[0]!, proposals: [{ action: "keep_as_written" as const, text: null, summary: "k" }, { action: "revise_by_hand" as const, text: null, summary: "r" }], recommended: 0 };
+  assert.equal(substantiveCount(it), 0);
+  assert.ok(needsMoreEdits(it));
+  const raw = JSON.stringify({
+    items: [
+      {
+        key: it.item_key,
+        proposals: [
+          { action: "use_text", text: "Monique worked the night shift at Cedars.", summary: "One." },
+          { action: "use_text", text: "Monique took nights in the Cedars ER.", summary: "Two." },
+        ],
+      },
+    ],
+  });
+  const got = parseProposals(raw, [it], corpus, "more").get(it.item_key)!;
+  assert.equal(got.proposals.filter((p) => p.action === "use_text").length, 2);
+  assert.equal(got.proposals[got.recommended]!.action, "use_text");
+  assert.ok(got.proposals.length <= 5);
+  assert.match(buildMoreEditsPrompt({ title: "PoR", items: [it], evidence: [] }), /already has 0 edits/);
+  assert.equal(pickRecommended([{ action: "revise_by_hand", text: null, summary: "r" }], 0), 0, "with nothing else, there is nothing to move to");
+});
+

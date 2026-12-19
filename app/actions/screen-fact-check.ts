@@ -282,7 +282,7 @@ export async function resolveScreenFact(input: {
     const action = own ? "use_text" : picked!.action;
     if (queuesEdit(action)) {
       const text = own ?? picked!.text ?? "";
-      const quote = item.excerpt ?? "";
+      const quote = (own ? null : picked?.target) ?? item.excerpt ?? "";
       const i = actIndex(input.part);
       if (i == null) {
         const next = notes.map ? replaceInMap(notes.map, quote, text) : null;

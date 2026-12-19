@@ -43,10 +43,13 @@ import {
   itemKey,
   PROPOSE_BATCH,
   PROPOSE_FIX_SYSTEM,
+  buildMoreEditsPrompt,
   buildProposePrompt,
   corpusFor,
   itemTerms,
   needsModelProposal,
+  needsMoreEdits,
+  pickRecommended,
   parseProposals,
   reviewItems,
   type ReviewItem,
@@ -374,6 +377,41 @@ export async function proposeItems(args: {
       }
     }
   }
+
+  // Every item needs two concrete edits. Ask once more for any still short.
+  const short = toPropose.filter(needsMoreEdits);
+  const moreBatches: ReviewItem[][] = [];
+  for (let i = 0; i < short.length; i += PROPOSE_BATCH) moreBatches.push(short.slice(i, i + PROPOSE_BATCH));
+  const more = await pool(moreBatches, async (batch) => {
+    const evidence = gatherEvidence(books, entries, [...new Set(batch.flatMap((it) => itemTerms(it)))]);
+    try {
+      const res = await client.messages
+        .stream({
+          model: args.model,
+          max_tokens: 8_000,
+          system: PROPOSE_FIX_SYSTEM,
+          messages: [{ role: "user", content: buildMoreEditsPrompt({ title: args.title, items: batch, evidence }) }],
+        })
+        .finalMessage();
+      const c = estimateCallCostUsd(res.model || args.model, usageFromAnthropicMessage(res.usage));
+      if (c != null) costUsd = (costUsd ?? 0) + c;
+      return parseProposals(res.content.map((x) => (x.type === "text" ? x.text : "")).join(""), batch, corpus, "more");
+    } catch (e) {
+      console.error("[fact-check] more edits failed", e instanceof Error ? e.message : e);
+      return new Map<string, { proposals: ReviewItem["proposals"]; recommended: number }>();
+    }
+  });
+  for (const map of more) {
+    for (const it of items) {
+      const p = map.get(it.item_key);
+      if (p) {
+        it.proposals = p.proposals;
+        it.recommended = p.recommended;
+      }
+    }
+  }
+  // Whatever the passes produced, "revise it yourself" is never the recommendation.
+  for (const it of items) it.recommended = pickRecommended(it.proposals, it.recommended);
   return costUsd;
 }
 

@@ -145,3 +145,21 @@ test("parseFactAsk keeps only quotes found in the books and drops a revision tha
   assert.match(prompt, /AUTHOR'S QUESTION: Where else\?/);
   assert.match(prompt, /Author: Is she at Cedars\?/);
 });
+
+test("a passage too long to show whole is never rewritten", () => {
+  const long = findingsFromReviewJson("line_editor", [
+    {
+      title: "Long passage",
+      observation: "Too much.",
+      manuscript_evidence: [{ excerpt: "Monique worked nights in the ER at Cedars. ".repeat(100) }],
+      suggested_alternatives: ["Monique worked nights in the ER at St. Joseph's under Brennan."],
+    },
+  ]);
+  const items = reviewItems(inventedNameChecks(long, books, entries), long);
+  assert.equal(items.length, 1);
+  assert.equal(needsModelProposal(items[0]!), false);
+  const raw = JSON.stringify({ proposals: [{ key: items[0]!.item_key, action: "use_text", text: "Monique worked nights at Cedars.", summary: "Shorter." }] });
+  assert.equal(parseProposals(raw, items, corpus).size, 0);
+  const ask = parseFactAsk(JSON.stringify({ answer: "Here.", quotes: [], revised: "Monique worked nights at Cedars." }), [], items[0]!, corpus)!;
+  assert.equal(ask.revised, null);
+});

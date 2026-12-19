@@ -150,6 +150,7 @@ function ReviewCard({
         setError(res.error);
         return;
       }
+      if (res.decision) await rememberDecision(manuscriptId, res.decision);
       setMessage(
         item.review?.chosen_text
           ? "Back on the list. The edit it queued is still in your chosen edits; remove it there if you no longer want it."

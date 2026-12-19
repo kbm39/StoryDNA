@@ -148,9 +148,20 @@ export function sortForReview<T extends Pick<ReviewItem, "verdict" | "locator" |
   );
 }
 
+/**
+ * The longest passage a rewrite may replace. The model is shown the whole
+ * passage it rewrites, never a cut, so a rewrite cannot drop text it never saw.
+ */
+export const REWRITE_MAX_CHARS = 3_000;
+
+export function canRewrite(item: Pick<ReviewItem, "excerpt">): boolean {
+  const t = item.excerpt?.trim() ?? "";
+  return Boolean(t) && t.length <= REWRITE_MAX_CHARS;
+}
+
 /** Items a model proposal can improve: a corrected option, or a rewrite for a partial answer. */
 export function needsModelProposal(item: ReviewItem): boolean {
-  if (!item.excerpt?.trim()) return false;
+  if (!canRewrite(item)) return false;
   return item.target === "option" || item.verdict === "partly";
 }
 
@@ -185,7 +196,7 @@ export function buildProposePrompt(args: {
       [
         `[${it.item_key}] ${it.expert}${it.locator ? `, ${it.locator}` : ""}`,
         `Expert's note: ${it.finding_title}. ${it.claim.slice(0, 600)}`,
-        it.excerpt && `As written: ${it.excerpt.slice(0, 600)}`,
+        it.excerpt && `As written: ${it.excerpt}`,
         it.option_text && `Proposed fix ${optionLetter(it.option_index ?? 0)}: ${it.option_text.slice(0, 600)}`,
         `Problem found: ${it.why}${it.quote ? ` Evidence: "${it.quote}" (${it.source ?? "the books"})` : ""}`,
       ]
@@ -252,8 +263,8 @@ export function parseProposals(
     if (!summary) continue;
     if (action === "use_text") {
       const text = noDash(typeof x.text === "string" ? x.text : "");
-      if (!text || !it.excerpt?.trim()) continue;
-      if (corpusLower.trim() && inventedInWording(it.excerpt, text, corpusLower).length) continue;
+      if (!text || !canRewrite(it)) continue;
+      if (corpusLower.trim() && inventedInWording(it.excerpt!, text, corpusLower).length) continue;
       out.set(it.item_key, { action, text, summary });
       continue;
     }
@@ -316,7 +327,7 @@ export function buildFactAskPrompt(args: {
 THE FLAGGED ITEM:
 Expert: ${it.expert}${it.locator ? `, ${it.locator}` : ""}
 Expert's note: ${it.finding_title}. ${it.claim.slice(0, 800)}
-${it.excerpt ? `As written: ${it.excerpt.slice(0, 800)}\n` : ""}${it.option_text ? `Proposed fix ${optionLetter(it.option_index ?? 0)}: ${it.option_text.slice(0, 800)}\n` : ""}What the check found: ${it.why}${it.quote ? ` "${it.quote}" (${it.source ?? "the books"})` : ""}
+${it.excerpt ? `As written: ${canRewrite(it) ? it.excerpt : `${it.excerpt.slice(0, REWRITE_MAX_CHARS)} [passage continues; too long to rewrite here]`}\n` : ""}${it.option_text ? `Proposed fix ${optionLetter(it.option_index ?? 0)}: ${it.option_text.slice(0, 800)}\n` : ""}What the check found: ${it.why}${it.quote ? ` "${it.quote}" (${it.source ?? "the books"})` : ""}
 Proposed solution: ${it.proposal.summary}${it.proposal.text ? ` New wording: ${it.proposal.text}` : ""}
 
 EVIDENCE:
@@ -364,7 +375,7 @@ export function parseFactAsk(
   }
   let revised = noDash(typeof json.revised === "string" ? json.revised : "") || null;
   let droppedRevision = false;
-  if (revised && (!item.excerpt?.trim() || (corpusLower.trim() && inventedInWording(item.excerpt, revised, corpusLower).length))) {
+  if (revised && (!canRewrite(item) || (corpusLower.trim() && inventedInWording(item.excerpt!, revised, corpusLower).length))) {
     revised = null;
     droppedRevision = true;
   }

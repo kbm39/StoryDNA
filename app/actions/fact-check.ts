@@ -11,6 +11,7 @@ import { gatherEvidence, type FactVerdict } from "@/lib/fact-check/fact-check.ts
 import {
   FACT_ASK_SYSTEM,
   buildFactAskPrompt,
+  canRewrite,
   corpusFor,
   itemKey,
   itemTerms,
@@ -242,6 +243,7 @@ export async function resolveFactCheck(input: {
       const text = own ?? it.proposal?.text ?? "";
       if (!text.trim()) return { ok: false, error: "The proposed fix has no wording to use." };
       if (!it.excerpt?.trim()) return { ok: false, error: "This finding did not quote the manuscript, so the fix cannot become an edit. Apply it by hand." };
+      if (!canRewrite(it)) return { ok: false, error: "The quoted passage is too long to replace safely in one edit. Apply the fix by hand." };
       const q = await queueEditChoice({
         manuscriptId: input.manuscriptId,
         expertKey: it.expert_key,
@@ -310,15 +312,48 @@ export async function resolveFactCheck(input: {
   return { ok: true, review, decision, queued, message };
 }
 
-/** Put a reviewed fact back on the list. An edit it queued stays queued until removed there. */
-export async function reopenFactCheck(manuscriptId: string, key: string): Promise<{ ok: true } | Fail> {
+/**
+ * Put a reviewed fact back on the list. If accepting it had set the finding
+ * aside or recorded new wording in the decisions ledger, the finding is
+ * reopened there too, so the experts may raise it again. An edit it queued
+ * stays in the chosen edits until removed there.
+ */
+export async function reopenFactCheck(
+  manuscriptId: string,
+  key: string,
+): Promise<{ ok: true; decision: DecisionRecord | null } | Fail> {
   await assertManuscriptAccess(manuscriptId);
-  const { error } = await getSupabaseAdmin()
+  const supabase = getSupabaseAdmin();
+  const prior = await supabase
     .from("fact_check_reviews")
-    .delete()
+    .select("status, proposed_action")
     .eq("manuscript_id", manuscriptId)
-    .eq("item_key", key);
-  return error ? { ok: false, error: friendly(error.message) } : { ok: true };
+    .eq("item_key", key)
+    .maybeSingle();
+  if (prior.error) return { ok: false, error: friendly(prior.error.message) };
+  const was = prior.data as { status: ReviewStatus; proposed_action: ProposalAction | null } | null;
+
+  let decision: DecisionRecord | null = null;
+  if (was?.status === "accepted" && (was.proposed_action === "set_aside" || was.proposed_action === "use_text")) {
+    const loaded = await loadItem(manuscriptId, key);
+    if (loaded.ok) {
+      const it = loaded.item;
+      const d = await recordDecision({
+        manuscriptId,
+        expertKey: it.expert_key,
+        findingId: it.finding_id,
+        findingTitle: it.finding_title,
+        excerpt: it.excerpt,
+        decision: "reopened",
+        note: "Reopened from the fact check review.",
+      });
+      if (!d.ok) return d;
+      decision = d.record;
+    }
+  }
+
+  const { error } = await supabase.from("fact_check_reviews").delete().eq("manuscript_id", manuscriptId).eq("item_key", key);
+  return error ? { ok: false, error: friendly(error.message) } : { ok: true, decision };
 }
 
 /**

@@ -33,7 +33,7 @@ const TARGET_LABEL: Partial<Record<SavedFactCheck["target"], string>> = {
 const REPEAT_AT = 3;
 
 const ACTION_LABEL: Record<ProposalAction, string> = {
-  use_text: "Use corrected wording",
+  use_text: "Use this wording",
   use_option: "Use another of the expert's options",
   set_aside: "Set the finding aside",
   keep_as_written: "Keep your passage as written",
@@ -384,10 +384,10 @@ export function ReviewCard({
                     <span className="mt-0.5 block">{q.summary}</span>
                     {q.text && (
                       <span className="mt-1 block space-y-1">
-                        {item.excerpt && (
+                        {(q.target ?? item.excerpt) && (
                           <span className="block">
                             <span className="font-semibold">Before: </span>
-                            <span className="line-through decoration-red-500/60">{item.excerpt}</span>
+                            <span className="line-through decoration-red-500/60">{q.target ?? item.excerpt}</span>
                           </span>
                         )}
                         <span className="block">

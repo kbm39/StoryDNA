@@ -7,7 +7,9 @@ import {
   buildFactAskPrompt,
   buildProposePrompt,
   corpusFor,
-  defaultProposal,
+  MIN_PROPOSALS,
+  defaultProposals,
+  mergeProposals,
   itemKey,
   needsModelProposal,
   parseFactAsk,
@@ -63,17 +65,37 @@ test("reviewItems carries the finding, the option checked and a default proposal
   assert.equal(opt.option_text, le[0]!.alternatives[0]);
   assert.equal(opt.excerpt, "Monique worked nights in the ER at Cedars.");
   assert.equal(opt.finding_id, "le-007");
-  assert.equal(opt.proposal.action, "avoid_option");
-  assert.match(opt.proposal.summary, /Do not use option A as written\. Choose option B instead/);
-  assert.equal(opt.proposal.text, null);
+  assert.ok(opt.proposals.length >= MIN_PROPOSALS);
+  assert.equal(opt.recommended, 0);
+  assert.equal(opt.proposals[0]!.action, "use_option");
+  assert.equal(opt.proposals[0]!.option_index, 1);
+  assert.equal(opt.proposals[0]!.text, "Monique worked the night shift at Cedars.");
+  assert.deepEqual(opt.proposals.slice(1).map((p) => p.action), ["keep_as_written", "revise_by_hand"]);
+  assert.ok(opt.proposals.every((p) => p.action === "use_option" || p.text === null), "defaults invent no wording");
   const fin = items.find((i) => i.target === "finding")!;
-  assert.equal(fin.proposal.action, "set_aside");
+  assert.equal(fin.proposals[fin.recommended]!.action, "set_aside");
+  assert.ok(fin.proposals.length >= MIN_PROPOSALS);
   assert.ok(needsModelProposal(opt));
   assert.ok(!needsModelProposal(fin));
 });
 
-test("defaultProposal keeps a partly answered finding open", () => {
-  assert.equal(defaultProposal({ ...deCheck, verdict: "partly" }, de[0]).action, "keep_finding");
+test("defaultProposals gives at least three choices in every case, best first", () => {
+  const partly = defaultProposals({ ...deCheck, verdict: "partly" }, de[0]);
+  assert.equal(partly[0]!.action, "keep_finding");
+  assert.ok(partly.length >= MIN_PROPOSALS);
+  const lone = findingsFromReviewJson("line_editor", [
+    { title: "One option", observation: "x", manuscript_evidence: [{ excerpt: "He left." }], suggested_alternatives: ["Brennan left."] },
+  ]);
+  const only = defaultProposals({ ...deCheck, ref: lone[0]!.ref, target: "option", option_index: 0, verdict: "not_in_books" }, lone[0]);
+  assert.deepEqual(only.map((p) => p.action), ["keep_as_written", "revise_by_hand", "set_aside"]);
+});
+
+test("mergeProposals keeps the model's recommendation and fills to three without repeats", () => {
+  const a = { action: "use_text" as const, text: "One.", summary: "a" };
+  const b = { action: "keep_as_written" as const, text: null, summary: "b" };
+  const merged = mergeProposals([a, b], 1, [b, { action: "revise_by_hand", text: null, summary: "c" }]);
+  assert.deepEqual(merged.proposals.map((p) => p.summary), ["a", "b", "c"]);
+  assert.equal(merged.recommended, 1);
 });
 
 test("sortForReview puts conflicts first, then invented names, then partial answers", () => {
@@ -86,26 +108,41 @@ test("sortForReview puts conflicts first, then invented names, then partial answ
   assert.deepEqual(sorted.map((s) => s.finding_title), ["d", "c", "b", "a"]);
 });
 
-test("parseProposals drops wording that invents a name, strips dashes, and set_aside only on a contradicted finding", () => {
+test("parseProposals keeps three or more choices, drops invented wording and bad options, and never recommends an unproven set aside", () => {
   const items = reviewItems([...inventedNameChecks(le, books, entries), { ...deCheck, verdict: "partly" }], [...le, ...de]);
   const opt = items.find((i) => i.target === "option")!;
-  const fin = items.find((i) => i.target === "finding")!;
-  const good = JSON.stringify({
-    proposals: [
-      { key: opt.item_key, action: "use_text", text: "Monique worked nights in the ER at Cedars — with Betty Okonkwo.", summary: "She works at Cedars — not St. Joseph's." },
-      { key: fin.item_key, action: "set_aside", summary: "Drop it." },
+  const raw = JSON.stringify({
+    items: [
+      {
+        key: opt.item_key,
+        recommended: 1,
+        proposals: [
+          { action: "use_text", text: "Monique worked nights at Cedars under Dr. Hargreave.", summary: "Invents a doctor." },
+          { action: "use_text", text: "Monique worked nights in the ER at Cedars — with Betty Okonkwo.", summary: "She works at Cedars — not St. Joseph's." },
+          { action: "use_option", option: "B", summary: "Option B is accurate." },
+          { action: "use_option", option: "A", summary: "The checked option itself, not allowed." },
+          { action: "use_option", option: "F", summary: "No such option." },
+        ],
+      },
     ],
   });
-  const parsed = parseProposals(good, items, corpus);
-  assert.equal(parsed.get(opt.item_key)!.action, "use_text");
-  assert.doesNotMatch(parsed.get(opt.item_key)!.text!, /[—–]/);
-  assert.doesNotMatch(parsed.get(opt.item_key)!.summary, /[—–]/);
-  assert.equal(parsed.has(fin.item_key), false, "a partly answered finding cannot be set aside");
+  const parsed = parseProposals(raw, items, corpus).get(opt.item_key)!;
+  assert.ok(parsed.proposals.length >= MIN_PROPOSALS);
+  assert.equal(parsed.proposals[0]!.action, "use_text");
+  assert.doesNotMatch(parsed.proposals[0]!.text!, /[—–]/);
+  assert.doesNotMatch(parsed.proposals[0]!.summary, /[—–]/);
+  assert.equal(parsed.recommended, 0, "the recommendation follows its proposal when an earlier one is dropped");
+  assert.equal(parsed.proposals[1]!.action, "use_option");
+  assert.equal(parsed.proposals[1]!.text, "Monique worked the night shift at Cedars.");
+  assert.ok(!parsed.proposals.some((p) => /Hargreave/.test(p.text ?? "")));
 
-  const bad = JSON.stringify({
-    proposals: [{ key: opt.item_key, action: "use_text", text: "Monique worked nights at Cedars under Dr. Hargreave.", summary: "Fixed." }],
+  const fin = items.find((i) => i.target === "finding")!;
+  const aside = JSON.stringify({
+    items: [{ key: fin.item_key, recommended: 0, proposals: [{ action: "set_aside", summary: "Drop it." }, { action: "keep_finding", summary: "Keep it." }] }],
   });
-  assert.equal(parseProposals(bad, items, corpus).size, 0);
+  const p2 = parseProposals(aside, items, corpus).get(fin.item_key)!;
+  assert.equal(p2.proposals[p2.recommended]!.action, "keep_finding");
+  assert.ok(p2.proposals.some((p) => p.action === "set_aside"), "still offered, just not recommended");
   assert.equal(parseProposals("not json", items, corpus).size, 0);
 });
 
@@ -113,7 +150,8 @@ test("buildProposePrompt shows the passage, the option and the problem", () => {
   const items = reviewItems(inventedNameChecks(le, books, entries), le);
   const prompt = buildProposePrompt({ title: "Price of Redemption", items, evidence: gatherEvidence(books, entries, ["Monique"]) });
   assert.match(prompt, /As written: Monique worked nights/);
-  assert.match(prompt, /Proposed fix A: Monique worked nights in the ER at St\. Joseph's/);
+  assert.match(prompt, /Proposed fix A \(the one checked\): Monique worked nights in the ER at St\. Joseph's/);
+  assert.match(prompt, /Expert's option B: Monique worked the night shift at Cedars\./);
   assert.match(prompt, /Problem found: Option A names/);
 });
 
@@ -158,7 +196,7 @@ test("a passage too long to show whole is never rewritten", () => {
   const items = reviewItems(inventedNameChecks(long, books, entries), long);
   assert.equal(items.length, 1);
   assert.equal(needsModelProposal(items[0]!), false);
-  const raw = JSON.stringify({ proposals: [{ key: items[0]!.item_key, action: "use_text", text: "Monique worked nights at Cedars.", summary: "Shorter." }] });
+  const raw = JSON.stringify({ items: [{ key: items[0]!.item_key, proposals: [{ action: "use_text", text: "Monique worked nights at Cedars.", summary: "Shorter." }] }] });
   assert.equal(parseProposals(raw, items, corpus).size, 0);
   const ask = parseFactAsk(JSON.stringify({ answer: "Here.", quotes: [], revised: "Monique worked nights at Cedars." }), [], items[0]!, corpus)!;
   assert.equal(ask.revised, null);

@@ -10,7 +10,7 @@ import {
 } from "@/app/actions/fact-check.ts";
 import { replaceFactChecks } from "@/lib/fact-check/client-store.ts";
 import { rememberDecision } from "@/lib/decisions/client-store.ts";
-import { sortForReview, type AskTurn } from "@/lib/fact-check/review.ts";
+import { sortForReview, type AskTurn, type ProposalAction } from "@/lib/fact-check/review.ts";
 import { EDIT_CHOICES_CHANGED_EVENT } from "./FindingChoices.tsx";
 
 /** Items shown before "Show more", so a long list stays usable. */
@@ -22,14 +22,25 @@ const VERDICT_LABEL: Record<SavedFactCheck["verdict"], string> = {
   partly: "Partly answered by your books",
 };
 
+const ACTION_LABEL: Record<ProposalAction, string> = {
+  use_text: "Use corrected wording",
+  use_option: "Use another of the expert's options",
+  set_aside: "Set the finding aside",
+  keep_as_written: "Keep your passage as written",
+  revise_by_hand: "Revise it yourself",
+  keep_finding: "Leave the finding open",
+  avoid_option: "Do not use this option",
+};
+
 function letter(i: number | null): string {
   return String.fromCharCode(65 + (i ?? 0));
 }
 
 /**
  * Every fact the check flagged, in one list for review. Each item shows the
- * problem, a proposed fix, and Accept, Reject and More context. More context
- * opens the evidence and a place to ask questions before deciding. Nothing
+ * problem, three or more proposed fixes with one recommended, and Accept,
+ * Reject and More context. More context opens the evidence and a place to
+ * ask questions before deciding. Nothing
  * changes the manuscript until the author accepts.
  */
 export default function FactCheckReview({ manuscriptId, summary }: { manuscriptId: string; summary: FactCheckSummary }) {
@@ -121,14 +132,23 @@ function ReviewCard({
   const [ask, setAsk] = useState("");
   const [asking, startAsking] = useTransition();
   const red = item.verdict === "contradicted";
-  const p = item.proposal;
+  const proposals = item.proposals;
+  const [choice, setChoice] = useState(item.recommended);
+  const p = proposals[choice] ?? null;
   const subject =
     item.target === "option" ? `Option ${letter(item.option_index)} of "${item.finding_title}"` : item.finding_title || "This finding";
 
   function resolve(status: "accepted" | "rejected", text?: string) {
     setError(null);
     startTransition(async () => {
-      const res = await resolveFactCheck({ manuscriptId, itemKey: item.item_key, status, text: text ?? null, note: reason || null });
+      const res = await resolveFactCheck({
+        manuscriptId,
+        itemKey: item.item_key,
+        status,
+        choice: text ? null : choice,
+        text: text ?? null,
+        note: reason || null,
+      });
       if (!res.ok) {
         setError(res.error);
         return;
@@ -194,29 +214,60 @@ function ReviewCard({
       )}
 
       <div className="mt-2 rounded-md bg-paper p-2 ring-1 ring-rule">
-        <p className="text-xs text-muted">Proposed solution</p>
-        {p ? (
-          <>
-            <p className="mt-0.5">{p.summary}</p>
-            {p.action === "use_text" && p.text && (
-              <div className="mt-1.5 space-y-1">
-                {item.excerpt && (
-                  <p>
-                    <span className="font-semibold">Before: </span>
-                    <span className="line-through decoration-red-500/60">{item.excerpt}</span>
-                  </p>
-                )}
-                <p>
-                  <span className="font-semibold">After: </span>
-                  {p.text}
-                </p>
-                <p className="text-[11px] text-muted">New wording, needs your approval.</p>
-              </div>
-            )}
-          </>
+        <p className="text-xs text-muted">
+          {proposals.length > 1 ? `Proposed solutions (${proposals.length}). Pick one, then Accept.` : "Proposed solution"}
+        </p>
+        {proposals.length ? (
+          <div className="mt-1 space-y-1.5" role="radiogroup" aria-label="Proposed solutions">
+            {proposals.map((q, n) => {
+              const picked = item.review ? item.review.status === "accepted" && item.review.chosen_index === n : n === choice;
+              return (
+                <label
+                  key={n}
+                  className={`flex cursor-pointer gap-2 rounded border p-2 ${
+                    picked ? "border-accent bg-accent/5" : "border-black/10 dark:border-white/15"
+                  } ${item.review ? "cursor-default" : ""}`}
+                >
+                  <input
+                    type="radio"
+                    name={`proposal-${item.item_key}`}
+                    className="mt-1"
+                    checked={picked}
+                    disabled={Boolean(item.review) || pending}
+                    onChange={() => setChoice(n)}
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="flex flex-wrap items-center gap-1.5">
+                      <span className="font-semibold">{n + 1}. {ACTION_LABEL[q.action]}</span>
+                      {n === item.recommended && (
+                        <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-900">
+                          Recommended
+                        </span>
+                      )}
+                    </span>
+                    <span className="mt-0.5 block">{q.summary}</span>
+                    {q.text && (
+                      <span className="mt-1 block space-y-1">
+                        {item.excerpt && (
+                          <span className="block">
+                            <span className="font-semibold">Before: </span>
+                            <span className="line-through decoration-red-500/60">{item.excerpt}</span>
+                          </span>
+                        )}
+                        <span className="block">
+                          <span className="font-semibold">After: </span>
+                          {q.text}
+                        </span>
+                      </span>
+                    )}
+                  </span>
+                </label>
+              );
+            })}
+          </div>
         ) : (
           <p className="mt-0.5 text-black/60 dark:text-white/60">
-            This check was saved before proposed fixes existed. Run Check facts again to get one.
+            This check was saved before proposed fixes existed. Run Check facts again to get them.
           </p>
         )}
       </div>
@@ -263,7 +314,7 @@ function ReviewCard({
                 onClick={() => resolve("accepted")}
                 className="rounded bg-accent px-2.5 py-1 font-semibold text-white hover:bg-accent-hover disabled:opacity-60"
               >
-                {pending ? "Working..." : "Accept"}
+                {pending ? "Working..." : proposals.length > 1 ? `Accept ${choice + 1}` : "Accept"}
               </button>
               <button
                 type="button"
@@ -271,7 +322,7 @@ function ReviewCard({
                 onClick={() => setRejecting(true)}
                 className="rounded border border-black/20 px-2.5 py-1 font-semibold disabled:opacity-60 dark:border-white/25"
               >
-                Reject
+                {proposals.length > 1 ? "Reject all" : "Reject"}
               </button>
               <button
                 type="button"

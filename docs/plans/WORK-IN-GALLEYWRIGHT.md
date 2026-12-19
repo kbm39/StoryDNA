@@ -16,7 +16,7 @@ Generated: December 15, 2026, 11:40 PM PT
 | Apply chosen edits to the Word file in place | Yes (`saveChoicesAsNewVersion`, keeps prior version) |
 | Tracked-changes Word export | Yes (`exportTrackedChangesDocx`) |
 | Resolved-Decisions Ledger | Yes after PR #114 |
-| Fact check review list: every flagged fact in one list, a proposed fix for each, Accept / Reject / More context, questions answered from the books only | Yes (`FactCheckReview`, migration 0054) |
+| Fact check review list: every flagged fact in one list, three or more proposed fixes for each with one recommended, Accept / Reject / More context, questions answered from the books only | Yes (`FactCheckReview`, migrations 0054 and 0055) |
 
 ## What is missing, in build order
 

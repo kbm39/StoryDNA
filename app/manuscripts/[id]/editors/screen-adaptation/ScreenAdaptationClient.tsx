@@ -19,6 +19,9 @@ import {
   type AdaptationOptions,
   type ScreenProblem,
 } from "@/lib/screen-adaptation/screen-adaptation.ts";
+import { checkScreenFacts, loadScreenFactChecks, type ScreenFactCheck as FactCheckResult } from "@/app/actions/screen-fact-check.ts";
+import type { ScreenPart } from "@/lib/fact-check/screen.ts";
+import ScreenFactCheck from "./ScreenFactCheck.tsx";
 
 function saveFile(base64: string, filename: string, mime: string) {
   const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
@@ -137,6 +140,35 @@ export default function ScreenAdaptationClient({ manuscriptId }: { manuscriptId:
   const [status, setStatus] = useState<string | null>(null);
   const [open, setOpen] = useState<number | null>(null);
   const stopRef = useRef(false);
+  // Fact checks of the season map and each teleplay act, keyed "passId|part".
+  const [facts, setFacts] = useState<Record<string, FactCheckResult>>({});
+  const [checking, setChecking] = useState<Record<string, boolean>>({});
+  const factKey = (passId: string, part: ScreenPart) => `${passId}|${part}`;
+
+  /** Check one season map or act against the books. Runs alongside writing; it never blocks it. */
+  async function runFactCheck(passId: string, part: ScreenPart) {
+    const key = factKey(passId, part);
+    setChecking((c) => ({ ...c, [key]: true }));
+    const res = await checkScreenFacts(passId, part).catch((e: unknown) => ({
+      ok: false as const,
+      error: e instanceof Error ? e.message : "The fact check failed.",
+    }));
+    setChecking((c) => ({ ...c, [key]: false }));
+    if (res.ok) {
+      const { ok: _ok, ...check } = res;
+      void _ok;
+      setFacts((f) => ({ ...f, [key]: check }));
+    } else setStatus(`Fact check: ${res.error}`);
+  }
+
+  /** Reload after a fact check fix rewrote a line of the script. */
+  async function reloadScripts() {
+    const res = await loadScreenAdaptation(manuscriptId);
+    if (res.ok) {
+      setSaved(res.map);
+      setTeleplays(res.teleplays);
+    }
+  }
 
   useEffect(() => {
     let live = true;
@@ -147,6 +179,17 @@ export default function ScreenAdaptationClient({ manuscriptId }: { manuscriptId:
         setTeleplays(res.teleplays);
         setCurrentVersionId(res.currentVersionId);
         if (res.map) setOptions(res.map.options);
+        const passIds = [...(res.map ? [res.map.id] : []), ...res.teleplays.map((t) => t.id)];
+        void Promise.all(passIds.map((id) => loadScreenFactChecks(id).catch(() => null))).then((results) => {
+          if (!live) return;
+          setFacts((prev) => {
+            const next = { ...prev };
+            results.forEach((r, i) => {
+              if (r?.ok) for (const c of r.checks) next[`${passIds[i]}|${c.part}`] = c;
+            });
+            return next;
+          });
+        });
       } else setStatus(res.error);
       setLoaded(true);
     });
@@ -168,7 +211,10 @@ export default function ScreenAdaptationClient({ manuscriptId }: { manuscriptId:
     if (res.ok) {
       setSaved(res.map);
       setTeleplays([]);
-      setStatus(`Season mapped into ${res.map.map.episodes.length} episodes for about $${(res.map.cost_usd ?? 0).toFixed(2)}.`);
+      setStatus(
+        `Season mapped into ${res.map.map.episodes.length} episodes for about $${(res.map.cost_usd ?? 0).toFixed(2)}. Checking its facts against your books now.`,
+      );
+      void runFactCheck(res.map.id, "map");
     } else setStatus(res.error);
     setBusy(null);
   }
@@ -211,6 +257,7 @@ export default function ScreenAdaptationClient({ manuscriptId }: { manuscriptId:
       }
       current = res.teleplay;
       putTeleplay(current);
+      void runFactCheck(current.id, `act:${current.acts.length - 1}`);
       if (current.complete) setStatus(`Episode ${episode} is written: about ${current.pages} pages for about $${current.cost_usd.toFixed(2)}.`);
     }
     setBusy(null);
@@ -320,6 +367,19 @@ export default function ScreenAdaptationClient({ manuscriptId }: { manuscriptId:
             <p className="text-sm">{map.logline}</p>
             <h3 className="mt-3 text-sm font-semibold">Pitch</h3>
             <p className="text-sm">{map.pitch}</p>
+            {saved && (
+              <ScreenFactCheck
+                passId={saved.id}
+                part="map"
+                label="the season map"
+                check={facts[factKey(saved.id, "map")] ?? null}
+                checking={Boolean(checking[factKey(saved.id, "map")])}
+                locked={busy === "map"}
+                onRun={() => void runFactCheck(saved.id, "map")}
+                onChange={(c) => setFacts((f) => ({ ...f, [factKey(saved.id, "map")]: c }))}
+                onTextChanged={() => void reloadScripts()}
+              />
+            )}
           </section>
 
           <section className="mb-5">
@@ -424,6 +484,24 @@ export default function ScreenAdaptationClient({ manuscriptId }: { manuscriptId:
                           </ol>
                         </details>
                         {tp.acts.length > 0 && <ScriptPreview text={tp.acts.map((a) => a.text).join("\n\n")} />}
+                        {tp.acts.map((a, i) => {
+                          const part = `act:${i}` as ScreenPart;
+                          const key = factKey(tp.id, part);
+                          return (
+                            <ScreenFactCheck
+                              key={key}
+                              passId={tp.id}
+                              part={part}
+                              label={a.name}
+                              check={facts[key] ?? null}
+                              checking={Boolean(checking[key])}
+                              locked={thisBusy}
+                              onRun={() => void runFactCheck(tp.id, part)}
+                              onChange={(c) => setFacts((f) => ({ ...f, [key]: c }))}
+                              onTextChanged={() => void reloadScripts()}
+                            />
+                          );
+                        })}
                       </div>
                     )}
                   </li>

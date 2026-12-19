@@ -5,6 +5,7 @@ import {
   askAboutFactCheck,
   reopenFactCheck,
   resolveFactCheck,
+  setFactCheckSkip,
   type FactCheckSummary,
   type SavedFactCheck,
 } from "@/app/actions/fact-check.ts";
@@ -20,7 +21,16 @@ const VERDICT_LABEL: Record<SavedFactCheck["verdict"], string> = {
   contradicted: "Conflicts with your books",
   not_in_books: "Not in your books",
   partly: "Partly answered by your books",
+  flow: "Does not read smoothly",
 };
+
+const TARGET_LABEL: Partial<Record<SavedFactCheck["target"], string>> = {
+  line: "Found reading every line",
+  fixed: "Passage you already revised",
+};
+
+/** On the third run that flags an item, the author is asked about the skip list. */
+const REPEAT_AT = 3;
 
 const ACTION_LABEL: Record<ProposalAction, string> = {
   use_text: "Use corrected wording",
@@ -40,23 +50,57 @@ function letter(i: number | null): string {
  * Every fact the check flagged, in one list for review. Each item shows the
  * problem, three or more proposed fixes with one recommended, and Accept,
  * Reject and More context. More context opens the evidence and a place to
- * ask questions before deciding. Nothing
- * changes the manuscript until the author accepts.
+ * ask questions before deciding. An item flagged by a third run asks whether
+ * to go on the skip list, which later runs leave out. Nothing changes the
+ * manuscript until the author accepts.
  */
 export default function FactCheckReview({ manuscriptId, summary }: { manuscriptId: string; summary: FactCheckSummary }) {
-  const [tab, setTab] = useState<"open" | "done">("open");
+  const [tab, setTab] = useState<"open" | "done" | "skip">("open");
   const [shown, setShown] = useState(PAGE);
-  const all = sortForReview(summary.checks.map((c) => ({ ...c, finding_title: c.finding_title ?? "" })));
+  const [skipError, setSkipError] = useState<string | null>(null);
+  const actions = bookActions(manuscriptId);
+  const all = sortForReview(
+    summary.checks.filter((c) => c.skip_status !== "skipped").map((c) => ({ ...c, finding_title: c.finding_title ?? "" })),
+  );
   const open = all.filter((c) => !c.review);
   const done = all.filter((c) => c.review);
-  const list = tab === "open" ? open : done;
+  const list = tab === "open" ? open : tab === "done" ? done : [];
 
-  if (!summary.checks.length) return null;
+  if (!summary.checks.length && !summary.skipList.length) return null;
 
   function update(key: string, review: SavedFactCheck["review"]) {
     replaceFactChecks(manuscriptId, {
       ...summary,
       checks: summary.checks.map((c) => (c.item_key === key ? { ...c, review } : c)),
+    });
+  }
+
+  async function skip(item: SavedFactCheck | null, key: string, status: "skipped" | "keep" | null) {
+    setSkipError(null);
+    const res = await setFactCheckSkip(manuscriptId, key, status);
+    if (!res.ok) {
+      setSkipError(res.error);
+      return;
+    }
+    const skipList =
+      status === "skipped" && item
+        ? [
+            ...summary.skipList.filter((e) => e.item_key !== key),
+            {
+              item_key: key,
+              title: item.finding_title,
+              excerpt: item.excerpt,
+              locator: item.locator,
+              why: item.why,
+              times_seen: item.times_seen,
+              skip_decided_at: new Date().toISOString(),
+            },
+          ]
+        : summary.skipList.filter((e) => e.item_key !== key);
+    replaceFactChecks(manuscriptId, {
+      ...summary,
+      skipList,
+      checks: summary.checks.map((c) => (c.item_key === key ? { ...c, skip_status: status } : c)),
     });
   }
 
@@ -79,6 +123,13 @@ export default function FactCheckReview({ manuscriptId, summary }: { manuscriptI
           >
             Reviewed ({done.length})
           </button>
+          <button
+            type="button"
+            onClick={() => setTab("skip")}
+            className={`rounded px-2 py-1 ${tab === "skip" ? "bg-accent text-white" : "border border-black/15 dark:border-white/20"}`}
+          >
+            Skip list ({summary.skipList.length})
+          </button>
         </div>
       </div>
       {!summary.reviewReady && (
@@ -91,14 +142,36 @@ export default function FactCheckReview({ manuscriptId, summary }: { manuscriptI
         <p className="mt-2 text-xs text-emerald-800 dark:text-emerald-300">Every flagged fact has been reviewed.</p>
       )}
       {tab === "done" && done.length === 0 && <p className="mt-2 text-xs text-muted">Nothing reviewed yet.</p>}
+      {skipError && <p className="mt-2 text-xs text-red-700">{skipError}</p>}
+      {tab === "skip" && (
+        <div className="mt-2 space-y-2">
+          <p className="text-xs text-muted">
+            Items on the skip list are left out of every later fact check. Take one off and the next run checks it again.
+          </p>
+          {summary.skipList.length === 0 && <p className="text-xs text-muted">Nothing on the skip list.</p>}
+          {summary.skipList.map((e) => (
+            <div key={e.item_key} className="rounded border border-black/10 p-2 text-sm dark:border-white/15">
+              <p className="font-semibold">{e.title || "Fact check item"}</p>
+              {e.locator && <p className="text-xs text-muted">{e.locator}</p>}
+              {e.why && <p className="mt-0.5">{e.why}</p>}
+              {e.excerpt && <p className="mt-0.5 text-black/70 dark:text-white/70">&ldquo;{e.excerpt}&rdquo;</p>}
+              <p className="mt-1 text-xs text-muted">Flagged by {e.times_seen} runs.</p>
+              <button type="button" onClick={() => void skip(null, e.item_key, null)} className="mt-1 text-xs text-accent underline">
+                Take off the skip list
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
       <ol className="mt-2 space-y-2">
         {list.slice(0, shown).map((c) => (
           <ReviewCard
             key={c.item_key}
-            manuscriptId={manuscriptId}
+            actions={actions}
             item={c}
             ready={summary.reviewReady}
             onReviewed={(review) => update(c.item_key, review)}
+            onSkip={(status) => skip(c, c.item_key, status)}
           />
         ))}
       </ol>
@@ -111,16 +184,59 @@ export default function FactCheckReview({ manuscriptId, summary }: { manuscriptI
   );
 }
 
-function ReviewCard({
-  manuscriptId,
+type Fail = { ok: false; error: string };
+
+/** What a review card calls to act on an item; the book and Screen Adaptation each supply their own. */
+export interface ReviewActions {
+  resolve(input: {
+    itemKey: string;
+    status: "accepted" | "rejected";
+    choice: number | null;
+    text: string | null;
+    note: string | null;
+  }): Promise<{ ok: true; review: NonNullable<SavedFactCheck["review"]>; message: string } | Fail>;
+  reopen(itemKey: string, hadText: boolean): Promise<{ ok: true; message: string } | Fail>;
+  ask(input: { itemKey: string; history: AskTurn[]; question: string }): Promise<({ ok: true } & AskTurn) | Fail>;
+}
+
+/** The book's review actions: accepted wording becomes a chosen edit and lands in the decisions ledger. */
+export function bookActions(manuscriptId: string): ReviewActions {
+  return {
+    async resolve(input) {
+      const res = await resolveFactCheck({ manuscriptId, ...input });
+      if (!res.ok) return res;
+      if (res.decision) await rememberDecision(manuscriptId, res.decision);
+      if (res.queued) window.dispatchEvent(new Event(EDIT_CHOICES_CHANGED_EVENT));
+      return { ok: true, review: res.review, message: res.message };
+    },
+    async reopen(itemKey, hadText) {
+      const res = await reopenFactCheck(manuscriptId, itemKey);
+      if (!res.ok) return res;
+      if (res.decision) await rememberDecision(manuscriptId, res.decision);
+      return {
+        ok: true,
+        message: hadText
+          ? "Back on the list. The edit it queued is still in your chosen edits; remove it there if you no longer want it."
+          : "Back on the list.",
+      };
+    },
+    ask: (input) => askAboutFactCheck({ manuscriptId, ...input }),
+  };
+}
+
+export function ReviewCard({
+  actions,
   item,
   ready,
   onReviewed,
+  onSkip,
 }: {
-  manuscriptId: string;
+  actions: ReviewActions;
   item: SavedFactCheck;
   ready: boolean;
   onReviewed: (review: SavedFactCheck["review"]) => void;
+  /** Leave out where there is no skip list. */
+  onSkip?: (status: "skipped" | "keep") => Promise<void>;
 }) {
   const [pending, startTransition] = useTransition();
   const [message, setMessage] = useState<string | null>(null);
@@ -141,8 +257,7 @@ function ReviewCard({
   function resolve(status: "accepted" | "rejected", text?: string) {
     setError(null);
     startTransition(async () => {
-      const res = await resolveFactCheck({
-        manuscriptId,
+      const res = await actions.resolve({
         itemKey: item.item_key,
         status,
         choice: text ? null : choice,
@@ -153,8 +268,6 @@ function ReviewCard({
         setError(res.error);
         return;
       }
-      if (res.decision) await rememberDecision(manuscriptId, res.decision);
-      if (res.queued) window.dispatchEvent(new Event(EDIT_CHOICES_CHANGED_EVENT));
       setRejecting(false);
       setReason("");
       setMessage(res.message);
@@ -165,17 +278,12 @@ function ReviewCard({
   function reopen() {
     setError(null);
     startTransition(async () => {
-      const res = await reopenFactCheck(manuscriptId, item.item_key);
+      const res = await actions.reopen(item.item_key, Boolean(item.review?.chosen_text));
       if (!res.ok) {
         setError(res.error);
         return;
       }
-      if (res.decision) await rememberDecision(manuscriptId, res.decision);
-      setMessage(
-        item.review?.chosen_text
-          ? "Back on the list. The edit it queued is still in your chosen edits; remove it there if you no longer want it."
-          : "Back on the list.",
-      );
+      setMessage(res.message);
       onReviewed(null);
     });
   }
@@ -187,7 +295,7 @@ function ReviewCard({
     setThread([...history, { role: "author", text: question }]);
     setAsk("");
     startAsking(async () => {
-      const res = await askAboutFactCheck({ manuscriptId, itemKey: item.item_key, history, question });
+      const res = await actions.ask({ itemKey: item.item_key, history, question });
       setThread((t) => [...t, res.ok ? { role: "checker", text: res.text, quotes: res.quotes, revised: res.revised } : { role: "checker", text: res.error }]);
     });
   }
@@ -200,7 +308,35 @@ function ReviewCard({
         </span>
         {item.expert_label && <span className="rounded bg-foreground/[.06] px-1.5 py-0.5">{item.expert_label}</span>}
         {item.locator && <span className="rounded bg-accent/15 px-1.5 py-0.5 text-accent">{item.locator}</span>}
+        {TARGET_LABEL[item.target] && <span className="rounded bg-foreground/[.06] px-1.5 py-0.5">{TARGET_LABEL[item.target]}</span>}
+        {item.times_seen > 1 && <span className="rounded bg-foreground/[.06] px-1.5 py-0.5">Flagged {item.times_seen} times</span>}
       </div>
+      {onSkip && !item.review && item.times_seen >= REPEAT_AT && item.skip_status == null && (
+        <div className="mb-2 rounded border border-amber-300 bg-amber-50 p-2 text-xs text-amber-950 dark:bg-amber-950/30 dark:text-amber-100">
+          <p>
+            <span className="font-semibold">Repeat: </span>this has come up in {item.times_seen} fact checks. Put it on the skip
+            list so later checks leave it out?
+          </p>
+          <div className="mt-1 flex gap-2">
+            <button
+              type="button"
+              disabled={pending}
+              onClick={() => startTransition(() => onSkip("skipped"))}
+              className="rounded bg-amber-700 px-2 py-0.5 font-semibold text-white disabled:opacity-60"
+            >
+              Yes, skip it
+            </button>
+            <button
+              type="button"
+              disabled={pending}
+              onClick={() => startTransition(() => onSkip("keep"))}
+              className="rounded border border-amber-700 px-2 py-0.5 font-semibold disabled:opacity-60"
+            >
+              No, keep checking it
+            </button>
+          </div>
+        </div>
+      )}
       <p className="font-semibold">{subject}</p>
 
       <p className="mt-1">

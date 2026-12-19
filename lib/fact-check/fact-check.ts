@@ -23,15 +23,20 @@ import type { ExpertFinding } from "../editor-in-chief/consolidate.ts";
 import { findingKey } from "../decisions/decisions.ts";
 import { findPassages, relevantEntries, type AskBook, type AskEntry, type AskPassage } from "../story-bible/ask.ts";
 
-export type FactVerdict = "contradicted" | "partly" | "not_in_books";
+/** "flow" marks a revised passage that does not read smoothly in place. */
+export type FactVerdict = "contradicted" | "partly" | "not_in_books" | "flow";
 
 export interface FactCheck {
   /** Matches the key FindingChoices and the decisions ledger use. */
   finding_key: string;
   expert_key: string;
   ref: string;
-  /** "finding" checks the expert's claim; "option" checks one proposed fix. */
-  target: "finding" | "option";
+  /**
+   * "finding" checks the expert's claim; "option" checks one proposed fix;
+   * "line" is a conflict in the draft itself; "fixed" is a problem in a
+   * passage that was already revised.
+   */
+  target: "finding" | "option" | "line" | "fixed";
   /** Index into the finding's suggested alternatives, for option checks. */
   option_index: number | null;
   verdict: FactVerdict;
@@ -411,7 +416,7 @@ export function canonBatches<T extends { terms: string[] }>(items: readonly T[],
 
 /** One check per finding and option: contradicted beats partly beats not in books. */
 export function mergeChecks(all: readonly FactCheck[]): FactCheck[] {
-  const rank: Record<FactVerdict, number> = { contradicted: 3, partly: 2, not_in_books: 1 };
+  const rank: Record<FactVerdict, number> = { contradicted: 3, partly: 2, flow: 2, not_in_books: 1 };
   const out = new Map<string, FactCheck>();
   for (const c of all) {
     const k = `${c.finding_key}|${c.target}|${c.option_index ?? ""}`;

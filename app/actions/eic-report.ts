@@ -55,7 +55,14 @@ type Row = { review_json: { findings?: unknown[] } | null; manuscript_version_id
 /** Every saved expert finding for this book, current draft first. */
 export async function gatherExpertFindings(
   manuscriptId: string,
-): Promise<{ findings: ExpertFinding[]; currentVersionId: string | null; seriesId: string | null; title: string } | null> {
+): Promise<{
+  findings: ExpertFinding[];
+  /** Findings whose quoted passage has since changed in the current draft. */
+  changed: ExpertFinding[];
+  currentVersionId: string | null;
+  seriesId: string | null;
+  title: string;
+} | null> {
   await assertManuscriptAccess(manuscriptId);
   const meta = await getManuscriptMeta(manuscriptId);
   if (!meta) return null;
@@ -172,7 +179,8 @@ export async function gatherExpertFindings(
   // them again would repeat the change.
   const draftText = (await getManuscriptReviewContext(manuscriptId))?.extractedText ?? "";
   const findings = draftText.trim() ? all.filter((f) => !f.excerpt || passageInDraft(f.excerpt, draftText)) : all;
-  return { findings, currentVersionId: current, seriesId, title: meta.title.replace(/_/g, " ") };
+  const changed = draftText.trim() ? all.filter((f) => f.excerpt && !passageInDraft(f.excerpt, draftText)) : [];
+  return { findings, changed, currentVersionId: current, seriesId, title: meta.title.replace(/_/g, " ") };
 }
 
 export async function latestEicReport(

@@ -25,6 +25,8 @@ export interface ExpertFinding {
   locator: string | null;
   excerpt: string | null;
   alternatives: string[];
+  /** The expert's own id for the finding, when its report has one. */
+  finding_id?: string | null;
 }
 
 export interface ReportPriority {
@@ -125,6 +127,7 @@ export function findingsFromReviewJson(
       locator: s(ev?.locator) || null,
       excerpt: s(ev?.excerpt) || null,
       alternatives: (Array.isArray(f.suggested_alternatives) ? f.suggested_alternatives : []).map(s).filter(Boolean),
+      finding_id: s(f.finding_id) || null,
     };
   });
 }

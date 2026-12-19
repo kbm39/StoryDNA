@@ -1,5 +1,9 @@
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import FindingChoices, { type ChoosableFinding } from "../FindingChoices";
+import DevFindingFix from "./DevFindingFix.tsx";
+import { listDevFixes } from "@/app/actions/dev-fix.ts";
+import { findingKey } from "@/lib/decisions/decisions.ts";
+import { houseStyle } from "@/lib/dev-fix/dev-fix.ts";
 
 interface SavedFinding {
   finding_id?: string;
@@ -47,17 +51,23 @@ export async function SavedDevelopmentalReview({ manuscriptId }: { manuscriptId:
   if (!row) return null;
   const review = row.review_json ?? {};
   const findings = review.findings ?? [];
+  // Saved fixes, so proposals and conversations survive leaving the page.
+  const saved = await listDevFixes(manuscriptId).catch(() => null);
+  const fixes = saved?.ok ? saved.fixes : {};
+  // Done when often repeats the recommendation word for word; show it only when it adds something.
+  const sameText = (a?: string | null, b?: string | null) =>
+    (a ?? "").replace(/\W+/g, " ").trim().toLowerCase() === (b ?? "").replace(/\W+/g, " ").trim().toLowerCase();
   return (
     <section className="mt-8">
       <h3 className="text-xl">Latest review</h3>
       <p className="mt-0.5 text-sm text-muted">Saved {when(row.created_at)}. {findings.length} findings.</p>
-      {review.summary && <p className="mt-3 max-w-[70ch]">{review.summary}</p>}
+      {review.summary && <p className="mt-3 max-w-[70ch]">{houseStyle(review.summary)}</p>}
       {review.strengths && review.strengths.length > 0 && (
         <div className="mt-4">
           <p className="text-sm font-medium">What is working</p>
           <ul className="mt-1 list-disc space-y-1 pl-5 text-sm">
             {review.strengths.map((s, i) => (
-              <li key={i}>{s}</li>
+              <li key={i}>{houseStyle(s)}</li>
             ))}
           </ul>
         </div>
@@ -69,27 +79,36 @@ export async function SavedDevelopmentalReview({ manuscriptId }: { manuscriptId:
               {i + 1}. {(f.issue_type ?? "other").replace(/_/g, " ")}
               {f.severity ? `, ${f.severity.toLowerCase()} priority` : ""}
             </p>
-            {f.title && <p className="mt-0.5 font-semibold">{f.title}</p>}
-            {f.observation && <p className="mt-1 whitespace-pre-wrap">{f.observation}</p>}
+            {f.title && <p className="mt-0.5 font-semibold">{houseStyle(f.title)}</p>}
+            {f.observation && <p className="mt-1 whitespace-pre-wrap">{houseStyle(f.observation)}</p>}
             {f.manuscript_evidence?.[0]?.excerpt && (
               <blockquote className="mt-2 rounded-md bg-paper p-3 ring-1 ring-rule">
                 <p className="text-xs text-muted">
                   As written{f.manuscript_evidence[0].locator ? `, ${f.manuscript_evidence[0].locator}` : ""}
                 </p>
-                <p className="mt-0.5 whitespace-pre-wrap">{f.manuscript_evidence[0].excerpt}</p>
+                <p className="mt-0.5 whitespace-pre-wrap">{houseStyle(f.manuscript_evidence[0].excerpt)}</p>
               </blockquote>
             )}
             {f.recommendation && (
               <div className="mt-2">
                 <p className="text-xs text-muted">Recommendation</p>
-                <p className="whitespace-pre-wrap">{f.recommendation}</p>
+                <p className="whitespace-pre-wrap">{houseStyle(f.recommendation)}</p>
               </div>
             )}
-            {f.success_criterion && (
-              <p className="mt-2 text-muted">
-                <span className="font-medium text-foreground">Done when: </span>
-                {f.success_criterion.replace(/^Resolved when the revision does this:\s*/i, "")}
-              </p>
+            {f.success_criterion &&
+              !sameText(f.success_criterion.replace(/^Resolved when the revision does this:\s*/i, ""), f.recommendation) && (
+                <p className="mt-2 text-muted">
+                  <span className="font-medium text-foreground">Done when: </span>
+                  {houseStyle(f.success_criterion.replace(/^Resolved when the revision does this:\s*/i, ""))}
+                </p>
+              )}
+            {f.title && (
+              <DevFindingFix
+                manuscriptId={manuscriptId}
+                reviewId={row.id}
+                index={i}
+                initial={fixes[findingKey("developmental_editor", f.title, f.manuscript_evidence?.[0]?.excerpt?.trim() || null)] ?? null}
+              />
             )}
           </li>
         ))}
@@ -97,7 +116,7 @@ export async function SavedDevelopmentalReview({ manuscriptId }: { manuscriptId:
       {review.next_step && (
         <p className="mt-6 text-sm">
           <span className="font-medium">Next step: </span>
-          {review.next_step}
+          {houseStyle(review.next_step)}
         </p>
       )}
     </section>

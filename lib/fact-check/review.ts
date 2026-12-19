@@ -71,7 +71,7 @@ export interface ReviewItem {
   claim: string;
   excerpt: string | null;
   locator: string | null;
-  target: "finding" | "option";
+  target: FactCheck["target"];
   option_index: number | null;
   option_text: string | null;
   /** All of the expert's options for this finding, in order. */
@@ -217,7 +217,7 @@ export function reviewItems(checks: readonly FactCheck[], findings: readonly Exp
   });
 }
 
-const VERDICT_ORDER: Record<FactVerdict, number> = { contradicted: 0, not_in_books: 1, partly: 2 };
+const VERDICT_ORDER: Record<FactVerdict, number> = { contradicted: 0, not_in_books: 1, flow: 2, partly: 3 };
 
 /** Conflicts first, then invented names, then partial answers; in book order within each. */
 export function sortForReview<T extends Pick<ReviewItem, "verdict" | "locator" | "finding_title">>(items: readonly T[]): T[] {
@@ -493,4 +493,134 @@ export function parseFactAsk(
     droppedRevision = true;
   }
   return { answer, quotes, unproven, revised, droppedRevision };
+}
+
+/** The expert key line and fixed-passage items are filed under. */
+export const FACT_CHECKER_KEY = "fact_checker";
+export const FACT_CHECKER_LABEL = "Fact checker";
+
+const ATTR_LABEL: Record<string, string> = {
+  identity: "who they are",
+  age: "age",
+  family: "family",
+  rank_or_job: "rank or job",
+  appearance: "appearance",
+  place: "place",
+  date_or_time: "date or time",
+  event: "an event",
+  object: "a detail",
+  other: "a detail",
+};
+
+/** A conflict the every-line check found in the draft, as a check and a review item. */
+export function lineReview(
+  c: { subject: string; attribute: string; quote: string; locator: string | null; other_quote: string; other_source: string; why: string },
+  hash: (s: string) => string,
+): { check: FactCheck; item: ReviewItem } {
+  const key = `line:${hash(`${c.subject}|${c.quote}`)}`;
+  const check: FactCheck = {
+    finding_key: key,
+    expert_key: FACT_CHECKER_KEY,
+    ref: key,
+    target: "line",
+    option_index: null,
+    verdict: "contradicted",
+    quote: c.other_quote,
+    source: c.other_source,
+    why: c.why,
+  };
+  const item: ReviewItem = {
+    item_key: itemKey(check),
+    finding_key: key,
+    expert_key: FACT_CHECKER_KEY,
+    expert: FACT_CHECKER_LABEL,
+    finding_id: key,
+    finding_title: `${c.subject}: ${ATTR_LABEL[c.attribute] ?? "a detail"} does not match`,
+    claim: c.why,
+    excerpt: c.quote,
+    locator: c.locator,
+    target: "line",
+    option_index: null,
+    option_text: null,
+    alternatives: [],
+    verdict: "contradicted",
+    quote: c.other_quote,
+    source: c.other_source,
+    why: c.why,
+    proposals: [
+      {
+        action: "revise_by_hand",
+        text: null,
+        summary: `Change this line so it agrees with ${c.other_source}. You edit it by hand.`,
+      },
+      {
+        action: "keep_as_written",
+        text: null,
+        summary: "Keep this line. The difference is deliberate, for example a character lying or a fact that changed in the story.",
+      },
+      {
+        action: "set_aside",
+        text: null,
+        summary: "This is not a real conflict. Set it aside so it is not raised again.",
+      },
+    ],
+    recommended: 0,
+  };
+  return { check, item };
+}
+
+/** A problem in an already revised passage, as a check and a review item. */
+export function fixedReview(
+  issue: { kind: "flow" | "fact"; quote: string; why: string; evidence_quote: string | null; evidence_source: string | null },
+  finding: ExpertFinding,
+  findingKeyOf: (f: ExpertFinding) => string,
+  hash: (s: string) => string,
+  locator: string | null,
+): { check: FactCheck; item: ReviewItem } {
+  const key = `fixed:${hash(`${findingKeyOf(finding)}|${issue.quote}`)}`;
+  const verdict: FactVerdict = issue.kind === "fact" ? "contradicted" : "flow";
+  const check: FactCheck = {
+    finding_key: key,
+    expert_key: FACT_CHECKER_KEY,
+    ref: key,
+    target: "fixed",
+    option_index: null,
+    verdict,
+    quote: issue.evidence_quote,
+    source: issue.evidence_source,
+    why: issue.why,
+  };
+  const item: ReviewItem = {
+    item_key: itemKey(check),
+    finding_key: key,
+    expert_key: FACT_CHECKER_KEY,
+    expert: FACT_CHECKER_LABEL,
+    finding_id: key,
+    finding_title: `Revised passage: ${finding.title}`,
+    claim: `This passage was revised to fix ${finding.expert}'s note "${finding.title}". ${issue.why}`,
+    excerpt: issue.quote,
+    locator,
+    target: "fixed",
+    option_index: null,
+    option_text: null,
+    alternatives: [],
+    verdict,
+    quote: issue.evidence_quote,
+    source: issue.evidence_source,
+    why: issue.why,
+    proposals: [
+      {
+        action: "revise_by_hand",
+        text: null,
+        summary:
+          issue.kind === "flow"
+            ? "Smooth this sentence into what comes before and after it. You edit it by hand."
+            : "Change this sentence so it agrees with the passage quoted from your books. You edit it by hand.",
+      },
+      { action: "keep_as_written", text: null, summary: "Keep the revised passage as it reads now." },
+      { action: "set_aside", text: null, summary: "This is not a real problem. Set it aside so it is not raised again." },
+    ],
+    recommended: 0,
+  };
+  return { check, item };
 }

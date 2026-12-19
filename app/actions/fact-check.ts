@@ -7,6 +7,7 @@ import { gatherExpertFindings } from "@/app/actions/eic-report.ts";
 import { recordDecision } from "@/app/actions/decisions.ts";
 import { queueEditChoice } from "@/app/actions/edit-choices.ts";
 import { loadSeriesEvidence, runFactChecks, saveFactChecks } from "@/lib/fact-check/run.ts";
+import { openRun, startRun, step, type StepResult } from "@/lib/fact-check/staged.ts";
 import { gatherEvidence, type FactVerdict } from "@/lib/fact-check/fact-check.ts";
 import {
   FACT_ASK_SYSTEM,
@@ -50,12 +51,16 @@ export interface SavedFactCheck {
   item_key: string;
   finding_key: string;
   expert_key: string;
-  target: "finding" | "option";
+  target: "finding" | "option" | "line" | "fixed";
   option_index: number | null;
   verdict: FactVerdict;
   quote: string | null;
   source: string | null;
   why: string;
+  /** How many Check facts runs have flagged this item, this one included. */
+  times_seen: number;
+  /** "skipped" once on the skip list; "keep" when the author chose to keep checking it. */
+  skip_status: "skipped" | "keep" | null;
   /** What the review list shows; null on checks saved before the review list existed. */
   expert_label: string | null;
   finding_id: string | null;
@@ -71,6 +76,16 @@ export interface SavedFactCheck {
   review: FactCheckReviewState | null;
 }
 
+export interface SkipListEntry {
+  item_key: string;
+  title: string | null;
+  excerpt: string | null;
+  locator: string | null;
+  why: string | null;
+  times_seen: number;
+  skip_decided_at: string | null;
+}
+
 export interface FactCheckSummary {
   checkedAt: string | null;
   note: string | null;
@@ -78,6 +93,8 @@ export interface FactCheckSummary {
   stale: boolean;
   /** False until migration 0054 is applied. */
   reviewReady: boolean;
+  /** Items the author put on the skip list; later runs leave them out. */
+  skipList: SkipListEntry[];
   checks: SavedFactCheck[];
 }
 
@@ -113,8 +130,10 @@ type Row = {
   recommended_index?: number | null;
 };
 
-function toSaved(r: Row, reviews: Map<string, FactCheckReviewState>): SavedFactCheck {
-  const target = r.target as "finding" | "option";
+type History = { times_seen: number; skip_status: "skipped" | "keep" | null };
+
+function toSaved(r: Row, reviews: Map<string, FactCheckReviewState>, history: Map<string, History>): SavedFactCheck {
+  const target = r.target as SavedFactCheck["target"];
   const key = r.item_key || itemKey({ finding_key: r.finding_key, target, option_index: r.option_index });
   return {
     item_key: key,
@@ -126,6 +145,8 @@ function toSaved(r: Row, reviews: Map<string, FactCheckReviewState>): SavedFactC
     quote: r.quote,
     source: r.source,
     why: r.why,
+    times_seen: history.get(r.item_key || itemKey({ finding_key: r.finding_key, target, option_index: r.option_index }))?.times_seen ?? 1,
+    skip_status: history.get(r.item_key || itemKey({ finding_key: r.finding_key, target, option_index: r.option_index }))?.skip_status ?? null,
     expert_label: r.expert_label ?? null,
     finding_id: r.finding_id ?? null,
     finding_title: r.finding_title ?? null,
@@ -195,6 +216,16 @@ export async function listFactChecks(manuscriptId: string): Promise<({ ok: true 
     if (loaded.ok) reviews = loaded.reviews;
     else reviewReady = false;
   }
+  const history = new Map<string, History>();
+  const skipList: SkipListEntry[] = [];
+  const hist = await supabase
+    .from("fact_check_history")
+    .select("item_key, title, excerpt, locator, why, times_seen, skip_status, skip_decided_at")
+    .eq("manuscript_id", manuscriptId);
+  for (const h of (hist.error ? [] : (hist.data ?? [])) as Array<SkipListEntry & History>) {
+    history.set(h.item_key, { times_seen: h.times_seen, skip_status: h.skip_status });
+    if (h.skip_status === "skipped") skipList.push(h);
+  }
   const marker = rows.find((r) => r.target === "run") ?? null;
   const cur = await supabase.from("manuscripts").select("current_version_id").eq("id", manuscriptId).maybeSingle();
   const currentVersion = (cur.data as { current_version_id?: string | null } | null)?.current_version_id ?? null;
@@ -206,7 +237,8 @@ export async function listFactChecks(manuscriptId: string): Promise<({ ok: true 
     costUsd: cost,
     stale: Boolean(marker && currentVersion && marker.manuscript_version_id && marker.manuscript_version_id !== currentVersion),
     reviewReady,
-    checks: rows.filter((r) => r.target === "finding" || r.target === "option").map((r) => toSaved(r, reviews)),
+    skipList,
+    checks: rows.filter((r) => r.target !== "run").map((r) => toSaved(r, reviews, history)),
   };
 }
 
@@ -228,6 +260,75 @@ export async function runBookFactCheck(
   if (!listed.ok) return listed;
   const flagged = new Set(run.checks.map((c) => c.finding_key)).size;
   return { ...listed, ok: true, flagged, checked: run.checkedFindings, booksSearched: run.booksSearched };
+}
+
+const modelName = () => process.env.EIC_MODEL?.trim() || process.env.ANTHROPIC_MODEL?.trim() || "claude-opus-5-5";
+const STAGED_HINT = "Reading every line needs a database update. Apply supabase/migrations/0056_fact_check_every_line.sql.";
+
+/**
+ * Start a full Check facts run: every expert finding, every passage already
+ * revised, and every line of the book. The page then calls
+ * stepBookFactCheck until it reports done.
+ */
+export async function startBookFactCheck(manuscriptId: string): Promise<{ ok: true; runId: string } | Fail> {
+  await assertManuscriptAccess(manuscriptId);
+  if (!process.env.ANTHROPIC_API_KEY?.trim()) return { ok: false, error: "ANTHROPIC_API_KEY is not set." };
+  const meta = await getManuscriptMeta(manuscriptId);
+  if (!meta) return { ok: false, error: "Manuscript not found." };
+  const res = await startRun({
+    manuscriptId,
+    versionId: meta.current_version_id ?? null,
+    title: meta.title.replace(/_/g, " "),
+    model: modelName(),
+  });
+  if (!res.ok) return { ok: false, error: res.error.includes("fact_check_runs") ? STAGED_HINT : res.error };
+  return res;
+}
+
+/** An unfinished run from the last two hours, so the page can offer to resume it. */
+export async function findOpenFactCheck(manuscriptId: string): Promise<{ ok: true; run: { runId: string; stage: string } | null }> {
+  await assertManuscriptAccess(manuscriptId);
+  return { ok: true, run: await openRun(manuscriptId).catch(() => null) };
+}
+
+/** Do the next piece of a run. When it is done, the result carries the saved list. */
+export async function stepBookFactCheck(
+  manuscriptId: string,
+  runId: string,
+): Promise<({ ok: true } & StepResult & { list?: FactCheckSummary }) | Fail> {
+  await assertManuscriptAccess(manuscriptId);
+  const owner = await getSupabaseAdmin().from("fact_check_runs").select("manuscript_id").eq("id", runId).maybeSingle();
+  if ((owner.data as { manuscript_id?: string } | null)?.manuscript_id !== manuscriptId) {
+    return { ok: false, error: "This fact check run belongs to another book." };
+  }
+  const res = await step(runId, async () => {
+    const g = await gatherExpertFindings(manuscriptId);
+    return g ? { findings: g.findings, changed: g.changed } : null;
+  });
+  if (!res.ok || !res.done) return res;
+  const listed = await listFactChecks(manuscriptId);
+  if (!listed.ok) return listed;
+  const { ok: _ok, ...list } = listed;
+  void _ok;
+  return { ...res, list };
+}
+
+/**
+ * Put an item on the skip list ("skipped"), keep checking it ("keep"), or
+ * take it off the list (null). Skipped items are left out of later runs.
+ */
+export async function setFactCheckSkip(
+  manuscriptId: string,
+  key: string,
+  status: "skipped" | "keep" | null,
+): Promise<{ ok: true } | Fail> {
+  await assertManuscriptAccess(manuscriptId);
+  const { error } = await getSupabaseAdmin()
+    .from("fact_check_history")
+    .update({ skip_status: status, skip_decided_at: status ? new Date().toISOString() : null })
+    .eq("manuscript_id", manuscriptId)
+    .eq("item_key", key);
+  return error ? { ok: false, error: error.message.includes("fact_check_history") ? STAGED_HINT : error.message } : { ok: true };
 }
 
 async function loadItem(manuscriptId: string, key: string): Promise<{ ok: true; item: SavedFactCheck } | Fail> {

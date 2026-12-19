@@ -55,7 +55,7 @@ import {
 /** Calls in flight at once, so a whole book fits inside one request. */
 const CONCURRENCY = 4;
 
-async function pool<T, R>(items: readonly T[], fn: (item: T, i: number) => Promise<R>): Promise<R[]> {
+export async function pool<T, R>(items: readonly T[], fn: (item: T, i: number) => Promise<R>): Promise<R[]> {
   const out: R[] = new Array(items.length);
   let next = 0;
   const workers = Array.from({ length: Math.min(CONCURRENCY, items.length) }, async () => {
@@ -129,6 +129,30 @@ export async function loadSeriesEvidence(
   return { books, entries };
 }
 
+/** The series evidence, with this book's text replaced by the current draft. */
+export async function loadEvidenceWithDraft(
+  manuscriptId: string,
+  title: string,
+  draftText: string,
+): Promise<{ books: AskBook[]; entries: AskEntry[] }> {
+  const { books, entries } = await loadSeriesEvidence(manuscriptId);
+  // The draft being checked is the current one, even if the series list holds an older copy.
+  const name = title.replace(/_/g, " ");
+  const current = books.find((b) => b.title === name);
+  if (current && draftText.trim()) {
+    current.text = draftText;
+    current.chapters = listLineEditorChapterHeadings(draftText).map((h) => ({ title: h.title, start: h.start, end: h.end }));
+  } else if (!current && draftText.trim()) {
+    books.unshift({
+      title: name,
+      order: null,
+      text: draftText,
+      chapters: listLineEditorChapterHeadings(draftText).map((h) => ({ title: h.title, start: h.start, end: h.end })),
+    });
+  }
+  return { books, entries };
+}
+
 function premiseToChecks(
   findings: readonly ExpertFinding[],
   verdicts: Map<string, FindingVerification>,
@@ -175,19 +199,10 @@ export async function runFactChecks(args: {
   model: string;
   /** Also read the whole current draft for story and scene findings. */
   windows?: boolean;
+  /** Write proposed fixes too. A staged run proposes for all its items at the end instead. */
+  propose?: boolean;
 }): Promise<FactCheckRun> {
-  const { books, entries } = await loadSeriesEvidence(args.manuscriptId);
-  // The draft being checked is the current one, even if the series list holds an older copy.
-  const current = books.find((b) => b.title === args.title.replace(/_/g, " "));
-  if (current && args.draftText.trim()) current.text = args.draftText;
-  else if (!current && args.draftText.trim()) {
-    books.unshift({
-      title: args.title.replace(/_/g, " "),
-      order: null,
-      text: args.draftText,
-      chapters: listLineEditorChapterHeadings(args.draftText).map((h) => ({ title: h.title, start: h.start, end: h.end })),
-    });
-  }
+  const { books, entries } = await loadEvidenceWithDraft(args.manuscriptId, args.title, args.draftText);
 
   const checks: FactCheck[] = [...inventedNameChecks(args.findings, books, entries)];
   let costUsd: number | null = null;
@@ -267,36 +282,9 @@ export async function runFactChecks(args: {
   // Wording that names something the books never mention is dropped, and
   // proposals that invent nothing fill each item up to three.
   const items = reviewItems(merged, args.findings);
-  const corpus = corpusFor(books, entries);
-  const toPropose = items.filter(needsModelProposal);
-  const proposeBatches: ReviewItem[][] = [];
-  for (let i = 0; i < toPropose.length; i += PROPOSE_BATCH) proposeBatches.push(toPropose.slice(i, i + PROPOSE_BATCH));
-  const proposals = await pool(proposeBatches, async (batch) => {
-    const evidence = gatherEvidence(books, entries, [...new Set(batch.flatMap((it) => itemTerms(it)))]);
-    try {
-      const res = await client.messages
-        .stream({
-          model: args.model,
-          max_tokens: 10_000,
-          system: PROPOSE_FIX_SYSTEM,
-          messages: [{ role: "user", content: buildProposePrompt({ title: args.title, items: batch, evidence }) }],
-        })
-        .finalMessage();
-      addCost(res.model || args.model, res.usage);
-      return parseProposals(res.content.map((x) => (x.type === "text" ? x.text : "")).join(""), batch, corpus);
-    } catch (e) {
-      console.error("[fact-check] proposals failed", e instanceof Error ? e.message : e);
-      return new Map();
-    }
-  });
-  for (const map of proposals) {
-    for (const it of items) {
-      const p = map.get(it.item_key);
-      if (p) {
-        it.proposals = p.proposals;
-        it.recommended = p.recommended;
-      }
-    }
+  if (args.propose !== false) {
+    const c = await proposeItems({ items, books, entries, title: args.title, model: args.model });
+    if (c != null) costUsd = (costUsd ?? 0) + c;
   }
 
   return {
@@ -337,6 +325,58 @@ function reviewColumns(c: FactCheck, it: ReviewItem | undefined, full: boolean):
   };
 }
 
+/**
+ * Write three or more proposed fixes, one recommended, for every item whose
+ * passage the model can see whole. Items keep their defaults on any failure.
+ * Returns the cost.
+ */
+export async function proposeItems(args: {
+  items: ReviewItem[];
+  books: readonly AskBook[];
+  entries: readonly AskEntry[];
+  title: string;
+  model: string;
+}): Promise<number | null> {
+  const { books, entries, items } = args;
+  let costUsd: number | null = null;
+  const corpus = corpusFor(books, entries);
+  const toPropose = items.filter(needsModelProposal);
+  if (!toPropose.length) return null;
+  const { default: Anthropic } = await import("@anthropic-ai/sdk");
+  const client = new Anthropic();
+  const proposeBatches: ReviewItem[][] = [];
+  for (let i = 0; i < toPropose.length; i += PROPOSE_BATCH) proposeBatches.push(toPropose.slice(i, i + PROPOSE_BATCH));
+  const proposals = await pool(proposeBatches, async (batch) => {
+    const evidence = gatherEvidence(books, entries, [...new Set(batch.flatMap((it) => itemTerms(it)))]);
+    try {
+      const res = await client.messages
+        .stream({
+          model: args.model,
+          max_tokens: 10_000,
+          system: PROPOSE_FIX_SYSTEM,
+          messages: [{ role: "user", content: buildProposePrompt({ title: args.title, items: batch, evidence }) }],
+        })
+        .finalMessage();
+      const c = estimateCallCostUsd(res.model || args.model, usageFromAnthropicMessage(res.usage));
+      if (c != null) costUsd = (costUsd ?? 0) + c;
+      return parseProposals(res.content.map((x) => (x.type === "text" ? x.text : "")).join(""), batch, corpus);
+    } catch (e) {
+      console.error("[fact-check] proposals failed", e instanceof Error ? e.message : e);
+      return new Map<string, { proposals: ReviewItem["proposals"]; recommended: number }>();
+    }
+  });
+  for (const map of proposals) {
+    for (const it of items) {
+      const p = map.get(it.item_key);
+      if (p) {
+        it.proposals = p.proposals;
+        it.recommended = p.recommended;
+      }
+    }
+  }
+  return costUsd;
+}
+
 /** Replace this book's saved checks with a new run. */
 export async function saveFactChecks(
   manuscriptId: string,
@@ -346,12 +386,22 @@ export async function saveFactChecks(
    * Which review list columns the database has: "full" from migration 0055,
    * "single" (one proposal per check) from 0054, "none" before that.
    */
-  opts: { reviewColumns?: "full" | "single" | "none" } = {},
+  opts: {
+    reviewColumns?: "full" | "single" | "none";
+    /**
+     * "findings" (the default, as the Editor-in-Chief uses it) replaces only
+     * finding and option checks, keeping every-line and revised-passage items;
+     * "all" replaces everything, as a full Check facts run does.
+     */
+    scope?: "findings" | "all";
+  } = {},
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   const level = opts.reviewColumns ?? "full";
   const supabase = getSupabaseAdmin();
   const runAt = new Date().toISOString();
-  const del = await supabase.from("finding_fact_checks").delete().eq("manuscript_id", manuscriptId);
+  let delQ = supabase.from("finding_fact_checks").delete().eq("manuscript_id", manuscriptId);
+  if (opts.scope !== "all") delQ = delQ.in("target", ["finding", "option", "run"]);
+  const del = await delQ;
   if (del.error) return { ok: false, error: del.error.message };
   if (!run.checks.length) {
     // Keep a marker row so the page can say when the book was last checked.
@@ -404,10 +454,10 @@ export async function saveFactChecks(
   const { error } = await supabase.from("finding_fact_checks").insert(rows);
   // An older database lacks some review columns; save what it can hold.
   if (error && level === "full" && /proposals|recommended_index|proposed_action_check/.test(error.message)) {
-    return saveFactChecks(manuscriptId, versionId, run, { reviewColumns: "single" });
+    return saveFactChecks(manuscriptId, versionId, run, { ...opts, reviewColumns: "single" });
   }
   if (error && level !== "none" && /item_key|proposed_|option_text|expert_label|schema cache/.test(error.message)) {
-    return saveFactChecks(manuscriptId, versionId, run, { reviewColumns: "none" });
+    return saveFactChecks(manuscriptId, versionId, run, { ...opts, reviewColumns: "none" });
   }
   return error ? { ok: false, error: error.message } : { ok: true };
 }

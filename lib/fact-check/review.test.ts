@@ -136,6 +136,23 @@ test("parseProposals keeps three or more choices, drops invented wording and bad
   assert.equal(parsed.proposals[1]!.text, "Monique worked the night shift at Cedars.");
   assert.ok(!parsed.proposals.some((p) => /Hargreave/.test(p.text ?? "")));
 
+  const later = JSON.stringify({
+    items: [
+      {
+        key: opt.item_key,
+        recommended: 3,
+        proposals: [
+          { action: "use_option", option: "F", summary: "Dropped." },
+          { action: "keep_as_written", summary: "Kept, not recommended." },
+          { action: "use_option", option: "A", summary: "Dropped." },
+          { action: "revise_by_hand", summary: "Recommended." },
+        ],
+      },
+    ],
+  });
+  const p3 = parseProposals(later, items, corpus).get(opt.item_key)!;
+  assert.equal(p3.proposals[p3.recommended]!.summary, "Recommended.");
+
   const fin = items.find((i) => i.target === "finding")!;
   const aside = JSON.stringify({
     items: [{ key: fin.item_key, recommended: 0, proposals: [{ action: "set_aside", summary: "Drop it." }, { action: "keep_finding", summary: "Keep it." }] }],

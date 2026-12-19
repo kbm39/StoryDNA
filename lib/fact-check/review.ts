@@ -349,7 +349,8 @@ export function parseProposals(
     if (!it || !Array.isArray(x.proposals)) continue;
     const alts = it.alternatives;
     const kept: Proposal[] = [];
-    let rec = typeof x.recommended === "number" ? x.recommended : 0;
+    const wanted = typeof x.recommended === "number" ? x.recommended : 0;
+    let rec = 0;
     x.proposals.forEach((pv, n) => {
       const p = (pv ?? {}) as Record<string, unknown>;
       const action = ACTIONS.find((a) => a === p.action);
@@ -370,9 +371,10 @@ export function parseProposals(
           proposal = { action, text: null, summary };
         }
       }
-      if (proposal) kept.push(proposal);
-      else if (n < rec) rec--;
-      else if (n === rec) rec = 0;
+      if (!proposal) return;
+      // The recommendation follows its own proposal; if that one is dropped, the first kept leads.
+      if (n === wanted) rec = kept.length;
+      kept.push(proposal);
     });
     if (!kept.length) continue;
     // Setting a finding aside is never the recommendation without the check's own proof.

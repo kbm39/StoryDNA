@@ -188,3 +188,12 @@ test("a subject with more distinct facts than one comparison holds is split, kee
     assert.equal(part[0]!.value, "v0");
   }
 });
+
+test("a span edit in a script changes only the flagged passage, not an earlier copy of the same words", async () => {
+  const { replaceInText } = await import("./screen.ts");
+  const act = "BRUCE\nI'm twenty years in.\n\nLATER\n\nBRUCE\nI'm twenty years in, James. Twenty.";
+  const passage = "I'm twenty years in, James. Twenty.";
+  const out = replaceInText(act, passage, "twenty-two years", "twenty years")!;
+  assert.equal(out, "BRUCE\nI'm twenty years in.\n\nLATER\n\nBRUCE\nI'm twenty-two years in, James. Twenty.");
+  assert.equal(replaceInText(act, passage, "x", "not in the passage"), null);
+});

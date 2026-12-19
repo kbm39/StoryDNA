@@ -49,13 +49,24 @@ function replaceFirst(s: string, quote: string, text: string): string | null {
   return m ? s.slice(0, m.index) + text + s.slice(m.index + m[0].length) : null;
 }
 
-/** Replace the first field holding the quote. Returns null when it is no longer there. */
-export function replaceInMap(map: SeasonMap, quote: string, text: string): SeasonMap | null {
+/**
+ * Replace `span` only inside the flagged passage, so the same words earlier in
+ * the text are left alone. Without a span the whole passage is replaced.
+ */
+export function replaceSpanIn(s: string, passage: string, span: string | null, text: string): string | null {
+  if (!span || span === passage) return replaceFirst(s, passage, text);
+  const inner = replaceFirst(passage, span, text);
+  if (inner == null) return null;
+  return replaceFirst(s, passage, inner);
+}
+
+/** Replace in the first field holding the passage. Returns null when it is no longer there. */
+export function replaceInMap(map: SeasonMap, quote: string, text: string, span: string | null = null): SeasonMap | null {
   let done = false;
   const walk = (v: unknown): unknown => {
     if (done) return v;
     if (typeof v === "string") {
-      const r = replaceFirst(v, quote, text);
+      const r = replaceSpanIn(v, quote, span, text);
       if (r != null) {
         done = true;
         return r;
@@ -70,8 +81,8 @@ export function replaceInMap(map: SeasonMap, quote: string, text: string): Seaso
   return done ? next : null;
 }
 
-export function replaceInText(text: string, quote: string, replacement: string): string | null {
-  return replaceFirst(text, quote, replacement);
+export function replaceInText(text: string, quote: string, replacement: string, span: string | null = null): string | null {
+  return replaceSpanIn(text, quote, span, replacement);
 }
 
 /** The season map's deliberate character changes, so the checker does not flag them. */

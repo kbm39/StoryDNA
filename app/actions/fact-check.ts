@@ -25,6 +25,7 @@ import {
   type ReviewStatus,
 } from "@/lib/fact-check/review.ts";
 import type { DecisionRecord } from "@/lib/decisions/decisions.ts";
+import { replaceInText } from "@/lib/fact-check/screen.ts";
 
 type Fail = { ok: false; error: string };
 
@@ -382,14 +383,32 @@ export async function resolveFactCheck(input: {
       // A span edit replaces only its own words; whole-passage wording needs a passage short enough to have been seen whole.
       const span = own ? null : (picked?.target ?? null);
       if (!span && !canRewrite(it)) return { ok: false, error: "The quoted passage is too long to replace safely in one edit. Apply the fix by hand." };
+      // The edit must land on the flagged passage. A span used alone only when it appears once in the draft;
+      // otherwise the edit carries the whole passage with the span swapped, so it cannot hit an earlier copy.
+      let before = it.excerpt;
+      let after = text;
+      if (span) {
+        const draft = (await getManuscriptReviewContext(input.manuscriptId))?.extractedText ?? "";
+        const squash = (x: string) => x.replace(/\s+/g, " ");
+        const d = squash(draft);
+        const sp = squash(span);
+        const first = d.indexOf(sp);
+        const unique = first >= 0 && d.indexOf(sp, first + 1) < 0;
+        if (unique) before = span;
+        else {
+          const swapped = replaceInText(it.excerpt, span, text);
+          if (swapped == null) return { ok: false, error: "The words this edit replaces are no longer in the passage. Run Check facts again." };
+          after = swapped;
+        }
+      }
       const q = await queueEditChoice({
         manuscriptId: input.manuscriptId,
         expertKey: it.expert_key,
         findingId: it.finding_id || it.finding_key,
         findingTitle: it.finding_title,
         chapterLabel: it.locator,
-        before: span ?? it.excerpt,
-        after: text,
+        before,
+        after,
       });
       if (!q.ok) return q;
       queued = true;

@@ -282,16 +282,18 @@ export async function resolveScreenFact(input: {
     const action = own ? "use_text" : picked!.action;
     if (queuesEdit(action)) {
       const text = own ?? picked!.text ?? "";
-      const quote = (own ? null : picked?.target) ?? item.excerpt ?? "";
+      // The flagged passage anchors the edit; a span is replaced only inside it.
+      const quote = item.excerpt ?? "";
+      const span = own ? null : (picked?.target ?? null);
       const i = actIndex(input.part);
       if (i == null) {
-        const next = notes.map ? replaceInMap(notes.map, quote, text) : null;
+        const next = notes.map ? replaceInMap(notes.map, quote, text, span) : null;
         if (!next) return { ok: false, error: "That line is no longer in the season map as written. Fix it by hand." };
         notes.map = next;
       } else {
         const acts = [...(notes.acts ?? [])];
         const act = acts[i];
-        const replaced = act ? replaceInText(act.text, quote, text) : null;
+        const replaced = act ? replaceInText(act.text, quote, text, span) : null;
         if (!act || replaced == null) return { ok: false, error: "That line is no longer in the act as written. Fix it by hand." };
         acts[i] = { ...act, text: replaced };
         notes.acts = acts;

@@ -105,8 +105,7 @@ export async function SavedDevelopmentalReview({ manuscriptId }: { manuscriptId:
             {f.title && (
               <DevFindingFix
                 manuscriptId={manuscriptId}
-                reviewId={row.id}
-                index={i}
+                source={{ kind: "dev", reviewId: row.id, index: i }}
                 initial={fixes[findingKey("developmental_editor", f.title, f.manuscript_evidence?.[0]?.excerpt?.trim() || null)] ?? null}
               />
             )}

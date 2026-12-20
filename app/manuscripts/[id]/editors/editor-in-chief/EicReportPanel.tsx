@@ -15,6 +15,9 @@ import { listLineEditorChaptersAction } from "@/app/actions/line-editor-execute.
 import ChapterPicker, { type PickerChapter } from "../ChapterPicker";
 import FindingChoices, { type ChoosableFinding } from "../../FindingChoices.tsx";
 import WalkThrough from "./WalkThrough";
+import DevFindingFix from "../DevFindingFix.tsx";
+import { listDevFixes, type DevFix } from "@/app/actions/dev-fix.ts";
+import { houseStyle } from "@/lib/dev-fix/dev-fix.ts";
 
 function toChoosable(f: ExpertFinding): ChoosableFinding {
   return {
@@ -59,9 +62,16 @@ function Finding({ f, manuscriptId, note, changed }: { f: ExpertFinding; manuscr
         {f.severity ? `, ${f.severity.toLowerCase()} priority` : ""}
         {note ? `. ${note}` : ""}
       </p>
-      <p className="font-medium">{f.title}</p>
-      {f.observation && f.observation !== f.title && <p className="mt-1 whitespace-pre-wrap">{f.observation}</p>}
-      {f.recommendation && <p className="mt-1 text-black/70">Recommends: {f.recommendation}</p>}
+      {/* A title cut from the start of the observation is shown once, whole. */}
+      {f.observation && f.observation.startsWith(f.title) ? (
+        <p className="font-medium whitespace-pre-wrap">{houseStyle(f.observation)}</p>
+      ) : (
+        <>
+          <p className="font-medium">{houseStyle(f.title)}</p>
+          {f.observation && f.observation !== f.title && <p className="mt-1 whitespace-pre-wrap">{houseStyle(f.observation)}</p>}
+        </>
+      )}
+      {f.recommendation && <p className="mt-1 text-black/70">Recommends: {houseStyle(f.recommendation)}</p>}
       {f.alternatives.length > 0 && (
         <ul className="mt-1 list-disc pl-5">
           {f.alternatives.map((a, i) => (
@@ -89,6 +99,7 @@ export default function EicReportPanel({ manuscriptId }: { manuscriptId: string 
   const [message, setMessage] = useState<string | null>(null);
   const [walking, setWalking] = useState(false);
   const [pending, startTransition] = useTransition();
+  const [fixes, setFixes] = useState<Record<string, DevFix>>({});
 
   useEffect(() => {
     let live = true;
@@ -105,6 +116,12 @@ export default function EicReportPanel({ manuscriptId }: { manuscriptId: string 
         if (live && tp.ok) setScope(tp.plan?.plan.scope?.chapter_indices ?? res.report?.report.scope?.chapter_indices ?? null);
       });
     });
+    // Saved proposed revisions for plan items, so they survive leaving the page.
+    listDevFixes(manuscriptId)
+      .then((res) => {
+        if (live && res.ok) setFixes(res.fixes);
+      })
+      .catch(() => {});
     listLineEditorChaptersAction(manuscriptId).then((res) => {
       if (live && res.ok) setChapters(res.chapters);
     });
@@ -242,13 +259,27 @@ export default function EicReportPanel({ manuscriptId }: { manuscriptId: string 
                 <p className="text-xs text-black/55">
                   {p.rank}. {p.level} level{p.owner ? `, owned by ${p.owner}` : ""}
                 </p>
-                <p className="mt-0.5 font-semibold">{p.title}</p>
-                {p.why && <p className="mt-1 text-sm">{p.why}</p>}
+                <p className="mt-0.5 font-semibold">{houseStyle(p.title)}</p>
+                {p.why && <p className="mt-1 text-sm">{houseStyle(p.why)}</p>}
                 {p.author_action && (
                   <p className="mt-1 text-sm">
                     <span className="font-medium">Your decision: </span>
-                    {p.author_action}
+                    {houseStyle(p.author_action)}
                   </p>
+                )}
+                {/* Items whose findings carry no ready edits get proposed revisions and a conversation with the editor. */}
+                {(p.refs.length === 0 ||
+                  p.refs.some((ref) => {
+                    const f = byRef.get(ref);
+                    return !f || !f.excerpt || !f.alternatives.length || changed.has(ref);
+                  })) && (
+                  <DevFindingFix
+                    // Remount once saved revisions load, so they show.
+                    key={`${saved.id}:${p.rank}:${fixes[`eic:${saved.id}:${p.rank}`] ? "saved" : "new"}`}
+                    manuscriptId={manuscriptId}
+                    source={{ kind: "eic", reportId: saved.id, rank: p.rank }}
+                    initial={fixes[`eic:${saved.id}:${p.rank}`] ?? null}
+                  />
                 )}
                 <div className="mt-3 space-y-3">
                   {p.refs.map((ref) => {

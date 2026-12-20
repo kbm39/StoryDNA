@@ -6,6 +6,7 @@ import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { listLineEditorChapterHeadings } from "@/experts/line-editor/live-hard-cap.ts";
 import { estimateCallCostUsd, usageFromAnthropicMessage } from "@/lib/editorial-generation/literary-agent-cost.ts";
 import { findingKey, type DecisionRecord } from "@/lib/decisions/decisions.ts";
+import type { ExpertFinding, ReportPriority } from "@/lib/editor-in-chief/consolidate.ts";
 import { passageInDraft, passagesOverlap } from "@/lib/edit-choices/overlap.ts";
 import { recordDecision } from "@/app/actions/decisions.ts";
 import { queueEditChoice } from "@/app/actions/edit-choices.ts";
@@ -54,33 +55,85 @@ interface RawFinding {
   manuscript_evidence?: Array<{ excerpt?: string; locator?: string }>;
 }
 
-async function loadFinding(
-  manuscriptId: string,
-  reviewId: string,
-  index: number,
-): Promise<{ finding: DevFinding; key: string; findingId: string | null; rawTitle: string } | null> {
+/**
+ * Where a note comes from: a Developmental Editor finding, or an item in the
+ * Editor-in-Chief's revision plan (which may gather findings from several
+ * experts, such as the Literary Agent).
+ */
+export type FixSource = { kind: "dev"; reviewId: string; index: number } | { kind: "eic"; reportId: string; rank: number };
+
+interface Loaded {
+  finding: DevFinding;
+  /** Row key for the saved proposals and conversation. */
+  key: string;
+  /** The row the note came from. */
+  sourceId: string;
+  /** Who queued edits are filed under. */
+  lead: { expertKey: string; findingId: string; findingTitle: string; locator: string | null };
+  /** Ledger entries a decision is recorded on, with titles as saved, since the ledger keys by them. */
+  targets: Array<{ expertKey: string; findingId: string | null; findingTitle: string; excerpt: string | null }>;
+}
+
+async function loadSource(manuscriptId: string, source: FixSource): Promise<Loaded | null> {
+  if (source.kind === "dev") {
+    const { data } = await getSupabaseAdmin()
+      .from("developmental_editor_draft_reviews")
+      .select("review_json")
+      .eq("id", source.reviewId)
+      .eq("manuscript_id", manuscriptId)
+      .maybeSingle();
+    const f = ((data as { review_json?: { findings?: RawFinding[] } } | null)?.review_json?.findings ?? [])[source.index];
+    if (!f?.title) return null;
+    const excerpt = f.manuscript_evidence?.[0]?.excerpt?.trim() || null;
+    const key = findingKey(EXPERT, f.title, excerpt);
+    return {
+      finding: {
+        title: houseStyle(f.title),
+        observation: houseStyle(f.observation ?? ""),
+        recommendation: houseStyle(f.recommendation ?? ""),
+        excerpt,
+        locator: f.manuscript_evidence?.[0]?.locator ?? null,
+      },
+      key,
+      sourceId: source.reviewId,
+      lead: { expertKey: EXPERT, findingId: f.finding_id || key, findingTitle: houseStyle(f.title), locator: f.manuscript_evidence?.[0]?.locator ?? null },
+      targets: [{ expertKey: EXPERT, findingId: f.finding_id ?? null, findingTitle: f.title, excerpt }],
+    };
+  }
   const { data } = await getSupabaseAdmin()
-    .from("developmental_editor_draft_reviews")
-    .select("review_json")
-    .eq("id", reviewId)
+    .from("eic_reports")
+    .select("findings, report")
+    .eq("id", source.reportId)
     .eq("manuscript_id", manuscriptId)
     .maybeSingle();
-  const f = ((data as { review_json?: { findings?: RawFinding[] } } | null)?.review_json?.findings ?? [])[index];
-  if (!f?.title) return null;
-  const excerpt = f.manuscript_evidence?.[0]?.excerpt?.trim() || null;
+  const row = data as { findings?: ExpertFinding[]; report?: { priorities?: ReportPriority[] } } | null;
+  const p = row?.report?.priorities?.find((x) => x.rank === source.rank);
+  if (!p) return null;
+  const byRef = new Map((row?.findings ?? []).map((f) => [f.ref, f]));
+  const fs = p.refs.map((r) => byRef.get(r)).filter((f): f is ExpertFinding => Boolean(f));
+  const lead = fs[0];
+  const quoted = fs.find((f) => f.excerpt);
   return {
     finding: {
-      title: houseStyle(f.title),
-      observation: houseStyle(f.observation ?? ""),
-      recommendation: houseStyle(f.recommendation ?? ""),
-      excerpt,
-      locator: f.manuscript_evidence?.[0]?.locator ?? null,
+      title: houseStyle(p.title),
+      observation: houseStyle(
+        [p.why, ...fs.map((f) => `${f.expert}: ${f.observation}`)].filter(Boolean).join("\n"),
+      ),
+      recommendation: houseStyle(
+        [p.author_action, ...fs.map((f) => f.recommendation).filter(Boolean)].filter(Boolean).join(" "),
+      ),
+      excerpt: quoted?.excerpt ?? null,
+      locator: quoted?.locator ?? null,
     },
-    // The same key the decisions ledger uses for this finding.
-    key: findingKey(EXPERT, f.title, excerpt),
-    findingId: f.finding_id ?? null,
-    // The ledger keys a finding by its title as saved, so decisions use it unchanged.
-    rawTitle: f.title,
+    key: `eic:${source.reportId}:${source.rank}`,
+    sourceId: source.reportId,
+    lead: {
+      expertKey: lead?.expert_key ?? "editor_in_chief",
+      findingId: lead?.ref ?? `eic-${source.rank}`,
+      findingTitle: houseStyle(lead?.title ?? p.title),
+      locator: lead?.locator ?? null,
+    },
+    targets: fs.map((f) => ({ expertKey: f.expert_key, findingId: f.ref, findingTitle: f.title, excerpt: f.excerpt })),
   };
 }
 
@@ -116,11 +169,11 @@ async function context(manuscriptId: string, finding: DevFinding) {
   return { title, draft, corpus: canonCorpus(books, entries), passages: passagesFor(finding, draft, chapters) };
 }
 
-async function save(manuscriptId: string, reviewId: string, key: string, title: string, patch: Record<string, unknown>) {
+async function save(manuscriptId: string, sourceId: string, key: string, title: string, patch: Record<string, unknown>) {
   return getSupabaseAdmin()
     .from("dev_fix_proposals")
     .upsert(
-      { manuscript_id: manuscriptId, review_id: reviewId, finding_key: key, finding_title: title, ...patch, updated_at: new Date().toISOString() },
+      { manuscript_id: manuscriptId, review_id: sourceId, finding_key: key, finding_title: title, ...patch, updated_at: new Date().toISOString() },
       { onConflict: "manuscript_id,finding_key" },
     )
     .select("*")
@@ -131,11 +184,11 @@ async function save(manuscriptId: string, reviewId: string, key: string, title: 
  * Turn one developmental note into at least two concrete plans, one
  * recommended, plus "Revise it on my own".
  */
-export async function proposeDevFixes(manuscriptId: string, reviewId: string, index: number): Promise<({ ok: true } & DevFix) | Fail> {
+export async function proposeDevFixes(manuscriptId: string, source: FixSource): Promise<({ ok: true } & DevFix) | Fail> {
   await assertManuscriptAccess(manuscriptId);
   if (!process.env.ANTHROPIC_API_KEY?.trim()) return { ok: false, error: "ANTHROPIC_API_KEY is not set." };
-  const loaded = await loadFinding(manuscriptId, reviewId, index);
-  if (!loaded) return { ok: false, error: "This note is no longer on file. Run the Developmental Editor again." };
+  const loaded = await loadSource(manuscriptId, source);
+  if (!loaded) return { ok: false, error: "This note is no longer on file. Run the report again." };
   const ctx = await context(manuscriptId, loaded.finding);
   if (!ctx.draft.trim()) return { ok: false, error: "There is no current draft to revise." };
 
@@ -168,7 +221,7 @@ export async function proposeDevFixes(manuscriptId: string, reviewId: string, in
     return { ok: false, error: "The editor could not tie a revision to exact words in your draft. Talk it through with the editor, or try again." };
   }
   const proposals = withOnMyOwn(plans, first.plans.length ? first.recommended : 0);
-  const { data, error } = await save(manuscriptId, reviewId, loaded.key, loaded.finding.title, {
+  const { data, error } = await save(manuscriptId, loaded.sourceId, loaded.key, loaded.finding.title, {
     plans: proposals.plans,
     recommended: proposals.recommended,
     cost_usd: cost,
@@ -187,14 +240,13 @@ export async function proposeDevFixes(manuscriptId: string, reviewId: string, in
  */
 export async function resolveDevFix(input: {
   manuscriptId: string;
-  reviewId: string;
-  index: number;
+  source: FixSource;
   status: "accepted" | "rejected";
   choice?: number | null;
   fromTurn?: number | null;
-}): Promise<({ ok: true; message: string; decision: DecisionRecord | null; queued: number } & DevFix) | Fail> {
+}): Promise<({ ok: true; message: string; decision: DecisionRecord | null; decisions: DecisionRecord[]; queued: number } & DevFix) | Fail> {
   await assertManuscriptAccess(input.manuscriptId);
-  const loaded = await loadFinding(input.manuscriptId, input.reviewId, input.index);
+  const loaded = await loadSource(input.manuscriptId, input.source);
   if (!loaded) return { ok: false, error: "This note is no longer on file." };
   const existing = await getSupabaseAdmin()
     .from("dev_fix_proposals")
@@ -212,24 +264,22 @@ export async function resolveDevFix(input: {
         : (fix?.plans[input.choice ?? fix.recommended] ?? null);
   if (input.status === "accepted" && !plan) return { ok: false, error: "That plan is no longer on file." };
 
-  const base = {
-    manuscriptId: input.manuscriptId,
-    expertKey: EXPERT,
-    findingId: loaded.findingId,
-    findingTitle: loaded.rawTitle,
-    excerpt: loaded.finding.excerpt,
-  };
   let message: string;
-  let decision: DecisionRecord | null = null;
+  const decisions: DecisionRecord[] = [];
   let queued = 0;
+  // Record the decision on every finding the note stands for; all are returned so the page updates each.
+  const decide = async (d: "rejected" | "accepted" | "accepted_modified", note: string, chosenText?: string) => {
+    for (const t of loaded.targets) {
+      const r = await recordDecision({ manuscriptId: input.manuscriptId, ...t, decision: d, note, chosenText });
+      if (r.ok) decisions.push(r.record);
+    }
+  };
 
   if (!plan) {
-    const d = await recordDecision({ ...base, decision: "rejected", note: "Rejected every proposed revision." });
-    if (d.ok) decision = d.record;
+    await decide("rejected", "Rejected every proposed revision.");
     message = "Rejected. The note stays as it is, and the editors will not raise it again.";
   } else if (plan.kind === "on_my_own") {
-    const d = await recordDecision({ ...base, decision: "accepted", note: "The author is revising this by hand." });
-    if (d.ok) decision = d.record;
+    await decide("accepted", "The author is revising this by hand.");
     message = "Marked as yours to revise by hand. Nothing was queued.";
   } else {
     const draft = (await getManuscriptReviewContext(input.manuscriptId))?.extractedText ?? "";
@@ -247,10 +297,10 @@ export async function resolveDevFix(input: {
       }
       const q = await queueEditChoice({
         manuscriptId: input.manuscriptId,
-        expertKey: EXPERT,
-        findingId: loaded.findingId || loaded.key,
-        findingTitle: loaded.finding.title,
-        chapterLabel: e.where,
+        expertKey: loaded.lead.expertKey,
+        findingId: loaded.lead.findingId,
+        findingTitle: loaded.lead.findingTitle,
+        chapterLabel: e.where ?? loaded.lead.locator,
         before: e.before,
         after: e.after || "[CUT]",
       });
@@ -260,58 +310,50 @@ export async function resolveDevFix(input: {
       } else skipped.push(e.where ?? "a passage");
     }
     if (!queued) return { ok: false, error: "None of this plan's edits could be queued; the passages have changed. Propose fixes again." };
-    const d = await recordDecision({
-      ...base,
-      decision: "accepted_modified",
-      chosenText: plan.title,
-      note: `Accepted the plan "${plan.title}" (${queued} edit${queued === 1 ? "" : "s"}).`,
-    });
-    if (d.ok) decision = d.record;
+    await decide("accepted_modified", `Accepted the plan "${plan.title}" (${queued} edit${queued === 1 ? "" : "s"}).`, plan.title);
     message = `Accepted. ${queued} edit${queued === 1 ? " is" : "s are"} in your chosen edits.${
       skipped.length ? ` ${skipped.length} could not be queued because the passage has changed or overlaps another edit (${skipped.join(", ")}).` : ""
     }`;
   }
 
-  const { data, error } = await save(input.manuscriptId, input.reviewId, loaded.key, loaded.finding.title, {
+  const { data, error } = await save(input.manuscriptId, loaded.sourceId, loaded.key, loaded.finding.title, {
     status: input.status,
     chosen: plan,
     decided_at: new Date().toISOString(),
   });
   if (error) return { ok: false, error: friendly(error.message) };
-  return { ok: true, message, decision, queued, ...toFix(data as Record<string, unknown>) };
+  return { ok: true, message, decision: decisions[0] ?? null, decisions, queued, ...toFix(data as Record<string, unknown>) };
 }
 
 /** Undo an answer. Edits it queued stay in the chosen edits until removed there. */
-export async function reopenDevFix(manuscriptId: string, reviewId: string, index: number): Promise<({ ok: true; decision: DecisionRecord | null } & DevFix) | Fail> {
+export async function reopenDevFix(
+  manuscriptId: string,
+  source: FixSource,
+): Promise<({ ok: true; decision: DecisionRecord | null; decisions: DecisionRecord[] } & DevFix) | Fail> {
   await assertManuscriptAccess(manuscriptId);
-  const loaded = await loadFinding(manuscriptId, reviewId, index);
+  const loaded = await loadSource(manuscriptId, source);
   if (!loaded) return { ok: false, error: "This note is no longer on file." };
-  const d = await recordDecision({
-    manuscriptId,
-    expertKey: EXPERT,
-    findingId: loaded.findingId,
-    findingTitle: loaded.rawTitle,
-    excerpt: loaded.finding.excerpt,
-    decision: "reopened",
-    note: "Reopened from the developmental fixes.",
-  });
-  const { data, error } = await save(manuscriptId, reviewId, loaded.key, loaded.finding.title, { status: null, chosen: null, decided_at: null });
+  const decisions: DecisionRecord[] = [];
+  for (const t of loaded.targets) {
+    const d = await recordDecision({ manuscriptId, ...t, decision: "reopened", note: "Reopened from the proposed revisions." });
+    if (d.ok) decisions.push(d.record);
+  }
+  const { data, error } = await save(manuscriptId, loaded.sourceId, loaded.key, loaded.finding.title, { status: null, chosen: null, decided_at: null });
   if (error) return { ok: false, error: friendly(error.message) };
-  return { ok: true, decision: d.ok ? d.record : null, ...toFix(data as Record<string, unknown>) };
+  return { ok: true, decision: decisions[0] ?? null, decisions, ...toFix(data as Record<string, unknown>) };
 }
 
 /** Talk the note through with the editor. The conversation is saved with the note. */
 export async function talkDevFix(input: {
   manuscriptId: string;
-  reviewId: string;
-  index: number;
+  source: FixSource;
   question: string;
 }): Promise<({ ok: true } & DevFix) | Fail> {
   await assertManuscriptAccess(input.manuscriptId);
   const question = input.question.trim().slice(0, 3000);
   if (!question) return { ok: false, error: "Type a question first." };
   if (!process.env.ANTHROPIC_API_KEY?.trim()) return { ok: false, error: "ANTHROPIC_API_KEY is not set." };
-  const loaded = await loadFinding(input.manuscriptId, input.reviewId, input.index);
+  const loaded = await loadSource(input.manuscriptId, input.source);
   if (!loaded) return { ok: false, error: "This note is no longer on file." };
   const existing = await getSupabaseAdmin()
     .from("dev_fix_proposals")
@@ -361,7 +403,7 @@ export async function talkDevFix(input: {
     return { ok: false, error: e instanceof Error ? e.message : "The request failed." };
   }
   const thread: DevTurn[] = [...(fix?.thread ?? []), { role: "author", text: question }, turn];
-  const { data, error } = await save(input.manuscriptId, input.reviewId, loaded.key, loaded.finding.title, {
+  const { data, error } = await save(input.manuscriptId, loaded.sourceId, loaded.key, loaded.finding.title, {
     thread: thread.slice(-40),
     cost_usd: cost,
   });

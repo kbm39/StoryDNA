@@ -62,11 +62,12 @@ export default function DevFindingFix({
         setError(res.error);
         return;
       }
-      if (res.decision) await rememberDecision(manuscriptId, res.decision);
+      for (const d of res.decisions) await rememberDecision(manuscriptId, d);
       if (res.queued) window.dispatchEvent(new Event(EDIT_CHOICES_CHANGED_EVENT));
-      const { ok: _ok, message: m, decision: _d, queued: _q, ...next } = res;
+      const { ok: _ok, message: m, decision: _d, decisions: _ds, queued: _q, ...next } = res;
       void _ok;
       void _d;
+      void _ds;
       void _q;
       setFix(next);
       setMessage(m);
@@ -81,10 +82,11 @@ export default function DevFindingFix({
         setError(res.error);
         return;
       }
-      if (res.decision) await rememberDecision(manuscriptId, res.decision);
-      const { ok: _ok, decision: _d, ...next } = res;
+      for (const d of res.decisions) await rememberDecision(manuscriptId, d);
+      const { ok: _ok, decision: _d, decisions: _ds, ...next } = res;
       void _ok;
       void _d;
+      void _ds;
       setFix(next);
       setMessage(
         fix?.chosen?.kind === "edits"

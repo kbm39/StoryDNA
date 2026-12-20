@@ -244,7 +244,7 @@ export async function resolveDevFix(input: {
   status: "accepted" | "rejected";
   choice?: number | null;
   fromTurn?: number | null;
-}): Promise<({ ok: true; message: string; decision: DecisionRecord | null; queued: number } & DevFix) | Fail> {
+}): Promise<({ ok: true; message: string; decision: DecisionRecord | null; decisions: DecisionRecord[]; queued: number } & DevFix) | Fail> {
   await assertManuscriptAccess(input.manuscriptId);
   const loaded = await loadSource(input.manuscriptId, input.source);
   if (!loaded) return { ok: false, error: "This note is no longer on file." };
@@ -265,13 +265,13 @@ export async function resolveDevFix(input: {
   if (input.status === "accepted" && !plan) return { ok: false, error: "That plan is no longer on file." };
 
   let message: string;
-  let decision: DecisionRecord | null = null;
+  const decisions: DecisionRecord[] = [];
   let queued = 0;
-  // Record the decision on every finding the note stands for; return the first for the page.
+  // Record the decision on every finding the note stands for; all are returned so the page updates each.
   const decide = async (d: "rejected" | "accepted" | "accepted_modified", note: string, chosenText?: string) => {
     for (const t of loaded.targets) {
       const r = await recordDecision({ manuscriptId: input.manuscriptId, ...t, decision: d, note, chosenText });
-      if (r.ok && !decision) decision = r.record;
+      if (r.ok) decisions.push(r.record);
     }
   };
 
@@ -322,22 +322,25 @@ export async function resolveDevFix(input: {
     decided_at: new Date().toISOString(),
   });
   if (error) return { ok: false, error: friendly(error.message) };
-  return { ok: true, message, decision, queued, ...toFix(data as Record<string, unknown>) };
+  return { ok: true, message, decision: decisions[0] ?? null, decisions, queued, ...toFix(data as Record<string, unknown>) };
 }
 
 /** Undo an answer. Edits it queued stay in the chosen edits until removed there. */
-export async function reopenDevFix(manuscriptId: string, source: FixSource): Promise<({ ok: true; decision: DecisionRecord | null } & DevFix) | Fail> {
+export async function reopenDevFix(
+  manuscriptId: string,
+  source: FixSource,
+): Promise<({ ok: true; decision: DecisionRecord | null; decisions: DecisionRecord[] } & DevFix) | Fail> {
   await assertManuscriptAccess(manuscriptId);
   const loaded = await loadSource(manuscriptId, source);
   if (!loaded) return { ok: false, error: "This note is no longer on file." };
-  let decision: DecisionRecord | null = null;
+  const decisions: DecisionRecord[] = [];
   for (const t of loaded.targets) {
     const d = await recordDecision({ manuscriptId, ...t, decision: "reopened", note: "Reopened from the proposed revisions." });
-    if (d.ok && !decision) decision = d.record;
+    if (d.ok) decisions.push(d.record);
   }
   const { data, error } = await save(manuscriptId, loaded.sourceId, loaded.key, loaded.finding.title, { status: null, chosen: null, decided_at: null });
   if (error) return { ok: false, error: friendly(error.message) };
-  return { ok: true, decision, ...toFix(data as Record<string, unknown>) };
+  return { ok: true, decision: decisions[0] ?? null, decisions, ...toFix(data as Record<string, unknown>) };
 }
 
 /** Talk the note through with the editor. The conversation is saved with the note. */

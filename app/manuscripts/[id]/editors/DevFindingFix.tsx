@@ -7,6 +7,7 @@ import {
   resolveDevFix,
   talkDevFix,
   type DevFix,
+  type FixSource,
 } from "@/app/actions/dev-fix.ts";
 import type { DevPlan } from "@/lib/dev-fix/dev-fix.ts";
 import { rememberDecision } from "@/lib/decisions/client-store.ts";
@@ -20,13 +21,12 @@ import { EDIT_CHOICES_CHANGED_EVENT } from "../FindingChoices.tsx";
  */
 export default function DevFindingFix({
   manuscriptId,
-  reviewId,
-  index,
+  source,
   initial,
 }: {
   manuscriptId: string;
-  reviewId: string;
-  index: number;
+  /** A Developmental Editor note, or an item in the Editor-in-Chief's plan. */
+  source: FixSource;
   initial: DevFix | null;
 }) {
   const [fix, setFix] = useState<DevFix | null>(initial);
@@ -42,7 +42,7 @@ export default function DevFindingFix({
     setError(null);
     setMessage(null);
     startTransition(async () => {
-      const res = await proposeDevFixes(manuscriptId, reviewId, index);
+      const res = await proposeDevFixes(manuscriptId, source);
       if (!res.ok) {
         setError(res.error);
         return;
@@ -57,7 +57,7 @@ export default function DevFindingFix({
   function resolve(status: "accepted" | "rejected", opts: { choice?: number; fromTurn?: number } = {}) {
     setError(null);
     startTransition(async () => {
-      const res = await resolveDevFix({ manuscriptId, reviewId, index, status, ...opts });
+      const res = await resolveDevFix({ manuscriptId, source, status, ...opts });
       if (!res.ok) {
         setError(res.error);
         return;
@@ -76,7 +76,7 @@ export default function DevFindingFix({
   function reopen() {
     setError(null);
     startTransition(async () => {
-      const res = await reopenDevFix(manuscriptId, reviewId, index);
+      const res = await reopenDevFix(manuscriptId, source);
       if (!res.ok) {
         setError(res.error);
         return;
@@ -101,7 +101,7 @@ export default function DevFindingFix({
     setQuestion("");
     setFix((f) => (f ? { ...f, thread: [...f.thread, { role: "author", text: q }] } : f));
     startTalking(async () => {
-      const res = await talkDevFix({ manuscriptId, reviewId, index, question: q });
+      const res = await talkDevFix({ manuscriptId, source, question: q });
       if (!res.ok) {
         setError(res.error);
         setFix((f) => (f ? { ...f, thread: f.thread.slice(0, -1) } : f));
@@ -212,7 +212,7 @@ export default function DevFindingFix({
       {talkOpen && (
         <div className="mt-3 space-y-2 border-t border-black/10 pt-2 dark:border-white/10">
           <p className="text-xs text-muted">
-            Work through this note with the Developmental Editor: ask why, push back, or ask for a different kind of fix,
+            Work through this note with the editor: ask why, push back, or ask for a different kind of fix,
             for example &ldquo;keep the pocket line but cut the others&rdquo; or &ldquo;show me a version where Lynn never says it out loud.&rdquo;
           </p>
           {(fix?.thread ?? []).map((t, i) =>

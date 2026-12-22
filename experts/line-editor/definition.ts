@@ -175,7 +175,7 @@ export const LINE_EDITOR: ReviewerDefinition = {
       "Stay within line-editing scope.",
       "Cite manuscript evidence for material findings.",
       "Do not produce acquisition decisions.",
-      "For every finding, include suggested_alternatives with at least one concrete rewrite or fix the author can try.",
+      "For every finding, include suggested_alternatives with at least two concrete rewrites or fixes the author can try, the one you recommend first (the author sees the first marked Recommended).",
     ],
   },
   recommendation: {

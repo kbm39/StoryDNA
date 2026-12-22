@@ -30,7 +30,7 @@ import {
 } from "./live-flags.ts";
 import type { LiveArchivistCallRole } from "./live-types.ts";
 
-const DEFAULT_ANTHROPIC_MODEL = "claude-opus-4-8";
+const DEFAULT_ANTHROPIC_MODEL = "claude-opus-5-5";
 const MAX_INPUT_CHARS = Number(process.env.ANTHROPIC_MAX_INPUT_CHARS || 3_000_000);
 
 /** Narrow message shape used by textOf — avoids streaming union from SDK create(). */

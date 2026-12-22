@@ -11,6 +11,7 @@ import {
 import { canAffordNextBatch, planChapterBatches } from "@/lib/line-editor-execute/whole-book.ts";
 import { ROMANCE_KEY, ROMANCE_PER_BATCH_CAP_USD, type HeatLevel } from "@/lib/romance-expert/romance-expert.ts";
 import FindingChoices from "../../FindingChoices.tsx";
+import ApproveAllRecommended from "../../ApproveAllRecommended.tsx";
 import ChapterPicker, { type PickerChapter } from "../ChapterPicker.tsx";
 
 /**
@@ -231,6 +232,16 @@ export default function RomanceRunner({ manuscriptId }: { manuscriptId: string }
         </details>
       )}
 
+      <ApproveAllRecommended
+        manuscriptId={manuscriptId}
+        findings={passes.flatMap((pass) =>
+          pass.findings.map((f) => ({
+            expertKey: ROMANCE_KEY,
+            finding: f,
+            chapterLabel: f.manuscript_evidence[0]?.locator ?? pass.batch_label,
+          })),
+        )}
+      />
       {passes.map((pass) => (
         <section key={pass.id} className="mb-5">
           <h3 className="mb-2 text-sm font-semibold">

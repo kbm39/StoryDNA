@@ -25,4 +25,4 @@ export const DEVELOPMENTAL_EDITOR_LIVE_WHOLE_BOOK_MAX_CHARS = 720_000 as const;
 /** Fallback char budget when manuscript lacks CHAPTER headings. */
 export const DEVELOPMENTAL_EDITOR_LIVE_MAX_EXCERPT_CHARS = 40_000 as const;
 
-export const DEVELOPMENTAL_EDITOR_LIVE_DEFAULT_MODEL = "claude-opus-4-8" as const;
+export const DEVELOPMENTAL_EDITOR_LIVE_DEFAULT_MODEL = "claude-opus-5-5" as const;

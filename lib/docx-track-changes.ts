@@ -1,5 +1,6 @@
 import JSZip from "jszip";
 import { paragraphRuns, renderEditedRuns, type EditPiece } from "@/lib/docx-runs.ts";
+import { editAlreadyInDraft } from "@/lib/edit-choices/recommended.ts";
 
 /**
  * Write author-chosen edits into a .docx as Word tracked changes
@@ -33,6 +34,12 @@ export interface TrackedEditOptions {
 export interface TrackedEditResult {
   applied: TrackedEdit[];
   failed: TrackedEdit[];
+  /**
+   * Edits whose added words are already in the document (an earlier round
+   * applied them). Writing them again would repeat those words, so they are
+   * skipped.
+   */
+  alreadyApplied: TrackedEdit[];
 }
 
 function decodeXml(s: string): string {
@@ -142,10 +149,16 @@ export function applyTrackedEditsToXml(
   const claims = new Map<number, Array<{ s: number; e: number; edit: TrackedEdit }>>();
   const applied: TrackedEdit[] = [];
   const failed: TrackedEdit[] = [];
+  const alreadyApplied: TrackedEdit[] = [];
+  const docText = paras.map((p) => p.text).join("\n");
 
   for (const edit of edits) {
     if (!edit.before.trim() || edit.before.trim() === edit.after.trim()) {
       failed.push(edit);
+      continue;
+    }
+    if (editAlreadyInDraft(edit.before, edit.after, docText)) {
+      alreadyApplied.push(edit);
       continue;
     }
     let placed = false;
@@ -194,7 +207,7 @@ export function applyTrackedEditsToXml(
     cursor = para.end;
   });
   out += xml.slice(cursor);
-  return { xml: out, applied, failed };
+  return { xml: out, applied, failed, alreadyApplied };
 }
 
 export async function applyTrackedEditsToDocx(
@@ -208,5 +221,5 @@ export async function applyTrackedEditsToDocx(
   const result = applyTrackedEditsToXml(await docFile.async("string"), edits, options);
   zip.file("word/document.xml", result.xml);
   const buffer = await zip.generateAsync({ type: "nodebuffer" });
-  return { buffer, applied: result.applied, failed: result.failed };
+  return { buffer, applied: result.applied, failed: result.failed, alreadyApplied: result.alreadyApplied };
 }

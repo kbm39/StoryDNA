@@ -183,7 +183,7 @@ export async function runLineEditorDryDraft(
     );
   }
 
-  const model = args.model ?? process.env.ANTHROPIC_MODEL ?? "claude-opus-4-8";
+  const model = args.model ?? process.env.ANTHROPIC_MODEL ?? "claude-opus-5-5";
   const chapters = args.chapters ?? LINE_EDITOR_DRY_DRAFT_CHAPTERS;
   if (!(chapters >= 1) || chapters > 2) {
     throw new Error("chapters must be 1 or 2 for the dry draft excerpt gate");

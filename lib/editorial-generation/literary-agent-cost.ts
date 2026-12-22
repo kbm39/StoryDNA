@@ -36,6 +36,8 @@ export interface ModelTokenRatesUsdPerMtok {
 /** Official Anthropic list prices (USD / million tokens), Sep 2026. */
 export const ANTHROPIC_RATES_USD_PER_MTOK = {
   opus_4_8: { input: 5, output: 25, cacheRead: 0.5, cacheWrite5m: 6.25 },
+  /** Claude Opus 5.5 list price (Sep 22, 2026): $4 in, $20 out, $0.20 cache read, $5 cache write. */
+  opus_5_5: { input: 4, output: 20, cacheRead: 0.2, cacheWrite5m: 5 },
   sonnet_4: { input: 3, output: 15, cacheRead: 0.3, cacheWrite5m: 3.75 },
   sonnet_4_6: { input: 3, output: 15, cacheRead: 0.3, cacheWrite5m: 3.75 },
   haiku_4_5: { input: 1, output: 5, cacheRead: 0.1, cacheWrite5m: 1.25 },
@@ -102,6 +104,7 @@ export function ratesForModel(model: string): ModelTokenRatesUsdPerMtok {
     return ANTHROPIC_RATES_USD_PER_MTOK.sonnet_4_6;
   }
   if (id.includes("sonnet")) return ANTHROPIC_RATES_USD_PER_MTOK.sonnet_4;
+  if (id.includes("opus-5-5") || id.includes("opus-5.5")) return ANTHROPIC_RATES_USD_PER_MTOK.opus_5_5;
   return ANTHROPIC_RATES_USD_PER_MTOK.opus_4_8;
 }
 

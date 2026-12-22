@@ -255,7 +255,7 @@ export async function runLiteraryAgentTwoChapterPaidAudit(
   const model =
     args.model ??
     process.env.ANTHROPIC_MODEL ??
-    "claude-opus-4-8";
+    "claude-opus-5-5";
   const includeRubric = args.includeRubric !== false;
   const sourceText = args.manuscriptText ?? TWO_CHAPTER_AUDIT_FIXTURE.text;
 

@@ -1,5 +1,6 @@
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import FindingChoices, { type ChoosableFinding } from "../FindingChoices";
+import ApproveAllRecommended from "../ApproveAllRecommended";
 import DevFindingFix from "./DevFindingFix.tsx";
 import { listDevFixes } from "@/app/actions/dev-fix.ts";
 import { findingKey } from "@/lib/decisions/decisions.ts";
@@ -139,6 +140,14 @@ export async function SavedLineEditorReviews({ manuscriptId }: { manuscriptId: s
           {row.review_json?.summary && (
             <p className="mt-1 max-w-[70ch] text-sm text-muted">{row.review_json.summary}</p>
           )}
+          <ApproveAllRecommended
+            manuscriptId={manuscriptId}
+            label="Approve all recommended edits in this run"
+            findings={(row.review_json?.findings ?? []).map((f, i) => ({
+              expertKey: "line_editor",
+              finding: { ...(f as ChoosableFinding), finding_id: `${row.id}:${f.finding_id ?? i}` },
+            }))}
+          />
           <ol className="mt-3 space-y-5">
             {(row.review_json?.findings ?? []).map((f, i) => (
               <FindingChoices
@@ -176,6 +185,27 @@ interface SpecialistFinding extends SavedFinding {
   preservation_note?: string;
 }
 
+/** A saved Military Expert or Librarian finding in the shape the choices card uses. */
+function specialistChoosable(rowId: string, f: SpecialistFinding, i: number): ChoosableFinding {
+  const status = f.realism_status ?? f.accuracy_status ?? "";
+  const label = [(f.category ?? "").replace(/_/g, " "), STATUS_WORDS[status] ?? status.replace(/_/g, " ")]
+    .filter(Boolean)
+    .join(", ");
+  const impact = f.operational_impact ?? f.research_impact;
+  return {
+    finding_id: `${rowId}:${f.finding_id ?? i}`,
+    title: f.title,
+    observation: [f.observation, impact ? `Why it matters: ${impact}` : ""].filter(Boolean).join(" "),
+    recommendation: [f.recommendation, f.preservation_note ? `Keep: ${f.preservation_note}` : ""]
+      .filter(Boolean)
+      .join(" "),
+    severity: f.severity,
+    issue_type: label || null,
+    manuscript_evidence: f.manuscript_evidence ?? [],
+    suggested_alternatives: f.suggested_alternatives ?? [],
+  };
+}
+
 /**
  * Saved Military Expert or Librarian runs, newest first. Findings show in
  * plain words with their quoted passage and choosable fixes (Amendment 004).
@@ -209,28 +239,18 @@ export async function SavedSpecialistReviews({
             {row.review_json?.summary && (
               <p className="mt-1 max-w-[70ch] text-sm text-muted">{row.review_json.summary}</p>
             )}
+            <ApproveAllRecommended
+              manuscriptId={manuscriptId}
+              label="Approve all recommended edits in this run"
+              findings={findings.map((f, i) => ({
+                expertKey,
+                finding: specialistChoosable(row.id, f, i),
+                chapterLabel: f.manuscript_evidence?.[0]?.locator ?? null,
+              }))}
+            />
             <ol className="mt-3 space-y-5">
               {findings.map((f, i) => {
-                const status = f.realism_status ?? f.accuracy_status ?? "";
-                const label = [
-                  (f.category ?? "").replace(/_/g, " "),
-                  STATUS_WORDS[status] ?? status.replace(/_/g, " "),
-                ]
-                  .filter(Boolean)
-                  .join(", ");
-                const impact = f.operational_impact ?? f.research_impact;
-                const finding: ChoosableFinding = {
-                  finding_id: `${row.id}:${f.finding_id ?? i}`,
-                  title: f.title,
-                  observation: [f.observation, impact ? `Why it matters: ${impact}` : ""].filter(Boolean).join(" "),
-                  recommendation: [f.recommendation, f.preservation_note ? `Keep: ${f.preservation_note}` : ""]
-                    .filter(Boolean)
-                    .join(" "),
-                  severity: f.severity,
-                  issue_type: label || null,
-                  manuscript_evidence: f.manuscript_evidence ?? [],
-                  suggested_alternatives: f.suggested_alternatives ?? [],
-                };
+                const finding = specialistChoosable(row.id, f, i);
                 return (
                   <FindingChoices
                     key={finding.finding_id}

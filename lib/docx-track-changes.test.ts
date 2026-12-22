@@ -96,3 +96,19 @@ test("accepted mode writes the new text with no revision marks", () => {
   const text = [...r.xml.matchAll(/<w:t xml:space="preserve">([^<]*)<\/w:t>/g)].map((m) => m[1]).join("");
   assert.equal(text, "Mara  the rail. Her knuckles whitened.");
 });
+
+test("an added sentence already in the document is skipped, not written twice", () => {
+  const r = applyTrackedEditsToXml(
+    doc([para("We figure out what leverage we have. Men who take his money scare easier. And we pray.")]),
+    [
+      {
+        id: "dup",
+        before: "We figure out what leverage we have.",
+        after: "We figure out what leverage we have. Men who take his money scare easier.",
+      },
+    ],
+  );
+  assert.equal(r.applied.length, 0);
+  assert.equal(r.alreadyApplied.length, 1);
+  assert.ok(!r.xml.includes("<w:ins"));
+});

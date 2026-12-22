@@ -83,7 +83,7 @@ Leave these alone:
 
 Rules for every finding:
 - "quote" is copied exactly, character for character, from the chapter text, and is the smallest span that contains the problem (never more than ${MAX_QUOTE_CHARS} characters). If you cannot quote it exactly, do not report it.
-- "fixes": one or two rewrites of exactly that quoted span in the author's voice, tense and names. A choreography fix may expand the span into a staged sequence of up to about 200 words. A fix may be [CUT]. When the fix needs a story decision (for example, moving a kiss to a later chapter), give one fix that starts with "Note:" and asks the author a direct question.
+- "fixes": two rewrites of exactly that quoted span, the one you recommend first (the author sees the first marked Recommended), in the author's voice, tense and names. A choreography fix may expand the span into a staged sequence of up to about 200 words. A fix may be [CUT]. When the fix needs a story decision (for example, moving a kiss to a later chapter), give one fix that starts with "Note:" and asks the author a direct question.
 - "real" is one or two plain sentences on what a romance reader expects here and why the fix works.
 - "why" is one plain sentence on why a reader would notice.
 - "keep" names what already works, in a few words, or is empty.

@@ -49,6 +49,9 @@ function MarkedPage() {
           </p>
         </div>
       </aside>
+      <p className="mt-3 text-center text-xs text-muted sm:text-left" aria-hidden="true">
+        A real page from K.B. Martin&rsquo;s novella <em>Not Bad for a Tuesday</em>, with Galleywright&rsquo;s notes.
+      </p>
       <figcaption className="sr-only">
         A page from Not Bad for a Tuesday with two notes in the margin: the Military Expert questions a precise satellite
         altitude, and the Editor-in-Chief merges that note with the Librarian&rsquo;s note on the same line.
@@ -121,12 +124,13 @@ function FindingScreen() {
         altitude reads as a precise technical claim that invites scrutiny without adding drama.
       </p>
       <p className="mt-2 text-sm">
-        <Pencil>Recommendation:</Pencil> remove the altitude, or describe the picture as overhead imagery in general
-        terms.
+        <Pencil>Recommendation:</Pencil> Option A. Drop the altitude and keep the image overhead and recent.
+        Option B describes it in more general terms.
       </p>
       <ul className="mt-3 space-y-2 font-serif text-sm">
-        <li className="rounded border border-rule p-2">
-          <span className="font-sans font-medium">Option A.</span> Satellite imagery, recent, overhead. It looked like
+        <li className="rounded border border-accent/50 bg-accent/5 p-2">
+          <span className="font-sans font-medium">Option A.</span>{" "}
+          <span className="font-sans text-xs font-semibold text-accent">Recommended</span> Satellite imagery, recent, overhead. It looked like
           every other compound in the country.
         </li>
         <li className="rounded border border-rule p-2">
@@ -190,7 +194,7 @@ function PlanScreen() {
           </ol>
         </div>
         <div>
-          <p className="text-xs text-muted">Scenes</p>
+          <p className="text-xs text-muted">Scenes (items 3 and 4 not shown)</p>
           <p className="mt-1">
             <span className="font-semibold">5. Reconcile the prep-window and launch-time clock.</span>{" "}
             <span className="text-black/70">

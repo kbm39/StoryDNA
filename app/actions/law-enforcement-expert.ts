@@ -44,7 +44,7 @@ function resolveModel(): string {
   return (
     process.env.LAW_ENFORCEMENT_MODEL?.trim() ||
     process.env.ANTHROPIC_MODEL?.trim() ||
-    "claude-opus-4-8"
+    "claude-opus-5-5"
   );
 }
 

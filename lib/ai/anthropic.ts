@@ -81,7 +81,7 @@ import {
 
 /** Read at call time so paid runners can set ANTHROPIC_MODEL before each request. */
 function resolvedAnthropicModel(): string {
-  return process.env.ANTHROPIC_MODEL || "claude-opus-4-8";
+  return process.env.ANTHROPIC_MODEL || "claude-opus-5-5";
 }
 // Claude Opus 4.8 has a 1M-token context window, so a whole novel fits. The
 // cap is just a sanity bound; raise it if you ever need to.

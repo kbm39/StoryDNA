@@ -15,6 +15,7 @@ import {
 } from "@/experts/line-editor/execute-ui-constants.ts";
 import type { LineEditorExecuteUiResult } from "@/lib/line-editor-execute/types.ts";
 import FindingChoices, { type ChoosableFinding } from "./FindingChoices.tsx";
+import ApproveAllRecommended from "./ApproveAllRecommended.tsx";
 
 const SCOPE_HELP: Record<LineEditorExecuteReviewScope, string> = {
   book: "Up to 2 CHAPTER headings (or truncated excerpt), hard-capped ≤ $2. Pick chapters or use the first two.",
@@ -313,6 +314,15 @@ export default function ExecuteLineEditorPanel({
             <p className="text-sm text-black/75 dark:text-white/75">{result.summary}</p>
           )}
 
+          {result.review?.findings?.length ? (
+            <ApproveAllRecommended
+              manuscriptId={manuscriptId}
+              findings={result.review.findings.map((finding) => ({
+                expertKey: "line_editor",
+                finding: finding as ChoosableFinding,
+              }))}
+            />
+          ) : null}
           {result.review?.findings?.length ? (
             <ol className="space-y-2">
               {result.review.findings.map((finding) => (

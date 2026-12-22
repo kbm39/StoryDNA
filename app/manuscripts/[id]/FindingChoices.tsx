@@ -16,6 +16,7 @@ import { reworkFinding } from "@/app/actions/rework.ts";
 import type { ReworkTurn } from "@/lib/rework/rework.ts";
 import { FACT_CHECKS_CHANGED_EVENT, factChecksFor } from "@/lib/fact-check/client-store.ts";
 import type { SavedFactCheck } from "@/app/actions/fact-check.ts";
+import { recommendedIndex } from "@/lib/edit-choices/recommended.ts";
 
 export const EDIT_CHOICES_CHANGED_EVENT = "storydna:edit-choices-changed";
 
@@ -70,6 +71,8 @@ export interface ChoosableFinding {
   issue_type?: string | null;
   manuscript_evidence?: Array<{ excerpt?: string | null; locator?: string | null }> | null;
   suggested_alternatives?: string[] | null;
+  /** Zero-based index of the expert's recommended option; the first usable option when absent. */
+  recommended_alternative?: number | null;
 }
 
 function isNote(alternative: string): boolean {
@@ -102,6 +105,7 @@ export default function FindingChoices({
   const before = finding.manuscript_evidence?.[0]?.excerpt?.trim() ?? "";
   const locator = finding.manuscript_evidence?.[0]?.locator ?? null;
   const alternatives = (finding.suggested_alternatives ?? []).filter((a) => a.trim());
+  const recommended = recommendedIndex(finding);
   const [chosen, setChosen] = useState<string | null>(null);
   const [draft, setDraft] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -367,6 +371,11 @@ export default function FindingChoices({
                 <div className="min-w-0 flex-1">
                   <p className="whitespace-pre-wrap">
                     <span className="font-semibold">{letter}. </span>
+                    {i === recommended && (
+                      <span className="mr-1 rounded bg-accent/10 px-1.5 py-0.5 text-[11px] font-semibold text-accent">
+                        Recommended
+                      </span>
+                    )}
                     {afterLabel(alternative)}
                   </p>
                   {optionFacts.get(i) && <FactNote check={optionFacts.get(i)!} subject={`Option ${letter}`} />}

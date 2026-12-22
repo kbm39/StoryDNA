@@ -36,7 +36,7 @@ export async function reworkFinding(input: {
 
   const ctx = await getManuscriptReviewContext(input.manuscriptId);
   const context = ctx?.extractedText ? contextAround(ctx.extractedText, input.passage) : null;
-  const model = process.env.REWORK_MODEL?.trim() || process.env.ANTHROPIC_MODEL?.trim() || "claude-opus-4-8";
+  const model = process.env.REWORK_MODEL?.trim() || process.env.ANTHROPIC_MODEL?.trim() || "claude-opus-5-5";
 
   try {
     const { default: Anthropic } = await import("@anthropic-ai/sdk");

@@ -17,4 +17,4 @@ export const LINE_EDITOR_LIVE_CHAPTERS = 2 as const;
 /** Fallback char budget when manuscript lacks CHAPTER headings. */
 export const LINE_EDITOR_LIVE_MAX_EXCERPT_CHARS = 40_000 as const;
 
-export const LINE_EDITOR_LIVE_DEFAULT_MODEL = "claude-opus-4-8" as const;
+export const LINE_EDITOR_LIVE_DEFAULT_MODEL = "claude-opus-5-5" as const;

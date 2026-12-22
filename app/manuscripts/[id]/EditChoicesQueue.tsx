@@ -71,11 +71,17 @@ export default function EditChoicesQueue({ manuscriptId }: { manuscriptId: strin
         return;
       }
       download(res.filename, res.base64);
+      const skipped =
+        res.alreadyAppliedCount > 0
+          ? ` ${res.alreadyAppliedCount} ${res.alreadyAppliedCount === 1 ? "edit was" : "edits were"} already in this draft from an earlier round, so ${res.alreadyAppliedCount === 1 ? "it was" : "they were"} left out and cleared rather than written twice.`
+          : "";
       setNote(
-        res.failed.length === 0
+        (res.failed.length === 0
           ? `Downloaded with ${res.appliedCount} tracked change${res.appliedCount === 1 ? "" : "s"}. Open it in Word to accept or reject each one.`
-          : `Downloaded with ${res.appliedCount} tracked changes. ${res.failed.length} could not be found word for word in the Word file and were left out; they are still listed below.`,
+          : `Downloaded with ${res.appliedCount} tracked changes. ${res.failed.length} could not be found word for word in the Word file and were left out; they are still listed below.`) +
+          skipped,
       );
+      if (res.alreadyAppliedCount > 0) void refresh();
     });
   }
 

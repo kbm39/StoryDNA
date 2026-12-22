@@ -72,7 +72,7 @@ Leave these alone:
 
 Rules for every finding:
 - "quote" is copied exactly, character for character, from the chapter text, and is the smallest span that contains the problem (never more than ${MAX_QUOTE_CHARS} characters). If you cannot quote it exactly, do not report it.
-- "fixes": one or two rewrites of exactly that quoted span that make it accurate while keeping the author's voice, tense, names and events. Change only what the procedure requires. A fix may be [CUT] when the span should go. When the fix needs a story decision rather than new wording (for example, getting a warrant before the search, or handing the case to another agency), give one fix that starts with "Note:" and asks the author a direct question.
+- "fixes": two rewrites of exactly that quoted span, the one you recommend first (the author sees the first marked Recommended), that make it accurate while keeping the author's voice, tense, names and events. Change only what the procedure requires. A fix may be [CUT] when the span should go. When the fix needs a story decision rather than new wording (for example, getting a warrant before the search, or handing the case to another agency), give one fix that starts with "Note:" and asks the author a direct question.
 - "real" is one or two plain sentences on what would really happen, the fact the fix rests on.
 - "why" is one plain sentence on why a reader would notice.
 - "keep" names what already works in the passage, in a few words, or is empty.

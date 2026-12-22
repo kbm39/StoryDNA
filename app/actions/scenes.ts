@@ -69,7 +69,7 @@ interface PassRow {
 }
 
 function resolveModel(): string {
-  return process.env.SCENE_MODEL?.trim() || process.env.ANTHROPIC_MODEL?.trim() || "claude-opus-4-8";
+  return process.env.SCENE_MODEL?.trim() || process.env.ANTHROPIC_MODEL?.trim() || "claude-opus-5-5";
 }
 
 function toScene(r: PassRow, expertKey: SceneExpertKey): DraftedScene {

@@ -42,7 +42,7 @@ Leave these alone; they are the author's voice, not tells:
 
 Rules for every finding:
 - "quote" must be copied exactly, character for character, from the chapter text you are given, and be the smallest span that contains the problem (one sentence to one short paragraph, never more than ${MAX_QUOTE_CHARS} characters). If you cannot quote it exactly, do not report it.
-- Give two proposed rewrites of that exact span. Keep every fact, name, number and event. Match the surrounding voice and tense. A rewrite may be the single token [CUT] when the span should simply go.
+- Give two proposed rewrites of that exact span, the one you recommend first (the author sees the first marked Recommended). Keep every fact, name, number and event. Match the surrounding voice and tense. A rewrite may be the single token [CUT] when the span should simply go.
 - "why" is one plain sentence a novelist would understand. Name the pattern in everyday words. No dashes.
 - Report only clear cases. Quality over quantity; at most ${HUMANIZER_MAX_FINDINGS_PER_BATCH} findings for the passage. Returning zero findings is fine.
 

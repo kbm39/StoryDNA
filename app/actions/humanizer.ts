@@ -39,7 +39,7 @@ function resolveModel(): string {
     process.env.HUMANIZER_MODEL?.trim() ||
     process.env.LINE_EDITOR_MODEL?.trim() ||
     process.env.ANTHROPIC_MODEL?.trim() ||
-    "claude-opus-4-8"
+    "claude-opus-5-5"
   );
 }
 

@@ -77,7 +77,7 @@ interface Row {
 }
 
 function resolveModel(): string {
-  return process.env.SCREEN_ADAPTATION_MODEL?.trim() || process.env.ANTHROPIC_MODEL?.trim() || "claude-opus-4-8";
+  return process.env.SCREEN_ADAPTATION_MODEL?.trim() || process.env.ANTHROPIC_MODEL?.trim() || "claude-opus-5-5";
 }
 
 async function callModel(system: string, user: string, maxTokens: number): Promise<{ text: string; model: string; cost: number | null }> {

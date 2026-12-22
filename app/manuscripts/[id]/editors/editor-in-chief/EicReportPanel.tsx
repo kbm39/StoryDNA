@@ -14,6 +14,7 @@ import { latestTeamPlan } from "@/app/actions/editor-in-chief.ts";
 import { listLineEditorChaptersAction } from "@/app/actions/line-editor-execute.ts";
 import ChapterPicker, { type PickerChapter } from "../ChapterPicker";
 import FindingChoices, { type ChoosableFinding } from "../../FindingChoices.tsx";
+import ApproveAllRecommended from "../../ApproveAllRecommended.tsx";
 import WalkThrough from "./WalkThrough";
 import DevFindingFix from "../DevFindingFix.tsx";
 import { listDevFixes, type DevFix } from "@/app/actions/dev-fix.ts";
@@ -251,6 +252,23 @@ export default function EicReportPanel({ manuscriptId }: { manuscriptId: string 
               onClose={() => setWalking(false)}
             />
           )}
+
+          <ApproveAllRecommended
+            manuscriptId={manuscriptId}
+            label="Approve every recommended edit in this plan"
+            findings={saved.findings
+              .filter(
+                (f) =>
+                  f.excerpt &&
+                  f.alternatives.length > 0 &&
+                  !held.has(f.ref) &&
+                  !r.set_aside.some((a) => a.ref === f.ref && a.action === "set_aside"),
+              )
+              .map((f) => ({ expertKey: f.expert_key, finding: toChoosable(f), chapterLabel: f.locator }))}
+          />
+          <p className="text-xs text-black/55">
+            Lines the plan holds until a story fix lands, and findings it set aside, are not included.
+          </p>
 
           <h4 className="mt-6 text-lg">Revision plan, in order</h4>
           <ol className="mt-3 space-y-6">

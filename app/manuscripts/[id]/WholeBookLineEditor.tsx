@@ -16,6 +16,7 @@ import {
   type ChapterBatch,
 } from "@/lib/line-editor-execute/whole-book.ts";
 import FindingChoices, { type ChoosableFinding } from "./FindingChoices.tsx";
+import ApproveAllRecommended from "./ApproveAllRecommended.tsx";
 import ChapterPicker, { type PickerChapter } from "./editors/ChapterPicker.tsx";
 
 interface BatchOutcome {
@@ -205,6 +206,16 @@ export default function WholeBookLineEditor({ manuscriptId }: { manuscriptId: st
         </p>
       )}
 
+      <ApproveAllRecommended
+        manuscriptId={manuscriptId}
+        findings={outcomes.flatMap((o) =>
+          o.findings.map((f) => ({
+            expertKey: "line_editor",
+            finding: { ...f, finding_id: `${o.batch.indices.join("-")}:${f.finding_id}` },
+            chapterLabel: o.batch.label,
+          })),
+        )}
+      />
       {outcomes.map((o) => (
         <div key={o.batch.label} className="mt-4">
           <h4 className="text-sm font-semibold">

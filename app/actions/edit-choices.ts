@@ -24,6 +24,9 @@ import {
   type DecidedNoChange,
 } from "@/lib/finish-pass/change-log.ts";
 import { uploadToDrive, type DriveResult } from "@/lib/drive/upload.ts";
+import { editAlreadyInDraft } from "@/lib/edit-choices/recommended.ts";
+import { findingKey, SETTLED_AGAINST } from "@/lib/decisions/decisions.ts";
+import { loadCurrentDecisions, recordDecision } from "@/app/actions/decisions.ts";
 
 const DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
@@ -164,7 +167,7 @@ export async function removeEditChoice(
 export async function exportTrackedChangesDocx(
   manuscriptId: string,
 ): Promise<
-  | Ok<{ filename: string; base64: string; appliedCount: number; failed: EditChoice[] }>
+  | Ok<{ filename: string; base64: string; appliedCount: number; alreadyAppliedCount: number; failed: EditChoice[] }>
   | Fail
 > {
   await assertManuscriptAccess(manuscriptId);
@@ -201,6 +204,15 @@ export async function exportTrackedChangesDocx(
     return { ok: false, error: e instanceof Error ? e.message : String(e) };
   }
 
+  // Choices whose added words are already in this draft were applied in an
+  // earlier round. They are cleared so they are never written twice.
+  if (result.alreadyApplied.length) {
+    await getSupabaseAdmin()
+      .from("expert_edit_choices")
+      .delete()
+      .in("id", result.alreadyApplied.map((a) => a.id));
+  }
+
   const base = (manuscript.original_filename || manuscript.title || "manuscript")
     .replace(/\.docx$/i, "")
     .replace(/[^a-zA-Z0-9 ._-]/g, "_");
@@ -209,6 +221,7 @@ export async function exportTrackedChangesDocx(
     filename: `${base} - Galleywright tracked changes.docx`,
     base64: result.buffer.toString("base64"),
     appliedCount: result.applied.length,
+    alreadyAppliedCount: result.alreadyApplied.length,
     failed: result.failed.map((f) => byId.get(f.id)!).filter(Boolean),
   };
 }
@@ -317,7 +330,11 @@ export async function saveChoicesAsNewVersion(
   await supabase
     .from("expert_edit_choices")
     .delete()
-    .in("id", [...result.applied.map((a) => a.id), ...dropped.map((d) => d.choice.id)]);
+    .in("id", [
+      ...result.applied.map((a) => a.id),
+      ...result.alreadyApplied.map((a) => a.id),
+      ...dropped.map((d) => d.choice.id),
+    ]);
   revalidatePath(`/manuscripts/${manuscriptId}`, "layout");
 
   const failed = result.failed.map((f) => byId.get(f.id)!).filter(Boolean);
@@ -479,4 +496,109 @@ async function finishPass(args: {
     drive,
     changes: applied.map((c) => ({ before: c.before, after: c.after, paragraph: c.paragraph, chapter: c.chapter })),
   };
+}
+
+export interface RecommendedChoiceInput {
+  expertKey: string;
+  findingId: string;
+  findingTitle?: string | null;
+  chapterLabel?: string | null;
+  before: string;
+  /** The finding's recommended option ("[CUT]" to cut). */
+  after: string;
+}
+
+export interface ApproveAllResult {
+  queued: number;
+  /** Already chosen for this finding, or another chosen edit covers the same passage. */
+  alreadyChosen: number;
+  /** The author rejected, deferred or silenced the finding earlier. */
+  decidedAgainst: number;
+  /** The passage is no longer in the current draft, or the edit is already in it. */
+  notInDraft: number;
+}
+
+/**
+ * Approve every recommended edit in one step. Each finding's recommended option
+ * is queued exactly as if the author had pressed "Use this", so the Word export
+ * shows it as a tracked change the author accepts or rejects in Word.
+ *
+ * Findings the author already decided against, passages already changed in the
+ * draft, and passages that already have a chosen edit are left alone: a bulk
+ * approval never overrides a choice the author made by hand.
+ */
+export async function queueRecommendedChoices(
+  manuscriptId: string,
+  items: RecommendedChoiceInput[],
+): Promise<Ok<ApproveAllResult> | Fail> {
+  await assertManuscriptAccess(manuscriptId);
+  if (!manuscriptId) return { ok: false, error: "A manuscript id is required." };
+
+  const ctx = await getManuscriptReviewContext(manuscriptId);
+  const draftText = ctx?.extractedText ?? "";
+  const queued = await listEditChoices(manuscriptId);
+  if (!queued.ok) return queued;
+  const decisions = await loadCurrentDecisions(manuscriptId);
+
+  const result: ApproveAllResult = { queued: 0, alreadyChosen: 0, decidedAgainst: 0, notInDraft: 0 };
+  const taken = [...queued.choices.map((c) => c.before_text)];
+  const rows: Array<Record<string, string | null>> = [];
+  const accepted: RecommendedChoiceInput[] = [];
+
+  for (const item of items.slice(0, 2000)) {
+    const before = item.before?.trim();
+    const rawAfter = (item.after ?? "").trim();
+    if (!before || !rawAfter || !item.expertKey || !item.findingId) continue;
+    const after = rawAfter === "[CUT]" ? "" : rawAfter;
+
+    const decision = decisions.get(findingKey(item.expertKey, item.findingTitle, before));
+    if (decision && SETTLED_AGAINST.includes(decision.decision)) {
+      result.decidedAgainst++;
+      continue;
+    }
+    if (draftText.trim() && (!passageInDraft(before, draftText) || editAlreadyInDraft(before, after, draftText))) {
+      result.notInDraft++;
+      continue;
+    }
+    if (taken.some((t) => passagesOverlap(t, before))) {
+      result.alreadyChosen++;
+      continue;
+    }
+    taken.push(before);
+    rows.push({
+      manuscript_id: manuscriptId,
+      expert_key: item.expertKey,
+      finding_id: item.findingId,
+      finding_title: item.findingTitle ?? null,
+      chapter_label: item.chapterLabel ?? null,
+      before_text: before,
+      after_text: after,
+    });
+    accepted.push({ ...item, before, after: rawAfter });
+  }
+
+  if (rows.length) {
+    const { error } = await getSupabaseAdmin().from("expert_edit_choices").insert(rows);
+    if (error) return { ok: false, error: friendly(error.message) };
+    result.queued = rows.length;
+    // Record each approval the same way a single "Use this" does. Best effort:
+    // the queued edits are already saved.
+    for (let i = 0; i < accepted.length; i += 10) {
+      await Promise.allSettled(
+        accepted.slice(i, i + 10).map((a) =>
+          recordDecision({
+            manuscriptId,
+            expertKey: a.expertKey,
+            findingId: a.findingId,
+            findingTitle: a.findingTitle ?? null,
+            excerpt: a.before,
+            decision: "accepted",
+            chosenText: a.after,
+          }),
+        ),
+      );
+    }
+  }
+  revalidatePath(`/manuscripts/${manuscriptId}`, "layout");
+  return { ok: true, ...result };
 }

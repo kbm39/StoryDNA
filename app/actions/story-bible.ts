@@ -427,7 +427,7 @@ export async function proposeFlagFixes(
     .filter(Boolean)
     .join("\n");
 
-  const model = process.env.REWORK_MODEL?.trim() || process.env.ANTHROPIC_MODEL?.trim() || "claude-opus-4-8";
+  const model = process.env.REWORK_MODEL?.trim() || process.env.ANTHROPIC_MODEL?.trim() || "claude-opus-5-5";
   try {
     const { default: Anthropic } = await import("@anthropic-ai/sdk");
     const response = await new Anthropic().messages.create({
@@ -518,7 +518,7 @@ export async function askArchivist(
     ? ((await supabase.from("series").select("title").eq("id", meta.series_id).maybeSingle()).data as { title?: string } | null)?.title ?? null
     : null;
 
-  const model = process.env.REWORK_MODEL?.trim() || process.env.ANTHROPIC_MODEL?.trim() || "claude-opus-4-8";
+  const model = process.env.REWORK_MODEL?.trim() || process.env.ANTHROPIC_MODEL?.trim() || "claude-opus-5-5";
   try {
     const { default: Anthropic } = await import("@anthropic-ai/sdk");
     const response = await new Anthropic().messages.create({

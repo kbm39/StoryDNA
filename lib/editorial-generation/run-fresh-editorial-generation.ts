@@ -213,7 +213,7 @@ export async function runFreshEditorialGeneration(
     if (e instanceof WorkflowCancelledError || e instanceof ProviderExecutionAbortedError) {
       ledger.record({
         role,
-        model: process.env.ANTHROPIC_MODEL || "claude-opus-4-8",
+        model: process.env.ANTHROPIC_MODEL || "claude-opus-5-5",
         usage: unknownUsage(),
         durationMs: Date.now() - t0,
       });

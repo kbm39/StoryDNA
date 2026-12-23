@@ -50,6 +50,15 @@ Verdicts:
 
 Return only JSON: {"items":[{"key":"<item key>","line_about":"<who or what, and when>","line_proof":"<exact words>","other_about":"<who or what, and when>","other_proof":"<exact words>","verdict":"conflict|no_conflict|unproven","why":"<plain sentences>","elsewhere":[{"quote":"<exact words>","agrees_with_line":true}]}]}`;
 
+/**
+ * A story bible entry already checked against the books. The first check found
+ * the quote in it word for word (gatherEvidence writes this label), so the
+ * entry's own words are proof even though they are not on a page of a book.
+ */
+function fromCheckedBible(it: ReviewItem): boolean {
+  return Boolean(it.source?.startsWith("Story bible (checked against the books)"));
+}
+
 const loose = (s: string) => s.replace(/[‘’‛]/g, "'").replace(/[“”‟]/g, '"').replace(/…/g, "...");
 
 /** A long stretch of another book around a quote. */
@@ -80,7 +89,8 @@ export function confirmContext(it: ReviewItem, paras: readonly string[], otherBo
   const line = paragraphOf(paras, excerpt);
   const other = it.source && otherBooks.some((b) => it.source!.startsWith(b.title)) ? null : paragraphOf(paras, quote);
   const parts = [`THE AUTHOR'S LINE${line ? ` (paragraph ${line})` : ""} IN PLACE:\n${line ? around(paras, line) : excerpt}`];
-  if (other) parts.push(`THE OTHER QUOTE (paragraph ${other}) IN PLACE:\n${around(paras, other)}`);
+  if (fromCheckedBible(it)) parts.push(`THE OTHER QUOTE is from the author's story bible, in an entry already checked against the books. Its words may be used as "other_proof":\n${it.source}: ${quote}`);
+  else if (other) parts.push(`THE OTHER QUOTE (paragraph ${other}) IN PLACE:\n${around(paras, other)}`);
   else {
     const named = otherBooks.filter((b) => it.source?.startsWith(b.title));
     for (const b of named.length ? named : otherBooks) {
@@ -151,7 +161,7 @@ export function parseConfirmations(
     if (!it) continue;
     const said = str(x.verdict);
     if (said !== "conflict" && said !== "no_conflict" && said !== "unproven") continue;
-    const proven = passageInDraft(str(x.line_proof), book) && str(x.line_proof).length >= 8 && inBooks(str(x.other_proof));
+    const proven = passageInDraft(str(x.line_proof), book) && str(x.line_proof).length >= 8 && (inBooks(str(x.other_proof)) || (fromCheckedBible(it) && str(x.other_proof).length >= 8 && passageInDraft(str(x.other_proof), it.quote ?? "")));
     const confirmation: Confirmation = said === "conflict" && !proven ? "unproven" : said;
     const own = paragraphOf(paras, it.excerpt ?? "");
     const mentions: Mention[] = [];

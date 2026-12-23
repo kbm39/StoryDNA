@@ -523,7 +523,7 @@ export async function reopenFactCheck(
   const was = prior.data as { status: ReviewStatus; proposed_action: ProposalAction | null } | null;
 
   let decision: DecisionRecord | null = null;
-  if (was?.status === "accepted" && was.proposed_action && (was.proposed_action === "set_aside" || was.proposed_action === "keep_as_written" || queuesEdit(was.proposed_action))) {
+  if (was?.status === "accepted" && was.proposed_action && (was.proposed_action === "set_aside" || (was.proposed_action === "keep_as_written" && /^(line|fixed):/.test(key)) || queuesEdit(was.proposed_action))) {
     const loaded = await loadItem(manuscriptId, key);
     if (loaded.ok) {
       const it = loaded.item;

@@ -201,3 +201,14 @@ test("the last check sees the later chapter an edit would contradict, and asks i
   assert.match(STORY_CHECK_SYSTEM, /premise: Was the author's line wrong/);
   assert.match(STORY_CHECK_SYSTEM, /not a settled decision/);
 });
+
+test("a checked story bible entry can prove a conflict; an unverified one cannot", () => {
+  const mk = (label: string) => flag("the raid", "event", "Thirty arrests, five victims rescued", "Four victims were rescued in the raid", label, "The bible says four.");
+  const good = mk("Story bible (checked against the books): The raid");
+  const weak = mk("Story bible (unverified): The raid");
+  assert.match(confirmContext(good, PARAS, others), /already checked against the books/);
+  for (const [it, want] of [[good, "conflict"], [weak, "unproven"]] as const) {
+    const raw = JSON.stringify({ items: [{ key: it.item_key, line_proof: "Thirty arrests, five victims rescued", other_proof: "Four victims were rescued", verdict: "conflict", why: "Four.", elsewhere: [] }] });
+    assert.equal(parseConfirmations(raw, [it], PARAS, others).get(it.item_key)!.confirmation, want);
+  }
+});

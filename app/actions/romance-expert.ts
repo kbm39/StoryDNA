@@ -103,7 +103,7 @@ async function settledDecisions(manuscriptId: string): Promise<string[]> {
     .maybeSingle();
   const bibleId = (bible.data as { id?: string } | null)?.id;
   if (!bibleId) return [];
-  const { data } = await allRows<{ kind: string; name: string; fields: Record<string, unknown> }>((from, to) =>
+  const { data, error } = await allRows<{ kind: string; name: string; fields: Record<string, unknown> }>((from, to) =>
     supabase
       .from("story_bible_entries")
       .select("kind, name, fields")
@@ -113,6 +113,7 @@ async function settledDecisions(manuscriptId: string): Promise<string[]> {
       .order("id", { ascending: true })
       .range(from, to),
   );
+  if (error) throw new Error(error.message);
   return romanceSettledFromBible(data);
 }
 
@@ -158,11 +159,14 @@ export async function runRomanceBatch(
   const caseLog = priorCaseLog(prior.passes, Math.min(...(chapterIndices.length ? chapterIndices : [0])), versionId);
 
   const decided = await loadCurrentDecisions(manuscriptId);
+  // Without the author's rulings the expert would raise settled points again.
+  const settled = await settledDecisions(manuscriptId).catch(() => null);
+  if (!settled) return { ok: false, error: "The story bible could not be read, so nothing was checked. Try again in a moment." };
   const user = buildRomanceUserPrompt({
     heatLevel: normalizeHeatLevel(heatLevel),
     batchLabel,
     chapterText: passage,
-    settledDecisions: [...(await settledDecisions(manuscriptId)), ...settledLinesFromDecisions(decided.values())],
+    settledDecisions: [...settled, ...settledLinesFromDecisions(decided.values())],
     caseLog,
   });
 

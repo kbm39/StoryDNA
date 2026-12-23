@@ -349,7 +349,7 @@ export async function runArchivistForBible(
   }
   // Later batches often re-propose the same person or place: merge into the
   // existing proposal instead of adding a duplicate.
-  const { data: existingRows } = await allRows<{
+  const { data: existingRows, error: existingError } = await allRows<{
     id: string;
     kind: string;
     name: string;
@@ -366,6 +366,7 @@ export async function runArchivistForBible(
       .order("id", { ascending: true })
       .range(from, to),
   );
+  if (existingError) return { ok: false as const, error: friendly(existingError.message) };
   const { updates, inserts } = mergeProposals(
     existingRows,
     proposals,
@@ -689,7 +690,7 @@ export async function proposeBibleUpdatesForPass(
   const meta = await getManuscriptMeta(manuscriptId);
   const bookTitle = (meta?.title ?? "This book").replace(/_/g, " ").replace(/\s*REVISED[\s\S]*$/i, "").trim();
   const supabase = getSupabaseAdmin();
-  const { data } = await allRows<{ kind: string; name: string; fields: Record<string, unknown> }>((from, to) =>
+  const { data, error: bibleError } = await allRows<{ kind: string; name: string; fields: Record<string, unknown> }>((from, to) =>
     supabase
       .from("story_bible_entries")
       .select("kind, name, fields")
@@ -699,6 +700,7 @@ export async function proposeBibleUpdatesForPass(
       .order("id", { ascending: true })
       .range(from, to),
   );
+  if (bibleError) return { ok: false, error: friendly(bibleError.message) };
   const { entriesTouchedBy, buildBiblePassPrompt, parseBiblePassProposals, BIBLE_PASS_SYSTEM } = await import(
     "@/lib/finish-pass/bible-proposals.ts"
   );
@@ -878,6 +880,7 @@ export async function auditStoryBible(
       .order("id", { ascending: true })
       .range(from, to),
   );
+  if (all.error) return { ok: false, error: friendly(all.error.message) };
   const counts: Record<string, number> = {};
   for (const r of all.data) {
     const k = r.verification ?? "unchecked";

@@ -131,7 +131,7 @@ export async function loadSeriesEvidence(
   const bibleId = (bible.data as { id?: string } | null)?.id;
   let entries: AskEntry[] = [];
   if (bibleId) {
-    const { data } = await allRows<AskEntry & { verification: string | null }>((from, to) =>
+    const { data, error } = await allRows<AskEntry & { verification: string | null }>((from, to) =>
       supabase
         .from("story_bible_entries")
         .select("kind, name, fields, status, verification")
@@ -141,6 +141,7 @@ export async function loadSeriesEvidence(
         .order("id", { ascending: true })
         .range(from, to),
     );
+    if (error) throw new Error(`The story bible could not be read: ${error.message}`);
     // Entries the books contradict are left out until the author fixes or keeps them.
     entries = data
       .filter((e) => e.verification !== "contradicted")

@@ -263,7 +263,7 @@ export async function createEicReport(
   let ledgerLines: string[] = [];
   if (b?.id) {
     const bibleId = b.id;
-    const { data: ledger } = await allRows<{ name: string; fields: Record<string, unknown> }>((from, to) =>
+    const { data: ledger, error: ledgerError } = await allRows<{ name: string; fields: Record<string, unknown> }>((from, to) =>
       supabase
         .from("story_bible_entries")
         .select("name, fields")
@@ -273,6 +273,9 @@ export async function createEicReport(
         .order("id", { ascending: true })
         .range(from, to),
     );
+    if (ledgerError) {
+      return { ok: false, error: "Your decisions ledger could not be read, so no report was written. Try again in a moment." };
+    }
     ledgerLines = relevantDecisionLines(
       ledger,
       gathered.findings,

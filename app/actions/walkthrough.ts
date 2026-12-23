@@ -70,7 +70,7 @@ async function decisionLines(manuscriptId: string, bibleId: string | null, findi
   const decided = await loadCurrentDecisions(manuscriptId);
   const lines = settledLinesFromDecisions(decided.values(), 20);
   if (bibleId) {
-    const { data } = await allRows<{ name: string; fields: Record<string, unknown> }>((from, to) =>
+    const { data, error } = await allRows<{ name: string; fields: Record<string, unknown> }>((from, to) =>
       getSupabaseAdmin()
         .from("story_bible_entries")
         .select("name, fields")
@@ -80,6 +80,7 @@ async function decisionLines(manuscriptId: string, bibleId: string | null, findi
         .order("id", { ascending: true })
         .range(from, to),
     );
+    if (error) throw new Error(error.message);
     lines.push(...relevantDecisionLines(data, findings, 20));
   }
   return lines;

@@ -15,6 +15,7 @@
 
 import { extractJson, looseKey } from "../humanizer/humanizer.ts";
 import { mechanicalFault, placeEdit } from "./mechanics.ts";
+import { relatedParagraphs } from "./related.ts";
 
 export type StoryVerdict = "fits" | "reworked" | "held";
 
@@ -93,7 +94,10 @@ For each edit, picture the book with the new wording in place, then read outward
 6. invented: Does it add a fact, object, injury, title or agreement found nowhere in the book?
 7. weaker: Does it replace a moment the reader watches with a summary, trade a specific detail for a general one, or flatten what makes the character or scene distinctive? Judge the scene's job in the whole story, not the smoothness of the sentence.
 8. other_edit: Does it clash with another edit on the list?
-9. joins: Does it read wrongly against the words on either side of it, including repeating them?
+9. joins: Does it read wrongly against the words on either side of it, including repeating them? Does the new sentence make sense on its own terms? A living child does not belong in a list of things that have not happened yet.
+10. premise: Was the author's line wrong in the first place? Find the passage the editor relied on. Resolve who each "he", "his" and "you" refers to, and when each scene happens. If the line was right, hold it, however good the new wording is.
+
+An edit being on this list means only that the author wants it checked. It is not a settled decision and is never a reason to pass an edit. Each edit is shown with paragraphs that share its words; read them, then search the rest of the book for others.
 
 Verdicts:
 - "fits": the book is as sound or better with it. Be fair: most good edits fit, and a small improvement with no cost fits.
@@ -170,11 +174,16 @@ export function buildStoryCheckPrompt(args: {
   };
   const inBatch = new Set(args.batch.map((e) => e.id));
   const others = args.all.filter((e) => !inBatch.has(e.id));
+  const elsewhere = (e: CheckableEdit) => {
+    const own = placeEdit(args.paras, e.before, e.after).paragraph;
+    const hits = relatedParagraphs(args.paras, [e.before], { max: 6, skip: own ? [own] : [] });
+    return hits.length ? `\nALSO IN THE BOOK:\n${hits.map((h) => `  [${h.paragraph}] ${clip(h.text, 400)}`).join("\n")}` : "";
+  };
   const decisions = args.decisions.map((d, i) => `D${i + 1}. ${clip(d.name, 300)}: ${clip(d.detail, 700)}`).join("\n");
   const list = args.batch
     .map(
       (e, i) =>
-        `[e${i + 1}] ${e.expert}, ${where(e)}${e.title ? `. Problem raised: ${clip(e.title, 300)}` : ""}\nBEFORE: ${e.before}\nAFTER: ${e.after || "[CUT]"}`,
+        `[e${i + 1}] ${e.expert}, ${where(e)}${e.title ? `. Problem raised: ${clip(e.title, 300)}` : ""}\nBEFORE: ${e.before}\nAFTER: ${e.after || "[CUT]"}${elsewhere(e)}`,
     )
     .join("\n\n");
   const rest = others.map((e) => `- ${where(e)}: "${clip(e.before, 160)}" becomes "${clip(e.after || "[CUT]", 160)}"`).join("\n");

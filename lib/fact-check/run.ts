@@ -40,6 +40,18 @@ import {
   type FactCheck,
 } from "./fact-check.ts";
 import {
+  CONFIRM_BATCH,
+  CONFIRM_MAX_TOKENS,
+  CONFIRM_SYSTEM,
+  applyConfirmation,
+  buildConfirmPrompt,
+  holdRecommendation,
+  needsConfirming,
+  parseConfirmations,
+} from "./confirm.ts";
+import { paragraphsOf } from "@/lib/finish-pass/change-log.ts";
+import { wholeBookSystem } from "@/lib/story-check/whole-book.ts";
+import {
   itemKey,
   PROPOSE_BATCH,
   PROPOSE_FIX_SYSTEM,
@@ -329,6 +341,52 @@ function reviewColumns(c: FactCheck, it: ReviewItem | undefined, full: boolean):
 }
 
 /**
+ * Read each conflict again with the whole book in view and settle whether it
+ * is one. An item whose reading fails or is skipped counts as unproven, so the
+ * author's line stays the recommendation. Returns the cost.
+ */
+export async function confirmItems(args: {
+  items: readonly ReviewItem[];
+  books: readonly AskBook[];
+  title: string;
+  draftText: string;
+  model: string;
+}): Promise<number | null> {
+  const open = args.items.filter((it) => needsConfirming(it) && !it.confirmation);
+  if (!open.length) return null;
+  const paras = paragraphsOf(args.draftText);
+  const otherBooks = args.books.filter((b) => b.title !== args.title.replace(/_/g, " "));
+  const system = wholeBookSystem(args.draftText, CONFIRM_SYSTEM);
+  let costUsd: number | null = null;
+  const { default: Anthropic } = await import("@anthropic-ai/sdk");
+  const client = new Anthropic();
+  const read = async (batch: ReviewItem[]) => {
+    try {
+      const res = await client.messages
+        .stream({
+          model: args.model,
+          max_tokens: CONFIRM_MAX_TOKENS,
+          system,
+          messages: [{ role: "user", content: buildConfirmPrompt({ title: args.title, items: batch, paras, otherBooks }) }],
+        })
+        .finalMessage();
+      const c = estimateCallCostUsd(res.model || args.model, usageFromAnthropicMessage(res.usage));
+      if (c != null) costUsd = (costUsd ?? 0) + c;
+      return parseConfirmations(res.content.map((x) => (x.type === "text" ? x.text : "")).join(""), batch, paras, otherBooks);
+    } catch (e) {
+      console.error("[fact-check] confirm failed", e instanceof Error ? e.message : e);
+      return new Map() as ReturnType<typeof parseConfirmations>;
+    }
+  };
+  const batches: ReviewItem[][] = [];
+  for (let i = 0; i < open.length; i += CONFIRM_BATCH) batches.push(open.slice(i, i + CONFIRM_BATCH));
+  // The first call loads the book into the cache; the rest reuse it at a small fraction of the price.
+  const got = [await read(batches[0]!), ...(await pool(batches.slice(1), read))];
+  batches.forEach((batch, i) => batch.forEach((it) => applyConfirmation(it, got[i]!.get(it.item_key))));
+  return costUsd;
+}
+
+/**
  * Write three or more proposed fixes, one recommended, for every item whose
  * passage the model can see whole. Items keep their defaults on any failure.
  * Returns the cost.
@@ -339,8 +397,12 @@ export async function proposeItems(args: {
   entries: readonly AskEntry[];
   title: string;
   model: string;
+  /** The current draft, so edits are written with the whole book in view. Leave out for a script. */
+  draftText?: string;
 }): Promise<number | null> {
   const { books, entries, items } = args;
+  const system = args.draftText?.trim() ? wholeBookSystem(args.draftText, PROPOSE_FIX_SYSTEM) : PROPOSE_FIX_SYSTEM;
+  const kept = new Map(items.map((it) => [it.item_key, it.proposals.find((p) => p.action === "keep_as_written")]));
   let costUsd: number | null = null;
   const corpus = corpusFor(books, entries);
   const toPropose = items.filter(needsModelProposal);
@@ -356,7 +418,7 @@ export async function proposeItems(args: {
         .stream({
           model: args.model,
           max_tokens: 10_000,
-          system: PROPOSE_FIX_SYSTEM,
+          system,
           messages: [{ role: "user", content: buildProposePrompt({ title: args.title, items: batch, evidence }) }],
         })
         .finalMessage();
@@ -389,7 +451,7 @@ export async function proposeItems(args: {
         .stream({
           model: args.model,
           max_tokens: 8_000,
-          system: PROPOSE_FIX_SYSTEM,
+          system,
           messages: [{ role: "user", content: buildMoreEditsPrompt({ title: args.title, items: batch, evidence }) }],
         })
         .finalMessage();
@@ -412,6 +474,8 @@ export async function proposeItems(args: {
   }
   // Whatever the passes produced, "revise it yourself" is never the recommendation.
   for (const it of items) it.recommended = pickRecommended(it.proposals, it.recommended);
+  // A line that was not proven wrong keeps "keep as written" as its recommendation.
+  for (const it of items) holdRecommendation(it, kept.get(it.item_key));
   return costUsd;
 }
 

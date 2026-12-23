@@ -142,6 +142,20 @@ function sortByStoryCheck(choices: EditChoice[], includeUnchecked: boolean): { g
 const NOT_CHECKED = "These edits have not been read against the whole story yet. Run the check first.";
 const NONE_CLEARED = "Every chosen edit is waiting for your decision below, so there is nothing to put in the book yet.";
 
+/**
+ * The acceptance on file for a queued edit. Its passage can be longer than the
+ * edit's, when only some words of it change, so it is found by overlap. New
+ * decisions must be written under its passage, or the ledger keeps both.
+ */
+async function acceptanceFor(manuscriptId: string, c: Pick<EditChoice, "expert_key" | "finding_title" | "before_text">) {
+  for (const d of (await loadCurrentDecisions(manuscriptId)).values()) {
+    if (d.decision !== "accepted" && d.decision !== "accepted_modified") continue;
+    if (d.expert_key !== c.expert_key || (d.finding_title ?? "") !== (c.finding_title ?? "").slice(0, 500)) continue;
+    if (d.excerpt && passagesOverlap(d.excerpt, c.before_text)) return d;
+  }
+  return null;
+}
+
 /** Take the managing editor's new wording for an edit that did not fit the story. */
 export async function acceptStoryRework(manuscriptId: string, choiceId: string): Promise<Ok<object> | Fail> {
   await assertManuscriptAccess(manuscriptId);
@@ -160,12 +174,13 @@ export async function acceptStoryRework(manuscriptId: string, choiceId: string):
     .eq("id", choiceId)
     .eq("manuscript_id", manuscriptId);
   if (error) return { ok: false, error: friendly(error.message) };
+  const prior = await acceptanceFor(manuscriptId, c);
   await recordDecision({
     manuscriptId,
     expertKey: c.expert_key,
     findingId: c.finding_id,
     findingTitle: c.finding_title,
-    excerpt: c.before_text,
+    excerpt: prior?.excerpt ?? c.before_text,
     decision: "accepted_modified",
     chosenText: check.rework || "[cut]",
     note: `Whole-story check: ${check.why}`,
@@ -256,17 +271,41 @@ export async function queueEditChoice(
   return { ok: true, choice: data as EditChoice, replaced };
 }
 
+/**
+ * Take an edit off the list. Its acceptance comes out of the decisions ledger
+ * too, or the ledger would go on saying the author settled on wording that
+ * never went into the book. "Leave the book as is" is a ruling of its own, so
+ * it is recorded as one.
+ */
 export async function removeEditChoice(
   manuscriptId: string,
   choiceId: string,
+  options: { leaveAsIs?: boolean } = {},
 ): Promise<Ok<object> | Fail> {
   await assertManuscriptAccess(manuscriptId);
+  const listed = await listEditChoices(manuscriptId);
+  const c = listed.ok ? listed.choices.find((x) => x.id === choiceId) : undefined;
   const { error } = await getSupabaseAdmin()
     .from("expert_edit_choices")
     .delete()
     .eq("id", choiceId)
     .eq("manuscript_id", manuscriptId);
   if (error) return { ok: false, error: friendly(error.message) };
+  if (c) {
+    const prior = await acceptanceFor(manuscriptId, c);
+    if (prior || options.leaveAsIs) {
+      const why = c.story_check?.why;
+      await recordDecision({
+        manuscriptId,
+        expertKey: c.expert_key,
+        findingId: c.finding_id,
+        findingTitle: c.finding_title,
+        excerpt: prior?.excerpt ?? c.before_text,
+        decision: options.leaveAsIs ? "rejected" : "reopened",
+        note: options.leaveAsIs ? `The author left the book as is.${why ? ` Whole-story check: ${why}` : ""}` : "The edit was taken off the list before it went into the book.",
+      });
+    }
+  }
   return { ok: true };
 }
 

@@ -25,6 +25,7 @@ import { wholeStorySystem } from "@/lib/story-check/whole-book.ts";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { loadCurrentDecisions } from "@/app/actions/decisions.ts";
 import { findingKey, SETTLED_AGAINST, settledLinesFromDecisions } from "@/lib/decisions/decisions.ts";
+import { allRows } from "@/lib/story-bible/all-rows.ts";
 
 type Fail = { ok: false; error: string };
 
@@ -102,13 +103,18 @@ async function settledDecisions(manuscriptId: string): Promise<string[]> {
     .maybeSingle();
   const bibleId = (bible.data as { id?: string } | null)?.id;
   if (!bibleId) return [];
-  const { data } = await supabase
-    .from("story_bible_entries")
-    .select("kind, name, fields")
-    .eq("bible_id", bibleId)
-    .eq("status", "confirmed")
-    .in("kind", ["rule", "decision"]);
-  return romanceSettledFromBible((data ?? []) as Array<{ kind: string; name: string; fields: Record<string, unknown> }>);
+  const { data, error } = await allRows<{ kind: string; name: string; fields: Record<string, unknown> }>((from, to) =>
+    supabase
+      .from("story_bible_entries")
+      .select("kind, name, fields")
+      .eq("bible_id", bibleId)
+      .eq("status", "confirmed")
+      .in("kind", ["rule", "decision"])
+      .order("id", { ascending: true })
+      .range(from, to),
+  );
+  if (error) throw new Error(error.message);
+  return romanceSettledFromBible(data);
 }
 
 /** The relationship log from every batch that covered earlier chapters of this draft. */
@@ -153,11 +159,14 @@ export async function runRomanceBatch(
   const caseLog = priorCaseLog(prior.passes, Math.min(...(chapterIndices.length ? chapterIndices : [0])), versionId);
 
   const decided = await loadCurrentDecisions(manuscriptId);
+  // Without the author's rulings the expert would raise settled points again.
+  const settled = await settledDecisions(manuscriptId).catch(() => null);
+  if (!settled) return { ok: false, error: "The story bible could not be read, so nothing was checked. Try again in a moment." };
   const user = buildRomanceUserPrompt({
     heatLevel: normalizeHeatLevel(heatLevel),
     batchLabel,
     chapterText: passage,
-    settledDecisions: [...(await settledDecisions(manuscriptId)), ...settledLinesFromDecisions(decided.values())],
+    settledDecisions: [...settled, ...settledLinesFromDecisions(decided.values())],
     caseLog,
   });
 

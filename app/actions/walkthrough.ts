@@ -19,6 +19,7 @@ import {
   type WalkOption,
 } from "@/lib/editor-in-chief/walkthrough.ts";
 import { estimateCallCostUsd, usageFromAnthropicMessage } from "@/lib/editorial-generation/literary-agent-cost.ts";
+import { allRows } from "@/lib/story-bible/all-rows.ts";
 
 type Fail = { ok: false; error: string };
 
@@ -69,13 +70,17 @@ async function decisionLines(manuscriptId: string, bibleId: string | null, findi
   const decided = await loadCurrentDecisions(manuscriptId);
   const lines = settledLinesFromDecisions(decided.values(), 20);
   if (bibleId) {
-    const { data } = await getSupabaseAdmin()
-      .from("story_bible_entries")
-      .select("name, fields")
-      .eq("bible_id", bibleId)
-      .eq("kind", "decision")
-      .eq("status", "confirmed");
-    lines.push(...relevantDecisionLines((data ?? []) as Array<{ name: string; fields: Record<string, unknown> }>, findings, 20));
+    const { data } = await allRows<{ name: string; fields: Record<string, unknown> }>((from, to) =>
+      getSupabaseAdmin()
+        .from("story_bible_entries")
+        .select("name, fields")
+        .eq("bible_id", bibleId)
+        .eq("kind", "decision")
+        .eq("status", "confirmed")
+        .order("id", { ascending: true })
+        .range(from, to),
+    );
+    lines.push(...relevantDecisionLines(data, findings, 20));
   }
   return lines;
 }

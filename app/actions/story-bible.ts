@@ -39,6 +39,7 @@ import {
   type AskEntry,
 } from "@/lib/story-bible/ask.ts";
 import { estimateCallCostUsd, usageFromAnthropicMessage } from "@/lib/editorial-generation/literary-agent-cost.ts";
+import { allRows } from "@/lib/story-bible/all-rows.ts";
 
 export interface StoryBible {
   id: string;
@@ -98,13 +99,17 @@ export async function loadStoryBible(
   if (!ensured.ok) return ensured;
   const supabase = getSupabaseAdmin();
   const [entries, run] = await Promise.all([
-    supabase
-      .from("story_bible_entries")
-      .select("id, kind, name, fields, status, source, evidence, sort_order, verification, verification_quote, verification_source, verification_why, verified_at")
-      .eq("bible_id", ensured.bible.id)
-      .neq("status", "rejected")
-      .order("sort_order", { ascending: true, nullsFirst: false })
-      .order("name", { ascending: true }),
+    allRows<BibleEntry>((from, to) =>
+      supabase
+        .from("story_bible_entries")
+        .select("id, kind, name, fields, status, source, evidence, sort_order, verification, verification_quote, verification_source, verification_why, verified_at")
+        .eq("bible_id", ensured.bible.id)
+        .neq("status", "rejected")
+        .order("sort_order", { ascending: true, nullsFirst: false })
+        .order("name", { ascending: true })
+        .order("id", { ascending: true })
+        .range(from, to),
+    ),
     supabase
       .from("archivist_runs")
       .select("created_at, status, cost_usd, proposed_count, error_message")
@@ -117,7 +122,7 @@ export async function loadStoryBible(
   return {
     ok: true,
     bible: ensured.bible,
-    entries: (entries.data ?? []) as BibleEntry[],
+    entries: entries.data,
     lastRun: (run.data as never) ?? null,
   };
 }
@@ -344,15 +349,25 @@ export async function runArchivistForBible(
   }
   // Later batches often re-propose the same person or place: merge into the
   // existing proposal instead of adding a duplicate.
-  const { data: existingRows } = await supabase
-    .from("story_bible_entries")
-    .select("id, kind, name, fields, evidence")
-    .eq("bible_id", ensured.bible.id)
-    .eq("status", "proposed")
-    .eq("source", "archivist")
-    .eq("source_manuscript_id", manuscriptId);
+  const { data: existingRows } = await allRows<{
+    id: string;
+    kind: string;
+    name: string;
+    fields: Record<string, unknown>;
+    evidence: Array<{ excerpt: string; locator?: string }>;
+  }>((from, to) =>
+    supabase
+      .from("story_bible_entries")
+      .select("id, kind, name, fields, evidence")
+      .eq("bible_id", ensured.bible.id)
+      .eq("status", "proposed")
+      .eq("source", "archivist")
+      .eq("source_manuscript_id", manuscriptId)
+      .order("id", { ascending: true })
+      .range(from, to),
+  );
   const { updates, inserts } = mergeProposals(
-    (existingRows ?? []) as Array<{ id: string; kind: string; name: string; fields: Record<string, unknown>; evidence: Array<{ excerpt: string; locator?: string }> }>,
+    existingRows,
     proposals,
   );
   for (const u of updates) {
@@ -470,14 +485,17 @@ export async function askArchivist(
   const meta = await getManuscriptMeta(manuscriptId);
   if (!meta) return { ok: false, error: "Manuscript not found." };
 
-  const { data: rows, error } = await supabase
-    .from("story_bible_entries")
-    .select("kind, name, fields, status")
-    .eq("bible_id", ensured.bible.id)
-    .in("status", ["confirmed", "proposed"])
-    .or("verification.is.null,verification.neq.contradicted");
+  const { data: entries, error } = await allRows<AskEntry>((from, to) =>
+    supabase
+      .from("story_bible_entries")
+      .select("kind, name, fields, status")
+      .eq("bible_id", ensured.bible.id)
+      .in("status", ["confirmed", "proposed"])
+      .or("verification.is.null,verification.neq.contradicted")
+      .order("id", { ascending: true })
+      .range(from, to),
+  );
   if (error) return { ok: false, error: friendly(error.message) };
-  const entries = (rows ?? []) as AskEntry[];
 
   // Every book in the series this author owns, in reading order; a standalone book reads only itself.
   let bookRows: Array<{ id: string; title: string; series_order: number | null }> = [
@@ -595,13 +613,17 @@ export async function importDecisionLedgerRows(
   const ensured = await ensureBible(manuscriptId);
   if (!ensured.ok) return ensured;
   const supabase = getSupabaseAdmin();
-  const existing = await supabase
-    .from("story_bible_entries")
-    .select("name")
-    .eq("bible_id", ensured.bible.id)
-    .eq("kind", "decision");
+  const existing = await allRows<{ name: string }>((from, to) =>
+    supabase
+      .from("story_bible_entries")
+      .select("name")
+      .eq("bible_id", ensured.bible.id)
+      .eq("kind", "decision")
+      .order("id", { ascending: true })
+      .range(from, to),
+  );
   if (existing.error) return { ok: false, error: friendly(existing.error.message) };
-  const have = new Set(((existing.data ?? []) as Array<{ name: string }>).map((r) => r.name.trim().toLowerCase()));
+  const have = new Set(existing.data.map((r) => r.name.trim().toLowerCase()));
   const fresh = clean.filter((r) => !have.has(r.name.trim().toLowerCase()));
   if (fresh.length) {
     const now = new Date().toISOString();
@@ -631,15 +653,17 @@ export async function exportDecisionLedgerCsv(manuscriptId: string): Promise<{ o
   await assertManuscriptAccess(manuscriptId);
   const ensured = await ensureBible(manuscriptId);
   if (!ensured.ok) return ensured;
-  const { data, error } = await getSupabaseAdmin()
-    .from("story_bible_entries")
-    .select("name, fields, status, created_at")
-    .eq("bible_id", ensured.bible.id)
-    .eq("kind", "decision")
-    .order("created_at", { ascending: true })
-    .limit(10000);
+  const { data: rows, error } = await allRows<{ name: string; fields: Record<string, unknown>; status: string }>((from, to) =>
+    getSupabaseAdmin()
+      .from("story_bible_entries")
+      .select("name, fields, status, created_at")
+      .eq("bible_id", ensured.bible.id)
+      .eq("kind", "decision")
+      .order("created_at", { ascending: true })
+      .order("id", { ascending: true })
+      .range(from, to),
+  );
   if (error) return { ok: false, error: friendly(error.message) };
-  const rows = (data ?? []) as Array<{ name: string; fields: Record<string, unknown>; status: string }>;
   const { ledgerCsv } = await import("@/lib/story-bible/ledger-import.ts");
   return { ok: true, csv: ledgerCsv(rows), count: rows.length };
 }
@@ -665,17 +689,20 @@ export async function proposeBibleUpdatesForPass(
   const meta = await getManuscriptMeta(manuscriptId);
   const bookTitle = (meta?.title ?? "This book").replace(/_/g, " ").replace(/\s*REVISED[\s\S]*$/i, "").trim();
   const supabase = getSupabaseAdmin();
-  const { data } = await supabase
-    .from("story_bible_entries")
-    .select("kind, name, fields")
-    .eq("bible_id", ensured.bible.id)
-    .eq("status", "confirmed")
-    .not("kind", "in", "(decision,flag)")
-    .limit(3000);
+  const { data } = await allRows<{ kind: string; name: string; fields: Record<string, unknown> }>((from, to) =>
+    supabase
+      .from("story_bible_entries")
+      .select("kind, name, fields")
+      .eq("bible_id", ensured.bible.id)
+      .eq("status", "confirmed")
+      .not("kind", "in", "(decision,flag)")
+      .order("id", { ascending: true })
+      .range(from, to),
+  );
   const { entriesTouchedBy, buildBiblePassPrompt, parseBiblePassProposals, BIBLE_PASS_SYSTEM } = await import(
     "@/lib/finish-pass/bible-proposals.ts"
   );
-  const entries = ((data ?? []) as Array<{ kind: string; name: string; fields: Record<string, unknown> }>).map((e) => ({
+  const entries = data.map((e) => ({
     kind: e.kind,
     name: e.name,
     text: Object.values(e.fields ?? {})
@@ -774,17 +801,20 @@ export async function auditStoryBible(
       .neq("verification", "author_decision");
     if (reset.error) return { ok: false, error: friendly(reset.error.message) };
   }
-  const { data, error } = await supabase
-    .from("story_bible_entries")
-    .select("id, kind, name, fields")
-    .eq("bible_id", ensured.bible.id)
-    .eq("status", "confirmed")
-    .in("kind", [...AUDIT_KINDS])
-    .is("verification", null)
-    .order("kind")
-    .order("name");
+  const { data: pending, error } = await allRows<AuditEntry>((from, to) =>
+    supabase
+      .from("story_bible_entries")
+      .select("id, kind, name, fields")
+      .eq("bible_id", ensured.bible.id)
+      .eq("status", "confirmed")
+      .in("kind", [...AUDIT_KINDS])
+      .is("verification", null)
+      .order("kind")
+      .order("name")
+      .order("id", { ascending: true })
+      .range(from, to),
+  );
   if (error) return { ok: false, error: friendly(error.message) };
-  const pending = (data ?? []) as AuditEntry[];
   const todo = pending.slice(0, AUDIT_MAX_PER_RUN);
 
   const { books } = await loadSeriesEvidence(manuscriptId);
@@ -838,14 +868,18 @@ export async function auditStoryBible(
     if (upErr) return { ok: false, error: friendly(upErr.message) };
   }
 
-  const all = await supabase
-    .from("story_bible_entries")
-    .select("verification")
-    .eq("bible_id", ensured.bible.id)
-    .eq("status", "confirmed")
-    .in("kind", [...AUDIT_KINDS]);
+  const all = await allRows<{ verification: string | null }>((from, to) =>
+    supabase
+      .from("story_bible_entries")
+      .select("verification")
+      .eq("bible_id", ensured.bible.id)
+      .eq("status", "confirmed")
+      .in("kind", [...AUDIT_KINDS])
+      .order("id", { ascending: true })
+      .range(from, to),
+  );
   const counts: Record<string, number> = {};
-  for (const r of (all.data ?? []) as Array<{ verification: string | null }>) {
+  for (const r of all.data) {
     const k = r.verification ?? "unchecked";
     counts[k] = (counts[k] ?? 0) + 1;
   }

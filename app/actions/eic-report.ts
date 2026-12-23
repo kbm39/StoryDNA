@@ -32,6 +32,7 @@ import { passageInDraft } from "@/lib/edit-choices/overlap.ts";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { loadCurrentDecisions } from "@/app/actions/decisions.ts";
 import { findingKey, settledLinesFromDecisions } from "@/lib/decisions/decisions.ts";
+import { allRows } from "@/lib/story-bible/all-rows.ts";
 
 type Fail = { ok: false; error: string };
 
@@ -261,14 +262,19 @@ export async function createEicReport(
   // EIC must not rank again as new defects (Constitution Section 9).
   let ledgerLines: string[] = [];
   if (b?.id) {
-    const { data: ledger } = await supabase
-      .from("story_bible_entries")
-      .select("name, fields")
-      .eq("bible_id", b.id)
-      .eq("kind", "decision")
-      .eq("status", "confirmed");
+    const bibleId = b.id;
+    const { data: ledger } = await allRows<{ name: string; fields: Record<string, unknown> }>((from, to) =>
+      supabase
+        .from("story_bible_entries")
+        .select("name, fields")
+        .eq("bible_id", bibleId)
+        .eq("kind", "decision")
+        .eq("status", "confirmed")
+        .order("id", { ascending: true })
+        .range(from, to),
+    );
     ledgerLines = relevantDecisionLines(
-      (ledger ?? []) as Array<{ name: string; fields: Record<string, unknown> }>,
+      ledger,
       gathered.findings,
     );
   }

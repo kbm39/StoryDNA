@@ -66,6 +66,7 @@ import {
   reviewItems,
   type ReviewItem,
 } from "./review.ts";
+import { allRows } from "@/lib/story-bible/all-rows.ts";
 
 /** Calls in flight at once, so a whole book fits inside one request. */
 const CONCURRENCY = 4;
@@ -130,14 +131,18 @@ export async function loadSeriesEvidence(
   const bibleId = (bible.data as { id?: string } | null)?.id;
   let entries: AskEntry[] = [];
   if (bibleId) {
-    const { data } = await supabase
-      .from("story_bible_entries")
-      .select("kind, name, fields, status, verification")
-      .eq("bible_id", bibleId)
-      .in("status", ["confirmed", "proposed"])
-      .neq("kind", "flag");
+    const { data } = await allRows<AskEntry & { verification: string | null }>((from, to) =>
+      supabase
+        .from("story_bible_entries")
+        .select("kind, name, fields, status, verification")
+        .eq("bible_id", bibleId)
+        .in("status", ["confirmed", "proposed"])
+        .neq("kind", "flag")
+        .order("id", { ascending: true })
+        .range(from, to),
+    );
     // Entries the books contradict are left out until the author fixes or keeps them.
-    entries = ((data ?? []) as Array<AskEntry & { verification: string | null }>)
+    entries = data
       .filter((e) => e.verification !== "contradicted")
       .map(({ verification, ...e }) => ({ ...e, verified: countsAsProof(verification) }));
   }

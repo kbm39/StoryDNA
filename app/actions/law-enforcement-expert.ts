@@ -23,6 +23,7 @@ import { wholeStorySystem } from "@/lib/story-check/whole-book.ts";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { loadCurrentDecisions } from "@/app/actions/decisions.ts";
 import { findingKey, SETTLED_AGAINST, settledLinesFromDecisions } from "@/lib/decisions/decisions.ts";
+import { allRows } from "@/lib/story-bible/all-rows.ts";
 
 type Fail = { ok: false; error: string };
 
@@ -101,13 +102,17 @@ async function settledDecisions(manuscriptId: string): Promise<string[]> {
     .maybeSingle();
   const bibleId = (bible.data as { id?: string } | null)?.id;
   if (!bibleId) return [];
-  const { data } = await supabase
-    .from("story_bible_entries")
-    .select("kind, name, fields")
-    .eq("bible_id", bibleId)
-    .eq("status", "confirmed")
-    .in("kind", ["rule", "decision"]);
-  return lawEnforcementSettledFromBible((data ?? []) as Array<{ kind: string; name: string; fields: Record<string, unknown> }>);
+  const { data } = await allRows<{ kind: string; name: string; fields: Record<string, unknown> }>((from, to) =>
+    supabase
+      .from("story_bible_entries")
+      .select("kind, name, fields")
+      .eq("bible_id", bibleId)
+      .eq("status", "confirmed")
+      .in("kind", ["rule", "decision"])
+      .order("id", { ascending: true })
+      .range(from, to),
+  );
+  return lawEnforcementSettledFromBible(data);
 }
 
 /** The case log from every batch that covered earlier chapters of this draft. */

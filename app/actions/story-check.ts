@@ -8,6 +8,7 @@ import { paragraphsOf } from "@/lib/finish-pass/change-log.ts";
 import { expertRole } from "@/lib/rework/rework.ts";
 import { getManuscriptMeta, getManuscriptReviewContext } from "@/lib/reviews.ts";
 import { matchQuoteStyle, placeEdit } from "@/lib/story-check/mechanics.ts";
+import { independentDecisions, type LedgerDecision } from "@/lib/story-check/own-decisions.ts";
 import {
   STORY_CHECK_BATCH,
   STORY_CHECK_MAX_TOKENS,
@@ -19,7 +20,6 @@ import {
   parseStoryChecks,
   relevantDecisions,
   type CheckableEdit,
-  type SettledDecision,
   type StoryCheck,
 } from "@/lib/story-check/story-check.ts";
 import { numberedManuscript, wholeStorySystem } from "@/lib/story-check/whole-book.ts";
@@ -39,7 +39,7 @@ const model = () =>
   process.env.STORY_CHECK_MODEL?.trim() || process.env.EIC_MODEL?.trim() || process.env.ANTHROPIC_MODEL?.trim() || "claude-opus-5-5";
 
 /** Every confirmed rule and settled decision in the series bible, read in pages because a ledger can pass 1,000 rows. */
-async function settledDecisions(manuscriptId: string): Promise<SettledDecision[]> {
+async function settledDecisions(manuscriptId: string): Promise<LedgerDecision[]> {
   const meta = await getManuscriptMeta(manuscriptId);
   if (!meta) return [];
   const supabase = getSupabaseAdmin();
@@ -51,7 +51,7 @@ async function settledDecisions(manuscriptId: string): Promise<SettledDecision[]
   if (bible.error) throw new Error(bible.error.message);
   const bibleId = (bible.data as { id?: string } | null)?.id;
   if (!bibleId) return [];
-  const out: SettledDecision[] = [];
+  const out: LedgerDecision[] = [];
   for (let from = 0; ; from += 1000) {
     const { data, error } = await supabase
       .from("story_bible_entries")
@@ -68,7 +68,8 @@ async function settledDecisions(manuscriptId: string): Promise<SettledDecision[]
         .filter(([k, v]) => k !== "Key" && typeof v === "string" && v.trim())
         .map(([, v]) => String(v))
         .join(" ");
-      out.push({ name: r.name, detail });
+      const field = (k: string) => (typeof r.fields?.[k] === "string" ? String(r.fields[k]) : null);
+      out.push({ name: r.name, detail, category: field("Category"), anchor: field("Anchor") });
     }
     if (rows.length < 1000) return out;
   }
@@ -142,7 +143,8 @@ export async function checkChosenEditsStep(manuscriptId: string): Promise<({ ok:
   const edits = batch.map(asEdit);
   const meta = await getManuscriptMeta(manuscriptId);
   try {
-    const decisions = relevantDecisions(await settledDecisions(manuscriptId), edits);
+    // An edit still on the list may not count its own acceptance as a settled decision.
+    const decisions = relevantDecisions(independentDecisions(await settledDecisions(manuscriptId), listed.choices), edits);
     const { default: Anthropic } = await import("@anthropic-ai/sdk");
     const res = await new Anthropic().messages
       .stream({

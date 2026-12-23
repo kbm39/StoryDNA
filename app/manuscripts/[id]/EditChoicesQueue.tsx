@@ -443,7 +443,7 @@ export default function EditChoicesQueue({ manuscriptId }: { manuscriptId: strin
                       type="button"
                       disabled={pending}
                       className={c.story_check.rework === null ? "font-semibold underline" : "underline"}
-                      onClick={() => decide(() => removeEditChoice(manuscriptId, c.id))}
+                      onClick={() => decide(() => removeEditChoice(manuscriptId, c.id, { leaveAsIs: true }))}
                     >
                       Leave the book as is{c.story_check.rework === null ? " (recommended)" : ""}
                     </button>

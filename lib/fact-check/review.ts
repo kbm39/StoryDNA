@@ -87,6 +87,15 @@ export function queuesEdit(action: ProposalAction): boolean {
   return action === "use_text" || action === "use_option";
 }
 
+/** Another place in the current book that states the flagged fact. */
+export interface Mention {
+  /** 1-based paragraph number. */
+  paragraph: number;
+  quote: string;
+  /** True when it says the same as the author's flagged line. */
+  agrees: boolean;
+}
+
 /** Everything the review list shows for one flagged fact. */
 export interface ReviewItem {
   item_key: string;
@@ -111,6 +120,10 @@ export interface ReviewItem {
   proposals: Proposal[];
   /** Index into proposals of the one the fact checker recommends. */
   recommended: number;
+  /** Whether a second, whole-book reading proved the conflict (confirm.ts). Unset when none was made. */
+  confirmation?: "conflict" | "no_conflict" | "unproven";
+  /** Every other place the book states the fact, from that reading. */
+  mentions?: Mention[];
 }
 
 export type ReviewStatus = "accepted" | "rejected";
@@ -331,6 +344,10 @@ Each proposal takes one action:
 - "keep_finding": a real concern remains; leave the finding open to decide later.
 
 Rules:
+- Read the whole book first when it is given above. If "Other places" are listed, your wording must agree with every one of them that stays in the book. A fix that makes this line disagree with another line is wrong. If the other line is the one in error, say so in the summary.
+- An edit must make sense as a sentence. Read it in place: a person who exists does not belong in a list of things that have not happened yet.
+- Change as few words as the problem needs. One word is better than a new sentence.
+- When an item says the line is right, or was not proven wrong, the author's line stays the recommendation. Your edits are then only for an author who wants the same fact made plainer. Never change the fact.
 - Every item gets at least two substantive edits: two "use_text" rewrites with genuinely different wording or approaches (or one "use_text" and one "use_option"). This holds even when the expert's note is wrong: then make the passage's fact unmistakable to the reader.
 - After the edits, add one or two other choices, such as "keep_as_written" or "set_aside".
 - "recommended" is the index (from 0) of the edit you would choose. It must be one of the substantive edits, never "revise_by_hand", "keep_as_written" or any choice without new wording. Say why in its summary.
@@ -358,6 +375,10 @@ export function buildProposePrompt(args: {
           .filter(({ a, n }) => n !== it.option_index && isUsable(a))
           .map(({ a, n }) => `Expert's option ${optionLetter(n)}: ${a.slice(0, 600)}`),
         `Problem found: ${it.why}${it.quote ? ` Evidence: "${it.quote}" (${it.source ?? "the books"})` : ""}`,
+        it.confirmation === "no_conflict" && "Checked again: the author's line is RIGHT. Do not change the fact it states.",
+        it.confirmation === "unproven" && "Checked again: NOT PROVEN wrong. Do not change the fact it states.",
+        it.mentions?.length &&
+          `Other places in this book:\n${it.mentions.map((m) => `  [${m.paragraph}] "${m.quote}" (${m.agrees ? "agrees with the line" : "goes against the line"})`).join("\n")}`,
       ]
         .filter(Boolean)
         .join("\n"),

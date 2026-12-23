@@ -11,6 +11,8 @@ import "server-only";
  * 3. extract: every line of the draft, window by window, into a fact ledger.
  * 4. compare: the ledger, subject by subject, against itself, the series and
  *    the bible.
+ *    Then every conflict is read again with the whole book in view, and one
+ *    that is not proven keeps the author's line as the recommendation.
  * 5. propose: three or more proposed fixes, one recommended, for each item.
  * 6. save: items on the skip list are left out; the rest are saved, and each
  *    item's count of runs that flagged it goes up by one.
@@ -25,7 +27,7 @@ import { estimateCallCostUsd, usageFromAnthropicMessage } from "@/lib/editorial-
 import type { ExpertFinding } from "@/lib/editor-in-chief/consolidate.ts";
 import { findingKey } from "@/lib/decisions/decisions.ts";
 import { gatherEvidence, type FactCheck } from "./fact-check.ts";
-import { loadEvidenceWithDraft, pool, proposeItems, runFactChecks, saveFactChecks } from "./run.ts";
+import { confirmItems, loadEvidenceWithDraft, pool, proposeItems, runFactChecks, saveFactChecks } from "./run.ts";
 import {
   PROPOSE_BATCH,
   corpusFor,
@@ -51,9 +53,13 @@ import {
   subjectsToCompare,
   type LedgerFact,
 } from "./ledger.ts";
+import { CONFIRM_BATCH, needsConfirming } from "./confirm.ts";
 import { RECHECK_BATCH, RECHECK_SYSTEM, buildRecheckPrompt, locateFixedPassages, parseRecheck, type FixedPassage } from "./recheck.ts";
 
 export type Stage = "findings" | "fixed" | "extract" | "compare" | "propose" | "save" | "done";
+
+/** Conflicts read again in one step: one call to load the book, then a few in parallel. */
+const CONFIRM_PER_STEP = CONFIRM_BATCH * 5;
 
 /** Model calls in parallel within one step. */
 const PER_STEP = 4;
@@ -429,15 +435,33 @@ export async function step(
 
   if (stage === "propose") {
     const { books, entries } = await loadEvidenceWithDraft(manuscriptId, state.title, draft);
+    // First prove each conflict; no fix is written for a flag nobody has checked.
+    const unread = state.items.filter((it) => !it.confirmation && needsConfirming(it));
+    if (unread.length) {
+      const some = unread.slice(0, CONFIRM_PER_STEP);
+      addCost(await confirmItems({ items: some, books, title: state.title, draftText: draft, model: state.model }));
+      // The saved check carries what the second reading found, not the first guess.
+      const byKey = new Map(some.map((it) => [it.item_key, it]));
+      for (const c of state.checks) {
+        const it = byKey.get(itemKey(c));
+        if (!it) continue;
+        c.why = it.why;
+        c.verdict = it.verdict;
+      }
+      await saveRun(runId, stage, state, cost);
+      const read = state.items.filter((it) => it.confirmation).length;
+      const total = read + unread.length - some.length;
+      return result(`Read ${read} of ${total} possible conflicts again against the whole book.`, share("propose", (0.5 * read) / total));
+    }
     const need = state.items.filter(needsModelProposal);
     const slice = need.slice(state.proposeNext, state.proposeNext + PER_STEP * PROPOSE_BATCH);
-    if (slice.length) addCost(await proposeItems({ items: slice, books, entries, title: state.title, model: state.model }));
+    if (slice.length) addCost(await proposeItems({ items: slice, books, entries, title: state.title, model: state.model, draftText: draft }));
     state.proposeNext += slice.length;
     if (state.proposeNext >= need.length) stage = "save";
     await saveRun(runId, stage, state, cost);
     return result(
       `Wrote proposed fixes for ${Math.min(state.proposeNext, need.length)} of ${need.length} items.`,
-      share("propose", state.proposeNext / Math.max(1, need.length)),
+      share("propose", 0.5 + (0.5 * state.proposeNext) / Math.max(1, need.length)),
     );
   }
 

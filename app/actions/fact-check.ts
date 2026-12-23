@@ -448,6 +448,22 @@ export async function resolveFactCheck(input: {
     } else if (action === "avoid_option") {
       message = `Accepted. Option ${String.fromCharCode(65 + (it.option_index ?? 0))} is marked as wrong on the facts. Pick another option on the finding, or leave the passage.`;
     } else if (action === "keep_as_written") {
+      // Keeping a line the check questioned settles the point, so it goes in the
+      // ledger and no expert is told to change it. This is how a book that
+      // arrives with no ledger builds one.
+      if (it.target === "line" || it.target === "fixed") {
+        const d = await recordDecision({
+          manuscriptId: input.manuscriptId,
+          expertKey: it.expert_key,
+          findingId: it.finding_id,
+          findingTitle: it.finding_title,
+          excerpt: it.excerpt,
+          decision: "rejected",
+          note: `The author's line stands: ${it.why}`.slice(0, 2000),
+        });
+        if (!d.ok) return d;
+        decision = d.record;
+      }
       message = "Accepted. The passage stays exactly as you wrote it.";
     } else if (action === "revise_by_hand") {
       message = "Accepted. Marked for you to revise by hand; nothing was queued.";
@@ -507,7 +523,7 @@ export async function reopenFactCheck(
   const was = prior.data as { status: ReviewStatus; proposed_action: ProposalAction | null } | null;
 
   let decision: DecisionRecord | null = null;
-  if (was?.status === "accepted" && was.proposed_action && (was.proposed_action === "set_aside" || queuesEdit(was.proposed_action))) {
+  if (was?.status === "accepted" && was.proposed_action && (was.proposed_action === "set_aside" || was.proposed_action === "keep_as_written" || queuesEdit(was.proposed_action))) {
     const loaded = await loadItem(manuscriptId, key);
     if (loaded.ok) {
       const it = loaded.item;

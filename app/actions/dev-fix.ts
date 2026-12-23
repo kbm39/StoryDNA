@@ -1,5 +1,6 @@
 "use server";
 
+import { wholeStorySystem } from "@/lib/story-check/whole-book.ts";
 import { assertManuscriptAccess } from "@/lib/auth/dal.ts";
 import { getManuscriptMeta, getManuscriptReviewContext } from "@/lib/reviews.ts";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
@@ -201,7 +202,7 @@ export async function proposeDevFixes(manuscriptId: string, source: FixSource): 
         .stream({
           model: model(),
           max_tokens: 10_000,
-          system: DEV_FIX_SYSTEM,
+          system: wholeStorySystem(ctx.draft, DEV_FIX_SYSTEM),
           messages: [{ role: "user", content: buildDevFixPrompt({ title: ctx.title, finding: loaded.finding, passages: ctx.passages, avoid }) }],
         })
         .finalMessage();
@@ -372,7 +373,7 @@ export async function talkDevFix(input: {
       .stream({
         model: model(),
         max_tokens: 6_000,
-        system: DEV_CHAT_SYSTEM,
+        system: wholeStorySystem(ctx.draft, DEV_CHAT_SYSTEM),
         messages: [
           {
             role: "user",

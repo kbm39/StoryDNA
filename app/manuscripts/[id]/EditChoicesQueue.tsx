@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useState, useTransition } from "react";
 import {
+  acceptStoryRework,
+  overruleStoryCheck,
   exportTrackedChangesDocx,
   saveChoicesAsNewVersion,
   listEditChoices,
@@ -9,6 +11,7 @@ import {
   type EditChoice,
   type FinishedPass,
 } from "@/app/actions/edit-choices.ts";
+import { checkChosenEditsStep } from "@/app/actions/story-check.ts";
 import { proposeBibleUpdatesForPass } from "@/app/actions/story-bible";
 import { EDIT_CHOICES_CHANGED_EVENT } from "./FindingChoices.tsx";
 import FactCheckPanel from "./FactCheckPanel.tsx";
@@ -36,11 +39,20 @@ export default function EditChoicesQueue({ manuscriptId }: { manuscriptId: strin
   const [confirming, setConfirming] = useState(false);
   const [pass, setPass] = useState<FinishedPass | null>(null);
   const [bibleNote, setBibleNote] = useState<string | null>(null);
+  const [draftName, setDraftName] = useState<string | null>(null);
+  const [checking, setChecking] = useState<string | null>(null);
+  /** What the author was doing when the check could not finish, so they can go on without it. */
+  const [skippable, setSkippable] = useState<"download" | "save" | null>(null);
+
+  const unchecked = choices.filter((c) => !c.story_check).length;
+  const waiting = choices.filter((c) => c.story_check && c.story_check.verdict !== "fits" && !c.story_check.overruled);
+  const reworked = waiting.filter((c) => c.story_check?.verdict === "reworked");
 
   const refresh = useCallback(async () => {
     const res = await listEditChoices(manuscriptId);
     if (res.ok) {
       setChoices(res.choices);
+      setDraftName(res.draftName);
       setError(null);
     } else {
       setError(res.error);
@@ -51,8 +63,10 @@ export default function EditChoicesQueue({ manuscriptId }: { manuscriptId: strin
     let cancelled = false;
     void listEditChoices(manuscriptId).then((res) => {
       if (cancelled) return;
-      if (res.ok) setChoices(res.choices);
-      else setError(res.error);
+      if (res.ok) {
+        setChoices(res.choices);
+        setDraftName(res.draftName);
+      } else setError(res.error);
     });
     const onChange = () => void refresh();
     window.addEventListener(EDIT_CHOICES_CHANGED_EVENT, onChange);
@@ -62,10 +76,77 @@ export default function EditChoicesQueue({ manuscriptId }: { manuscriptId: strin
     };
   }, [manuscriptId, refresh]);
 
-  function exportDocx() {
+  /** Read every unchecked edit against the whole story. True when all have a verdict. */
+  async function runStoryCheck(): Promise<boolean> {
+    if (!unchecked) return true;
+    let done = 0;
+    let stalled = 0;
+    try {
+      for (;;) {
+        setChecking(`Reading your edits against the whole story: ${done} of ${unchecked} done.`);
+        const res = await checkChosenEditsStep(manuscriptId).catch((e: unknown) => ({
+          ok: false as const,
+          error: e instanceof Error ? e.message : "The request failed.",
+        }));
+        if (!res.ok) {
+          setError(`The whole-story check could not finish. ${res.error}`);
+          return false;
+        }
+        done += res.checked;
+        if (res.remaining === 0) return true;
+        stalled = res.checked === 0 ? stalled + 1 : 0;
+        if (stalled >= 2) {
+          setError(`The whole-story check could not reach a verdict on ${res.remaining} of your edits.`);
+          return false;
+        }
+      }
+    } finally {
+      setChecking(null);
+      await refreshChoices();
+    }
+  }
+
+  const refreshChoices = async () => {
+    const res = await listEditChoices(manuscriptId);
+    if (res.ok) {
+      setChoices(res.choices);
+      setDraftName(res.draftName);
+    }
+  };
+
+  const waitingNote = (n: number) =>
+    n ? ` ${n} ${n === 1 ? "edit does" : "edits do"} not fit the whole story as written and ${n === 1 ? "was" : "were"} left out. Decide on ${n === 1 ? "it" : "them"} below.` : "";
+
+  function checkOnly() {
     startTransition(async () => {
       setNote(null);
-      const res = await exportTrackedChangesDocx(manuscriptId);
+      setError(null);
+      setSkippable(null);
+      if (await runStoryCheck()) setNote("Every chosen edit has been read against the whole story.");
+    });
+  }
+
+  function decide(run: () => Promise<{ ok: true } | { ok: false; error: string }>) {
+    startTransition(async () => {
+      const res = await run();
+      if (!res.ok) {
+        setError(res.error);
+        return;
+      }
+      await refresh();
+    });
+  }
+
+  function exportDocx(skipCheck = false) {
+    startTransition(async () => {
+      setNote(null);
+      setError(null);
+      setSkippable(null);
+      if (!skipCheck && !(await runStoryCheck())) {
+        setSkippable("download");
+        return;
+      }
+      const res = await exportTrackedChangesDocx(manuscriptId, { includeUnchecked: skipCheck });
       if (!res.ok) {
         setError(res.error);
         return;
@@ -79,18 +160,24 @@ export default function EditChoicesQueue({ manuscriptId }: { manuscriptId: strin
         (res.failed.length === 0
           ? `Downloaded with ${res.appliedCount} tracked change${res.appliedCount === 1 ? "" : "s"}. Open it in Word to accept or reject each one.`
           : `Downloaded with ${res.appliedCount} tracked changes. ${res.failed.length} could not be found word for word in the Word file and were left out; they are still listed below.`) +
-          skipped,
+          skipped +
+          waitingNote(res.waitingCount),
       );
       if (res.alreadyAppliedCount > 0) void refresh();
     });
   }
 
-  function saveVersion() {
+  function saveVersion(skipCheck = false) {
     setConfirming(false);
     startTransition(async () => {
       setNote(null);
       setError(null);
-      const res = await saveChoicesAsNewVersion(manuscriptId);
+      setSkippable(null);
+      if (!skipCheck && !(await runStoryCheck())) {
+        setSkippable("save");
+        return;
+      }
+      const res = await saveChoicesAsNewVersion(manuscriptId, { includeUnchecked: skipCheck });
       if (!res.ok) {
         setError(res.error);
         return;
@@ -111,7 +198,8 @@ export default function EditChoicesQueue({ manuscriptId }: { manuscriptId: strin
       );
       setNote(
         `Saved as version ${res.versionNumber} with ${res.appliedCount} edit${res.appliedCount === 1 ? "" : "s"} applied. The earlier version is kept.` +
-          (res.failed.length ? ` ${res.failed.length} could not be found word for word and are still listed below.` : ""),
+          (res.failed.length ? ` ${res.failed.length} could not be found word for word and are still listed below.` : "") +
+          waitingNote(res.waitingCount),
       );
     });
   }
@@ -129,38 +217,56 @@ export default function EditChoicesQueue({ manuscriptId }: { manuscriptId: strin
           <p className="mt-0.5 text-xs text-black/55 dark:text-white/55">
             Options you pick in any editor&apos;s report collect here. Download them as a Word file
             with tracked changes to review in Word, or apply them all and save the result as your
-            next draft on the site. The earlier draft is always kept.
+            next draft on the site. The earlier draft is always kept. Before either one, every edit
+            is read against the complete manuscript, your settled decisions and your other edits.
+            One that breaks something elsewhere in the story waits here for you.
           </p>
+          {draftName && (
+            <p className="mt-1 text-xs text-black/55 dark:text-white/55">
+              These edits will be made to <strong>{draftName}</strong>. If that is not your newest draft, upload the
+              newest one first.
+            </p>
+          )}
         </div>
         <button
           type="button"
-          onClick={exportDocx}
-          disabled={pending || choices.length === 0}
+          onClick={() => exportDocx()}
+          disabled={pending || choices.length === waiting.length}
           className="rounded-md bg-accent px-3 py-1.5 text-sm font-semibold text-white hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-60"
         >
-          {pending ? "Working…" : `Download Word file (${choices.length})`}
+          {pending ? "Working…" : `Download Word file (${choices.length - waiting.length})`}
         </button>
       </div>
       {choices.length > 0 && (
         <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+          {unchecked > 0 && (
+            <button
+              type="button"
+              onClick={checkOnly}
+              disabled={pending}
+              className="rounded-md border border-black/20 px-3 py-1.5 font-medium disabled:opacity-60 dark:border-white/25"
+            >
+              Check against the whole story ({unchecked})
+            </button>
+          )}
           {!confirming ? (
             <button
               type="button"
               onClick={() => setConfirming(true)}
-              disabled={pending}
+              disabled={pending || choices.length === waiting.length}
               className="rounded-md border border-accent px-3 py-1.5 font-medium text-accent disabled:opacity-60"
             >
-              Apply all {choices.length} and save as a new draft
+              Apply {choices.length - waiting.length} and save as a new draft
             </button>
           ) : (
             <>
               <span>
-                Apply all {choices.length} edits and make the result your current draft? The earlier
+                Apply {choices.length - waiting.length} edits and make the result your current draft? The earlier
                 draft is kept.
               </span>
               <button
                 type="button"
-                onClick={saveVersion}
+                onClick={() => saveVersion()}
                 className="rounded-md bg-accent px-3 py-1.5 font-semibold text-white"
               >
                 Yes, save new draft
@@ -172,7 +278,46 @@ export default function EditChoicesQueue({ manuscriptId }: { manuscriptId: strin
           )}
         </div>
       )}
+      {checking && <p className="mt-2 text-sm" role="status">{checking}</p>}
       {error && <p className="mt-2 text-sm text-red-700 dark:text-red-300">{error}</p>}
+      {skippable && !pending && (
+        <button
+          type="button"
+          className="mt-1 text-sm underline"
+          onClick={() => (skippable === "download" ? exportDocx(true) : saveVersion(true))}
+        >
+          {skippable === "download" ? "Download without finishing the check" : "Save without finishing the check"}
+        </button>
+      )}
+      {waiting.length > 0 && (
+        <div className="mt-3 rounded border border-amber-600/40 bg-amber-50 p-2 text-sm dark:bg-amber-900/20">
+          <p>
+            <strong>
+              {waiting.length} {waiting.length === 1 ? "edit needs" : "edits need"} your decision.
+            </strong>{" "}
+            {waiting.length === 1 ? "It does" : "They do"} not fit the rest of the story as written. Nothing here goes
+            into the book until you choose.
+          </p>
+          {reworked.length > 1 && (
+            <button
+              type="button"
+              disabled={pending}
+              className="mt-1 underline disabled:opacity-60"
+              onClick={() =>
+                decide(async () => {
+                  for (const c of reworked) {
+                    const res = await acceptStoryRework(manuscriptId, c.id);
+                    if (!res.ok) return res;
+                  }
+                  return { ok: true };
+                })
+              }
+            >
+              Use the new wording for all {reworked.length} reworked edits
+            </button>
+          )}
+        </div>
+      )}
       {note && (
         <p className="mt-2 text-sm text-emerald-800 dark:text-emerald-200">
           {note}
@@ -238,7 +383,7 @@ export default function EditChoicesQueue({ manuscriptId }: { manuscriptId: strin
       )}
       {choices.length > 0 && (
         <ol className="mt-3 space-y-2">
-          {choices.map((c) => (
+          {[...waiting, ...choices.filter((c) => !waiting.includes(c))].map((c) => (
             <li key={c.id} className="rounded border border-black/10 p-2 text-sm dark:border-white/10">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <p className="text-xs text-black/55 dark:text-white/55">
@@ -265,6 +410,49 @@ export default function EditChoicesQueue({ manuscriptId }: { manuscriptId: strin
                 <span className="font-semibold">After: </span>
                 {c.after_text || <em>(cut)</em>}
               </p>
+              {c.story_check && waiting.includes(c) && (
+                <div className="mt-2 border-l-2 border-amber-600/60 pl-3">
+                  <p>
+                    <span className="font-semibold">Against the whole story: </span>
+                    {c.story_check.why}
+                  </p>
+                  {c.story_check.proof ? (
+                    <p className="mt-1 text-black/70 dark:text-white/70">
+                      {c.story_check.proof_source}: &ldquo;{c.story_check.proof.replace(/^["“]|["”]$/g, "")}&rdquo;
+                    </p>
+                  ) : c.story_check.proof_source ? (
+                    <p className="mt-1 text-black/70 dark:text-white/70">{c.story_check.proof_source}</p>
+                  ) : (
+                    <p className="mt-1 text-black/70 dark:text-white/70">
+                      The check could not point to exact words for this, so weigh it yourself.
+                    </p>
+                  )}
+                  {c.story_check.rework !== null && (
+                    <p className="mt-1">
+                      <span className="font-semibold">New wording: </span>
+                      {c.story_check.rework || <em>(cut)</em>}
+                    </p>
+                  )}
+                  <div className="mt-1 flex flex-wrap gap-3">
+                    {c.story_check.rework !== null && (
+                      <button type="button" disabled={pending} className="font-semibold underline" onClick={() => decide(() => acceptStoryRework(manuscriptId, c.id))}>
+                        Use the new wording (recommended)
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      disabled={pending}
+                      className={c.story_check.rework === null ? "font-semibold underline" : "underline"}
+                      onClick={() => decide(() => removeEditChoice(manuscriptId, c.id))}
+                    >
+                      Leave the book as is{c.story_check.rework === null ? " (recommended)" : ""}
+                    </button>
+                    <button type="button" disabled={pending} className="underline" onClick={() => decide(() => overruleStoryCheck(manuscriptId, c.id))}>
+                      Use the edit anyway
+                    </button>
+                  </div>
+                </div>
+              )}
             </li>
           ))}
         </ol>

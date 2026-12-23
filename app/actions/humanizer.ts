@@ -16,6 +16,7 @@ import {
   type HumanizerFinding,
 } from "@/lib/humanizer/humanizer.ts";
 import { getManuscriptMeta, getManuscriptReviewContext } from "@/lib/reviews.ts";
+import { wholeStorySystem } from "@/lib/story-check/whole-book.ts";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { loadCurrentDecisions } from "@/app/actions/decisions.ts";
 import { findingKey, SETTLED_AGAINST, settledLinesFromDecisions } from "@/lib/decisions/decisions.ts";
@@ -130,7 +131,7 @@ export async function runHumanizerBatch(
     const stream = new Anthropic().messages.stream({
       model,
       max_tokens: HUMANIZER_MAX_TOKENS,
-      system: HUMANIZER_SYSTEM,
+      system: wholeStorySystem(text, HUMANIZER_SYSTEM),
       messages: [{ role: "user", content: user }],
     });
     const response = await stream.finalMessage();

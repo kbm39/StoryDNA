@@ -21,6 +21,7 @@ import {
   type RomanceFinding,
 } from "@/lib/romance-expert/romance-expert.ts";
 import { getManuscriptMeta, getManuscriptReviewContext } from "@/lib/reviews.ts";
+import { wholeStorySystem } from "@/lib/story-check/whole-book.ts";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { loadCurrentDecisions } from "@/app/actions/decisions.ts";
 import { findingKey, SETTLED_AGAINST, settledLinesFromDecisions } from "@/lib/decisions/decisions.ts";
@@ -170,7 +171,7 @@ export async function runRomanceBatch(
       .messages.stream({
         model,
         max_tokens: ROMANCE_MAX_TOKENS,
-        system: ROMANCE_SYSTEM,
+        system: wholeStorySystem(text, ROMANCE_SYSTEM),
         messages: [{ role: "user", content: user }],
       })
       .finalMessage();

@@ -64,7 +64,7 @@ export default function ApproveAllRecommended({
       if (res.alreadyChosen) parts.push(`${res.alreadyChosen} already had an edit you chose, which was kept.`);
       if (res.decidedAgainst) parts.push(`${res.decidedAgainst} you had rejected or set aside were left alone.`);
       if (res.notInDraft) parts.push(`${res.notInDraft} no longer match your current draft and were skipped.`);
-      parts.push("Download the tracked-changes Word file to accept or reject each change in Word.");
+      parts.push("When you download the Word file, each one is first read against the whole story. You then accept or reject each change in Word.");
       setMessage(parts.join(" "));
       window.dispatchEvent(new Event(EDIT_CHOICES_CHANGED_EVENT));
     });
@@ -85,7 +85,8 @@ export default function ApproveAllRecommended({
         <div className="space-y-2">
           <p>
             Approve the recommended option on {edits.length} {edits.length === 1 ? "finding" : "findings"}? Each one
-            becomes a tracked change in the Word download, so you still accept or reject every change in Word. Findings
+            is read against the whole story first, then becomes a tracked change in the Word download, so you still
+            accept or reject every change in Word. An edit that does not fit the story waits for your decision. Findings
             you rejected, already changed, or chose a different option for are left alone.
           </p>
           <div className="flex gap-2">

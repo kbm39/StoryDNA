@@ -19,6 +19,7 @@ import {
   type LawEnforcementFinding,
 } from "@/lib/law-enforcement-expert/law-enforcement-expert.ts";
 import { getManuscriptMeta, getManuscriptReviewContext } from "@/lib/reviews.ts";
+import { wholeStorySystem } from "@/lib/story-check/whole-book.ts";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { loadCurrentDecisions } from "@/app/actions/decisions.ts";
 import { findingKey, SETTLED_AGAINST, settledLinesFromDecisions } from "@/lib/decisions/decisions.ts";
@@ -167,7 +168,7 @@ export async function runLawEnforcementBatch(
       .messages.stream({
         model,
         max_tokens: LE_MAX_TOKENS,
-        system: LE_SYSTEM,
+        system: wholeStorySystem(text, LE_SYSTEM),
         messages: [{ role: "user", content: user }],
       })
       .finalMessage();

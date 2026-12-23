@@ -27,6 +27,8 @@ import { uploadToDrive, type DriveResult } from "@/lib/drive/upload.ts";
 import { editAlreadyInDraft } from "@/lib/edit-choices/recommended.ts";
 import { findingKey, SETTLED_AGAINST } from "@/lib/decisions/decisions.ts";
 import { loadCurrentDecisions, recordDecision } from "@/app/actions/decisions.ts";
+import { matchQuoteStyle } from "@/lib/story-check/mechanics.ts";
+import { checkKey, clearedForBook, currentCheck, draftKey, type StoryCheck } from "@/lib/story-check/story-check.ts";
 
 const DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
@@ -46,6 +48,8 @@ export interface EditChoice {
   before_text: string;
   after_text: string;
   created_at: string;
+  /** Whole-story verdict for this wording in the current draft; null when it has not been checked. */
+  story_check?: StoryCheck | null;
 }
 
 export interface QueueEditChoiceInput {
@@ -64,23 +68,125 @@ type Fail = { ok: false; error: string };
 const MIGRATION_HINT =
   "Database migration required. Apply supabase/migrations/0033_expert_edit_choices.sql.";
 
+const STORY_CHECK_HINT =
+  "The whole-story check needs a database update. Apply supabase/migrations/0058_story_check.sql.";
+
 function friendly(message: string): string {
+  if (message.includes("story_check")) return STORY_CHECK_HINT;
   return message.includes("expert_edit_choices") ? MIGRATION_HINT : message;
 }
 
+const CHOICE_COLUMNS =
+  "id, expert_key, finding_id, finding_title, chapter_label, before_text, after_text, created_at";
+
+/**
+ * The author's chosen edits, oldest first, each with its whole-story verdict
+ * when that verdict is still about this wording in the current draft.
+ */
 export async function listEditChoices(
   manuscriptId: string,
-): Promise<Ok<{ choices: EditChoice[] }> | Fail> {
+): Promise<Ok<{ choices: EditChoice[]; draftName: string | null; storyCheckReady: boolean }> | Fail> {
   await assertManuscriptAccess(manuscriptId);
   if (!manuscriptId) return { ok: false, error: "A manuscript id is required." };
-  const { data, error } = await getSupabaseAdmin()
+  const read = (columns: string) =>
+    getSupabaseAdmin()
+      .from("expert_edit_choices")
+      .select(columns)
+      .eq("manuscript_id", manuscriptId)
+      .eq("status", "queued")
+      .order("created_at", { ascending: true });
+  let storyCheckReady = true;
+  let res = await read(`${CHOICE_COLUMNS}, story_check`);
+  if (res.error?.message.includes("story_check")) {
+    // The database update has not been applied yet: the list still works.
+    storyCheckReady = false;
+    res = await read(CHOICE_COLUMNS);
+  }
+  if (res.error) return { ok: false, error: friendly(res.error.message) };
+  const rows = (res.data ?? []) as unknown as EditChoice[];
+  if (!rows.length) return { ok: true, choices: [], draftName: null, storyCheckReady };
+
+  const { data: m } = await getSupabaseAdmin()
+    .from("manuscripts")
+    .select("original_filename, title")
+    .eq("id", manuscriptId)
+    .maybeSingle();
+  const named = m as { original_filename?: string | null; title?: string | null } | null;
+  const hash = draftKey((await getManuscriptReviewContext(manuscriptId))?.extractedText ?? "");
+  return {
+    ok: true,
+    draftName: named?.original_filename || named?.title || null,
+    storyCheckReady,
+    choices: rows.map((c) => ({ ...c, story_check: currentCheck(c.story_check, hash, c.before_text, c.after_text) })),
+  };
+}
+
+/**
+ * Which chosen edits may go into the book. Unchecked edits go in only when the
+ * author asked to skip the check; held and reworked ones wait for the author.
+ */
+function sortByStoryCheck(choices: EditChoice[], includeUnchecked: boolean): { go: EditChoice[]; waiting: number; unchecked: number } {
+  const go: EditChoice[] = [];
+  let waiting = 0;
+  let unchecked = 0;
+  for (const c of choices) {
+    if (!c.story_check) {
+      unchecked++;
+      if (includeUnchecked) go.push(c);
+    } else if (clearedForBook(c.story_check)) go.push(c);
+    else waiting++;
+  }
+  return { go, waiting, unchecked };
+}
+
+const NOT_CHECKED = "These edits have not been read against the whole story yet. Run the check first.";
+const NONE_CLEARED = "Every chosen edit is waiting for your decision below, so there is nothing to put in the book yet.";
+
+/** Take the managing editor's new wording for an edit that did not fit the story. */
+export async function acceptStoryRework(manuscriptId: string, choiceId: string): Promise<Ok<object> | Fail> {
+  await assertManuscriptAccess(manuscriptId);
+  const listed = await listEditChoices(manuscriptId);
+  if (!listed.ok) return listed;
+  const c = listed.choices.find((x) => x.id === choiceId);
+  const check = c?.story_check;
+  if (!c || !check || check.verdict !== "reworked" || check.rework === null) {
+    return { ok: false, error: "That new wording is no longer on file. Run the check again." };
+  }
+  const hash = draftKey((await getManuscriptReviewContext(manuscriptId))?.extractedText ?? "");
+  const fits: StoryCheck = { verdict: "fits", why: "", proof: null, proof_source: null, rework: null, key: checkKey(hash, c.before_text, check.rework) };
+  const { error } = await getSupabaseAdmin()
     .from("expert_edit_choices")
-    .select("id, expert_key, finding_id, finding_title, chapter_label, before_text, after_text, created_at")
-    .eq("manuscript_id", manuscriptId)
-    .eq("status", "queued")
-    .order("created_at", { ascending: true });
+    .update({ after_text: check.rework, story_check: fits })
+    .eq("id", choiceId)
+    .eq("manuscript_id", manuscriptId);
   if (error) return { ok: false, error: friendly(error.message) };
-  return { ok: true, choices: (data ?? []) as EditChoice[] };
+  await recordDecision({
+    manuscriptId,
+    expertKey: c.expert_key,
+    findingId: c.finding_id,
+    findingTitle: c.finding_title,
+    excerpt: c.before_text,
+    decision: "accepted_modified",
+    chosenText: check.rework || "[cut]",
+    note: `Whole-story check: ${check.why}`,
+  });
+  return { ok: true };
+}
+
+/** The author overrules the check and uses the edit as written. */
+export async function overruleStoryCheck(manuscriptId: string, choiceId: string): Promise<Ok<object> | Fail> {
+  await assertManuscriptAccess(manuscriptId);
+  const listed = await listEditChoices(manuscriptId);
+  if (!listed.ok) return listed;
+  const check = listed.choices.find((x) => x.id === choiceId)?.story_check;
+  if (!check) return { ok: false, error: "That check is no longer on file. Run it again." };
+  const { error } = await getSupabaseAdmin()
+    .from("expert_edit_choices")
+    .update({ story_check: { ...check, overruled: true } })
+    .eq("id", choiceId)
+    .eq("manuscript_id", manuscriptId);
+  if (error) return { ok: false, error: friendly(error.message) };
+  return { ok: true };
 }
 
 /**
@@ -166,14 +272,19 @@ export async function removeEditChoice(
 
 export async function exportTrackedChangesDocx(
   manuscriptId: string,
+  options: { includeUnchecked?: boolean } = {},
 ): Promise<
-  | Ok<{ filename: string; base64: string; appliedCount: number; alreadyAppliedCount: number; failed: EditChoice[] }>
+  | Ok<{ filename: string; base64: string; appliedCount: number; alreadyAppliedCount: number; waitingCount: number; failed: EditChoice[] }>
   | Fail
 > {
   await assertManuscriptAccess(manuscriptId);
   const listed = await listEditChoices(manuscriptId);
   if (!listed.ok) return listed;
   if (listed.choices.length === 0) return { ok: false, error: "No chosen edits to export yet." };
+  const sorted = sortByStoryCheck(listed.choices, options.includeUnchecked === true);
+  if (sorted.unchecked && !options.includeUnchecked) return { ok: false, error: NOT_CHECKED };
+  if (!sorted.go.length) return { ok: false, error: NONE_CLEARED };
+  const draftText = (await getManuscriptReviewContext(manuscriptId))?.extractedText ?? "";
 
   const supabase = getSupabaseAdmin();
   const { data: manuscript, error } = await supabase
@@ -192,12 +303,12 @@ export async function exportTrackedChangesDocx(
   }
 
   const byId = new Map(listed.choices.map((c) => [c.id, c]));
-  const { kept } = dedupeChoices(listed.choices);
+  const { kept } = dedupeChoices(sorted.go);
   let result;
   try {
     result = await applyTrackedEditsToDocx(
       Buffer.from(await blob.arrayBuffer()),
-      kept.map((c) => ({ id: c.id, before: c.before_text, after: c.after_text })),
+      kept.map((c) => ({ id: c.id, before: c.before_text, after: matchQuoteStyle(c.after_text, draftText) })),
       { author: "Galleywright" },
     );
   } catch (e) {
@@ -222,6 +333,7 @@ export async function exportTrackedChangesDocx(
     base64: result.buffer.toString("base64"),
     appliedCount: result.applied.length,
     alreadyAppliedCount: result.alreadyApplied.length,
+    waitingCount: sorted.waiting,
     failed: result.failed.map((f) => byId.get(f.id)!).filter(Boolean),
   };
 }
@@ -235,11 +347,15 @@ export async function exportTrackedChangesDocx(
  */
 export async function saveChoicesAsNewVersion(
   manuscriptId: string,
-): Promise<Ok<{ versionNumber: number; appliedCount: number; failed: EditChoice[]; pass: FinishedPass }> | Fail> {
+  options: { includeUnchecked?: boolean } = {},
+): Promise<Ok<{ versionNumber: number; appliedCount: number; waitingCount: number; failed: EditChoice[]; pass: FinishedPass }> | Fail> {
   await assertManuscriptAccess(manuscriptId);
   const listed = await listEditChoices(manuscriptId);
   if (!listed.ok) return listed;
   if (listed.choices.length === 0) return { ok: false, error: "No chosen edits to apply yet." };
+  const sorted = sortByStoryCheck(listed.choices, options.includeUnchecked === true);
+  if (sorted.unchecked && !options.includeUnchecked) return { ok: false, error: NOT_CHECKED };
+  if (!sorted.go.length) return { ok: false, error: NONE_CLEARED };
 
   const supabase = getSupabaseAdmin();
   const { data: manuscript, error } = await supabase
@@ -256,12 +372,12 @@ export async function saveChoicesAsNewVersion(
   const baseText = (await getManuscriptReviewContext(manuscriptId))?.extractedText ?? "";
   const byId = new Map(listed.choices.map((c) => [c.id, c]));
   // Never apply two edits to the same passage; the later choice wins.
-  const { kept, dropped } = dedupeChoices(listed.choices);
+  const { kept, dropped } = dedupeChoices(sorted.go);
   let result;
   try {
     result = await applyTrackedEditsToDocx(
       Buffer.from(await blob.arrayBuffer()),
-      kept.map((c) => ({ id: c.id, before: c.before_text, after: c.after_text })),
+      kept.map((c) => ({ id: c.id, before: c.before_text, after: matchQuoteStyle(c.after_text, baseText) })),
       { mode: "accepted" },
     );
   } catch (e) {
@@ -355,6 +471,7 @@ export async function saveChoicesAsNewVersion(
     ok: true,
     versionNumber,
     appliedCount: result.applied.length,
+    waitingCount: sorted.waiting,
     failed,
     pass,
   };

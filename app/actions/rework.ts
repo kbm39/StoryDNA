@@ -2,6 +2,7 @@
 
 import { assertManuscriptAccess } from "@/lib/auth/dal.ts";
 
+import { wholeStorySystem } from "@/lib/story-check/whole-book.ts";
 import { getManuscriptReviewContext } from "@/lib/reviews.ts";
 import {
   buildReworkUserPrompt,
@@ -42,8 +43,8 @@ export async function reworkFinding(input: {
     const { default: Anthropic } = await import("@anthropic-ai/sdk");
     const response = await new Anthropic().messages.create({
       model,
-      max_tokens: 2000,
-      system: reworkSystem(input.expertKey),
+      max_tokens: 6000,
+      system: wholeStorySystem(ctx?.extractedText ?? "", reworkSystem(input.expertKey)),
       messages: [
         {
           role: "user",

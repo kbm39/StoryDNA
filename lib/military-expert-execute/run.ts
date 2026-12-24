@@ -51,8 +51,9 @@ export interface RunMilitaryExpertExecuteArgs {
 function fail(
   error_code: MilitaryExpertExecuteUiFailure["error_code"],
   error_message: string,
+  cost_usd?: number,
 ): MilitaryExpertExecuteUiFailure {
-  return { ok: false, error_code, error_message };
+  return { ok: false, error_code, error_message, ...(cost_usd ? { cost_usd } : {}) };
 }
 
 function isSnapshot(
@@ -318,6 +319,7 @@ export async function runMilitaryExpertExecuteForManuscript(
       (result.error_code as MilitaryExpertExecuteUiFailure["error_code"]) ??
         "execute_failed",
       message,
+      result.cost?.total_cost_usd,
     );
   }
 

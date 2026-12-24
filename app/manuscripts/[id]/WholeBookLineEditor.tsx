@@ -114,7 +114,7 @@ export default function WholeBookLineEditor({ manuscriptId }: { manuscriptId: st
               summary: res.summary,
               findings: (res.review?.findings ?? []) as ChoosableFinding[],
             }
-          : { batch, ok: false, costUsd: 0, summary: null, findings: [], error: res.error_message };
+          : { batch, ok: false, costUsd: res.cost_usd ?? 0, summary: null, findings: [], error: res.error_message };
       } catch (e) {
         outcome = {
           batch,
@@ -221,7 +221,7 @@ export default function WholeBookLineEditor({ manuscriptId }: { manuscriptId: st
           <h4 className="text-sm font-semibold">
             {o.batch.label}
             <span className="ml-2 text-xs font-normal text-black/50 dark:text-white/50">
-              {o.ok ? `$${o.costUsd.toFixed(2)} · ${o.findings.length} findings` : "failed"}
+              {o.ok ? `$${o.costUsd.toFixed(2)} · ${o.findings.length} findings` : o.costUsd > 0 ? `failed, cost $${o.costUsd.toFixed(2)}` : "failed"}
             </span>
           </h4>
           {!o.ok && <p className="mt-1 text-sm text-red-700 dark:text-red-300">{o.error}</p>}

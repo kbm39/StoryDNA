@@ -23,6 +23,8 @@ export interface LineEditorExecuteUiFailure {
   ok: false;
   error_code: LineEditorExecuteUiErrorCode;
   error_message: string;
+  /** What the failed call cost, when it reached the AI provider. */
+  cost_usd?: number;
 }
 
 export interface LineEditorExecuteFindingView {

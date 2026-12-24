@@ -3,8 +3,10 @@
  * Hardens extract against truncated / unterminated provider JSON (max_tokens).
  */
 
+import { coerceReviewStatus } from "@/lib/expert-review/coerce.ts";
 import { isolateFirstJsonValue } from "@/lib/ai/revision-candidate-recovery.ts";
 import {
+  LINE_REVIEW_STATUSES,
   LINE_EDITOR_DEFINITION_VERSION,
   LINE_EDITOR_KEY,
   LINE_EDITOR_REVIEW_SCHEMA,
@@ -412,6 +414,7 @@ export function buildLineEditorLiveSystemPrompt(): string {
     "Constitution Amendment 004 (BEFORE/AFTER): manuscript_evidence[0].excerpt must be copied from the manuscript word for word (a whole sentence or clause, no ellipses, no paraphrase). Each suggested_alternative that rewrites text must be the complete replacement for that exact excerpt, so the author can apply it as a tracked change. Use exactly \"[CUT]\" as the alternative to propose cutting the excerpt. An alternative that is an instruction rather than replacement wording must start with \"Note:\".",
     "Never use em dashes, en dashes or double hyphens in any field or proposed wording.",
     "strengths must be a non-empty array of specific prose strengths.",
+    `review_status must be exactly "complete", or "partial" if you could not finish.`,
     `Required top-level keys: ${LINE_EDITOR_MODEL_OUTPUT_KEYS.join(", ")}.`,
   ].join("\n");
 }
@@ -511,7 +514,7 @@ export function applyLineEditorSystemOwnedFields(
     content_hash: identity.content_hash,
     review_status: identity.repaired_truncated || softFilledMissingFields
       ? "partial"
-      : ((raw.review_status as LineEditorReview["review_status"]) ?? "complete"),
+      : coerceReviewStatus(raw.review_status, LINE_REVIEW_STATUSES, Array.isArray(raw.findings) ? raw.findings.length : 0),
     authoritative: false,
     priority: normalizeLinePriority(raw.priority),
     summary,

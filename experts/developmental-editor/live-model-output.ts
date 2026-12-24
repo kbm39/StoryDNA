@@ -3,8 +3,10 @@
  * Hardens extract against truncated / unterminated provider JSON (max_tokens).
  */
 
+import { coerceReviewStatus } from "@/lib/expert-review/coerce.ts";
 import { isolateFirstJsonValue } from "@/lib/ai/revision-candidate-recovery.ts";
 import {
+  DEVELOPMENTAL_REVIEW_STATUSES,
   DEVELOPMENTAL_EDITOR_DEFINITION_VERSION,
   DEVELOPMENTAL_EDITOR_KEY,
   DEVELOPMENTAL_EDITOR_REVIEW_SCHEMA,
@@ -419,6 +421,7 @@ export function buildDevelopmentalEditorLiveSystemPrompt(): string {
     'priority must be exactly one of: "Low", "Moderate", "High", "Critical" (PascalCase — not "high").',
     "Every material finding needs manuscript_evidence with a short excerpt and locator when possible.",
     "strengths must be a non-empty array of specific structural strengths.",
+    `review_status must be exactly "complete", or "partial" if you could not finish.`,
     `Required top-level keys: ${DEVELOPMENTAL_EDITOR_MODEL_OUTPUT_KEYS.join(", ")}.`,
   ].join("\n");
 }
@@ -511,7 +514,7 @@ export function applyDevelopmentalEditorSystemOwnedFields(
     content_hash: identity.content_hash,
     review_status: identity.repaired_truncated || softFilledMissingFields
       ? "partial"
-      : ((raw.review_status as DevelopmentalEditorReview["review_status"]) ?? "complete"),
+      : coerceReviewStatus(raw.review_status, DEVELOPMENTAL_REVIEW_STATUSES, Array.isArray(raw.findings) ? raw.findings.length : 0),
     authoritative: false,
     priority: normalizeDevelopmentalPriority(raw.priority),
     summary,

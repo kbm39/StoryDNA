@@ -27,7 +27,7 @@ import { loadCurrentDecisions } from "@/app/actions/decisions.ts";
 import { findingKey, SETTLED_AGAINST, settledLinesFromDecisions } from "@/lib/decisions/decisions.ts";
 import { allRows } from "@/lib/story-bible/all-rows.ts";
 
-type Fail = { ok: false; error: string };
+type Fail = { ok: false; error: string; cost_usd?: number | null };
 
 const MIGRATION_HINT = "Database migration required. Apply supabase/migrations/0049_expert_passes.sql.";
 const friendly = (m: string) => (m.includes("expert_passes") ? MIGRATION_HINT : m);
@@ -213,7 +213,7 @@ export async function runRomanceBatch(
     })
     .select(COLS)
     .single();
-  if (error) return { ok: false, error: friendly(error.message) };
+  if (error) return { ok: false, error: friendly(error.message), cost_usd: costUsd };
   return { ok: true, pass: toPass(data as Record<string, unknown>) };
 }
 

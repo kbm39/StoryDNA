@@ -30,6 +30,7 @@ import {
   LIBRARIAN_NO_CONTRARY_EVIDENCE_UNCERTAINTY_EXAMPLE,
   hasContraryEvidenceHandling,
 } from "./output-schema.ts";
+import { coerceEscalationExpert } from "@/lib/expert-review/coerce.ts";
 import { normalizeLibrarianReview } from "./normalization.ts";
 import { validateLibrarianReview } from "./validation.ts";
 
@@ -170,16 +171,8 @@ export function softFillLibrarianFinding(
 
   let escalationExpert: LibrarianEscalationExpert | undefined;
   if (!isBlankEnumCandidate(record.escalation_expert)) {
-    const picked = pickEnum(
-      record.escalation_expert,
-      LIBRARIAN_ESCALATION_EXPERTS,
-      "legal_expert",
-    );
-    if (!picked.softFilled) {
-      escalationExpert = picked.value;
-    } else {
-      softFilled = true;
-    }
+    escalationExpert = coerceEscalationExpert(record.escalation_expert, LIBRARIAN_ESCALATION_EXPERTS) ?? undefined;
+    if (!escalationExpert) softFilled = true;
   }
   if (accuracy.value === "outside_expertise" && !escalationExpert) {
     escalationExpert = "legal_expert";

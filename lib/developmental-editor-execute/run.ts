@@ -47,8 +47,9 @@ export interface RunDevelopmentalEditorExecuteArgs {
 function fail(
   error_code: DevelopmentalEditorExecuteUiFailure["error_code"],
   error_message: string,
+  cost_usd?: number,
 ): DevelopmentalEditorExecuteUiFailure {
-  return { ok: false, error_code, error_message };
+  return { ok: false, error_code, error_message, ...(cost_usd ? { cost_usd } : {}) };
 }
 
 function isSnapshot(
@@ -245,6 +246,7 @@ export async function runDevelopmentalEditorExecuteForManuscript(
       (result.error_code as DevelopmentalEditorExecuteUiFailure["error_code"]) ??
         "execute_failed",
       message,
+      result.cost?.total_cost_usd,
     );
   }
 

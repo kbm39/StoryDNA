@@ -20,9 +20,14 @@ import { MILITARY_EXPERT_EXECUTE_ACK } from "@/experts/military-expert/execute-u
 import { BATCHED_EXPERTS, canAffordJob, planTeamJobs, type Chapter, type TeamJob } from "@/lib/editor-in-chief/run-team.ts";
 
 type JobState = { status: "waiting" | "running" | "done" | "failed" | "skipped"; note?: string; cost?: number };
-type Outcome = { ok: true; cost: number; note?: string } | { ok: false; error: string };
+type Outcome = { ok: true; cost: number; note?: string } | { ok: false; error: string; cost?: number };
 
 const LITERARY_AGENT_ESTIMATE_USD = 5;
+
+/** Not every failure reaches the AI provider, so the cost is optional. */
+function costOf(r: object): number {
+  return "cost_usd" in r && typeof r.cost_usd === "number" ? r.cost_usd : 0;
+}
 
 function storageKey(manuscriptId: string, planId: string) {
   return `storydna:team-run:${manuscriptId}:${planId}`;
@@ -80,7 +85,7 @@ async function runJob(manuscriptId: string, job: TeamJob, scoped: boolean): Prom
           DEVELOPMENTAL_EDITOR_EXECUTE_ACK,
           job.chapter_indices.length ? job.chapter_indices : undefined,
         );
-        return r.ok ? { ok: true, cost: r.cost_usd ?? 0, note: r.persist_warning ?? undefined } : { ok: false, error: r.error_message };
+        return r.ok ? { ok: true, cost: r.cost_usd ?? 0, note: r.persist_warning ?? undefined } : { ok: false, error: r.error_message, cost: r.cost_usd ?? 0 };
       }
       case "archivist": {
         const r = await runArchivistForBible(manuscriptId, true, {
@@ -90,7 +95,7 @@ async function runJob(manuscriptId: string, job: TeamJob, scoped: boolean): Prom
         });
         return r.ok
           ? { ok: true, cost: r.cost_usd ?? 0, note: `${r.proposed} continuity proposals for the story bible.` }
-          : { ok: false, error: r.error };
+          : { ok: false, error: r.error, cost: costOf(r) };
       }
       case "line_editor": {
         const r = await executeLineEditorAction(
@@ -99,7 +104,7 @@ async function runJob(manuscriptId: string, job: TeamJob, scoped: boolean): Prom
           LINE_EDITOR_EXECUTE_ACK,
           job.chapter_indices.length ? job.chapter_indices : undefined,
         );
-        return r.ok ? { ok: true, cost: r.cost_usd ?? 0 } : { ok: false, error: r.error_message };
+        return r.ok ? { ok: true, cost: r.cost_usd ?? 0 } : { ok: false, error: r.error_message, cost: r.cost_usd ?? 0 };
       }
       case "military_expert": {
         const r = await executeMilitaryExpertAction(
@@ -108,7 +113,7 @@ async function runJob(manuscriptId: string, job: TeamJob, scoped: boolean): Prom
           MILITARY_EXPERT_EXECUTE_ACK,
           job.chapter_indices.length ? job.chapter_indices : undefined,
         );
-        return r.ok ? { ok: true, cost: r.cost_usd ?? 0 } : { ok: false, error: r.error_message };
+        return r.ok ? { ok: true, cost: r.cost_usd ?? 0 } : { ok: false, error: r.error_message, cost: r.cost_usd ?? 0 };
       }
       case "librarian": {
         const r = await executeLibrarianAction(
@@ -117,29 +122,29 @@ async function runJob(manuscriptId: string, job: TeamJob, scoped: boolean): Prom
           LIBRARIAN_EXECUTE_ACK,
           job.chapter_indices.length ? job.chapter_indices : undefined,
         );
-        return r.ok ? { ok: true, cost: r.cost_usd ?? 0 } : { ok: false, error: r.error_message };
+        return r.ok ? { ok: true, cost: r.cost_usd ?? 0 } : { ok: false, error: r.error_message, cost: r.cost_usd ?? 0 };
       }
       case "humanizer": {
         const r = await runHumanizerBatch(manuscriptId, job.chapter_indices, job.label);
-        return r.ok ? { ok: true, cost: r.pass.cost_usd ?? 0, note: `${r.pass.findings.length} proposed fixes.` } : { ok: false, error: r.error };
+        return r.ok ? { ok: true, cost: r.pass.cost_usd ?? 0, note: `${r.pass.findings.length} proposed fixes.` } : { ok: false, error: r.error, cost: costOf(r) };
       }
       case "screen_adaptation": {
         const r = await createSeasonMap(manuscriptId, {});
         return r.ok
           ? { ok: true, cost: r.map.cost_usd ?? 0, note: `Season mapped into ${r.map.map.episodes.length} episodes. Write teleplays on the Screen Adaptation page.` }
-          : { ok: false, error: r.error };
+          : { ok: false, error: r.error, cost: costOf(r) };
       }
       case "romance_expert": {
         const r = await runRomanceBatch(manuscriptId, job.chapter_indices, job.label, "sensual");
-        return r.ok ? { ok: true, cost: r.pass.cost_usd ?? 0, note: `${r.pass.findings.length} proposed fixes.` } : { ok: false, error: r.error };
+        return r.ok ? { ok: true, cost: r.pass.cost_usd ?? 0, note: `${r.pass.findings.length} proposed fixes.` } : { ok: false, error: r.error, cost: costOf(r) };
       }
       case "us_law_enforcement": {
         const r = await runLawEnforcementBatch(manuscriptId, job.chapter_indices, job.label);
-        return r.ok ? { ok: true, cost: r.pass.cost_usd ?? 0, note: `${r.pass.findings.length} proposed fixes.` } : { ok: false, error: r.error };
+        return r.ok ? { ok: true, cost: r.pass.cost_usd ?? 0, note: `${r.pass.findings.length} proposed fixes.` } : { ok: false, error: r.error, cost: costOf(r) };
       }
       case "medical_expert": {
         const r = await runMedicalBatch(manuscriptId, job.chapter_indices, job.label);
-        return r.ok ? { ok: true, cost: r.pass.cost_usd ?? 0, note: `${r.pass.findings.length} proposed fixes.` } : { ok: false, error: r.error };
+        return r.ok ? { ok: true, cost: r.pass.cost_usd ?? 0, note: `${r.pass.findings.length} proposed fixes.` } : { ok: false, error: r.error, cost: costOf(r) };
       }
       default:
         return { ok: false, error: "This expert cannot be run from here yet." };
@@ -208,7 +213,8 @@ export default function TeamRunner({ manuscriptId, saved }: { manuscriptId: stri
         spent += out.cost;
         update(job.id, { status: "done", cost: out.cost, note: out.note });
       } else {
-        update(job.id, { status: "failed", note: out.error });
+        spent += out.cost ?? 0;
+        update(job.id, { status: "failed", note: out.error, cost: out.cost });
       }
     }
     const failed = Object.values(current).filter((s) => s.status === "failed").length;
@@ -267,7 +273,11 @@ export default function TeamRunner({ manuscriptId, saved }: { manuscriptId: stri
               <li key={j.id} className={s.status === "failed" ? "text-red-700" : s.status === "done" ? "" : "text-black/60"}>
                 <span className="inline-block w-5">{mark}</span>
                 {j.name}, {j.label}
-                {s.cost != null && s.status === "done" ? ` (about $${s.cost.toFixed(2)})` : ""}
+                {s.cost && s.status === "failed"
+                  ? ` (not saved, cost about $${s.cost.toFixed(2)})`
+                  : s.cost != null && s.status === "done"
+                    ? ` (about $${s.cost.toFixed(2)})`
+                    : ""}
                 {s.note ? `. ${s.note}` : ""}
               </li>
             );

@@ -3,8 +3,11 @@
  * Hardens extract against truncated / unterminated provider JSON (max_tokens).
  */
 
+import { coerceReviewStatus } from "@/lib/expert-review/coerce.ts";
 import { isolateFirstJsonValue } from "@/lib/ai/revision-candidate-recovery.ts";
 import {
+  MILITARY_EXPERT_ESCALATION_EXPERTS,
+  MILITARY_EXPERT_REVIEW_STATUSES,
   MILITARY_EXPERT_DEFINITION_VERSION,
   MILITARY_EXPERT_KEY,
   MILITARY_EXPERT_NEGATIVE_REALISM_STATUSES,
@@ -479,6 +482,8 @@ export function buildMilitaryExpertLiveSystemPrompt(): string {
     "strengths must be a non-empty string array naming specific credible military depictions.",
     "overall_realism_assessment.conclusion must be a non-empty string; include primary_strengths/primary_concerns arrays.",
     "Keep the JSON compact: prefer 3–8 high-signal findings, short excerpts (≤40 words), and concise summaries so the response finishes inside the token budget.",
+    `review_status must be exactly "complete", or "partial" if you could not finish.`,
+    `escalation_expert, when used, must be exactly one of: ${MILITARY_EXPERT_ESCALATION_EXPERTS.join(", ")}. Leave it out if none fits.`,
     `Required top-level keys: ${MILITARY_EXPERT_MODEL_OUTPUT_KEYS.join(", ")}.`,
   ].join("\n");
 }
@@ -579,7 +584,7 @@ export function applyMilitaryExpertSystemOwnedFields(
     review_scope: identity.review_scope ?? "sample",
     review_status: identity.repaired_truncated || softFilledMissingFields
       ? "partial"
-      : ((raw.review_status as MilitaryExpertReview["review_status"]) ?? "complete"),
+      : coerceReviewStatus(raw.review_status, MILITARY_EXPERT_REVIEW_STATUSES, Array.isArray(raw.findings) ? raw.findings.length : 0),
     authoritative: false,
     summary,
     strengths,

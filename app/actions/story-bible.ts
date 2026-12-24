@@ -332,7 +332,7 @@ export async function runArchivistForBible(
       model: r.provenance?.model ?? null,
       error_message: (r.diagnostics ?? []).join("; ") || r.error_code || "failed",
     });
-    return { ok: false as const, error: (r.diagnostics ?? [])[0] ?? `The Archivist failed (${r.error_code ?? "unknown"}).` };
+    return { ok: false as const, error: (r.diagnostics ?? [])[0] ?? `The Archivist failed (${r.error_code ?? "unknown"}).`, cost_usd: cost };
   }
 
   // On a fresh run, clear this book's earlier unreviewed Archivist proposals;
@@ -366,7 +366,7 @@ export async function runArchivistForBible(
       .order("id", { ascending: true })
       .range(from, to),
   );
-  if (existingError) return { ok: false as const, error: friendly(existingError.message) };
+  if (existingError) return { ok: false as const, error: friendly(existingError.message), cost_usd: cost };
   const { updates, inserts } = mergeProposals(
     existingRows,
     proposals,
@@ -387,7 +387,7 @@ export async function runArchivistForBible(
         source_manuscript_id: manuscriptId,
       })),
     );
-    if (error) return { ok: false as const, error: friendly(error.message) };
+    if (error) return { ok: false as const, error: friendly(error.message), cost_usd: cost };
   }
   await supabase.from("archivist_runs").insert({
     manuscript_id: manuscriptId,

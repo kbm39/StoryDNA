@@ -19,7 +19,7 @@ import ChapterPicker, { type PickerChapter } from "./ChapterPicker.tsx";
 
 export type ChapterRunnerExpert = "developmental_editor" | "librarian" | "military_expert";
 
-type Outcome = { ok: true; cost: number } | { ok: false; error: string };
+type Outcome = { ok: true; cost: number } | { ok: false; error: string; cost?: number };
 
 const NAMES: Record<ChapterRunnerExpert, string> = {
   developmental_editor: "Developmental Editor",
@@ -50,7 +50,7 @@ async function runOne(expert: ChapterRunnerExpert, manuscriptId: string, indices
         DEVELOPMENTAL_EDITOR_EXECUTE_ACK,
         indices.length ? indices : undefined,
       );
-      return r.ok ? { ok: true, cost: r.cost_usd ?? 0 } : { ok: false, error: r.error_message };
+      return r.ok ? { ok: true, cost: r.cost_usd ?? 0 } : { ok: false, error: r.error_message, cost: r.cost_usd ?? 0 };
     }
     const scope = indices.length ? "chapter" : "book";
     const r =
@@ -62,7 +62,7 @@ async function runOne(expert: ChapterRunnerExpert, manuscriptId: string, indices
             MILITARY_EXPERT_EXECUTE_ACK,
             indices.length ? indices : undefined,
           );
-    return r.ok ? { ok: true, cost: r.cost_usd ?? 0 } : { ok: false, error: r.error_message };
+    return r.ok ? { ok: true, cost: r.cost_usd ?? 0 } : { ok: false, error: r.error_message, cost: r.cost_usd ?? 0 };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : "The request failed." };
   }
@@ -138,7 +138,7 @@ export default function ExpertChapterRunner({
       setStatus(batches.length > 1 ? `Part ${i + 1} of ${batches.length}: ${batch.label}…` : `Reading ${batch.label.toLowerCase()}…`);
       const out = await runOne(expert, manuscriptId, batch.indices);
       if (!out.ok) {
-        setStatus(`${batch.label}: ${out.error}`);
+        setStatus(`${batch.label}: ${out.error}${out.cost ? ` This part was not saved. It cost about $${out.cost.toFixed(2)}.` : ""}`);
         break;
       }
       costs.push(out.cost);

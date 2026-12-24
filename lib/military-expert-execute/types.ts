@@ -23,6 +23,8 @@ export interface MilitaryExpertExecuteUiFailure {
   ok: false;
   error_code: MilitaryExpertExecuteUiErrorCode;
   error_message: string;
+  /** What the failed call cost, when it reached the AI provider. */
+  cost_usd?: number;
 }
 
 export interface MilitaryExpertExecuteFindingView {

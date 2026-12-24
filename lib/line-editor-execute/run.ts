@@ -51,8 +51,9 @@ export interface RunLineEditorExecuteArgs {
 function fail(
   error_code: LineEditorExecuteUiFailure["error_code"],
   error_message: string,
+  cost_usd?: number,
 ): LineEditorExecuteUiFailure {
-  return { ok: false, error_code, error_message };
+  return { ok: false, error_code, error_message, ...(cost_usd ? { cost_usd } : {}) };
 }
 
 function isSnapshot(
@@ -338,6 +339,7 @@ export async function runLineEditorExecuteForManuscript(
       (result.error_code as LineEditorExecuteUiFailure["error_code"]) ??
         "execute_failed",
       message,
+      result.cost?.total_cost_usd,
     );
   }
 

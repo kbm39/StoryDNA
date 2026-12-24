@@ -38,7 +38,7 @@ import { teleplayDocx } from "@/lib/screen-adaptation/teleplay-docx.ts";
 import { getManuscriptMeta, getManuscriptReviewContext } from "@/lib/reviews.ts";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
-type Fail = { ok: false; error: string };
+type Fail = { ok: false; error: string; cost_usd?: number | null };
 
 const MIGRATION_HINT = "Database migration required. Apply supabase/migrations/0049_expert_passes.sql.";
 const friendly = (m: string) => (m.includes("expert_passes") ? MIGRATION_HINT : m);
@@ -185,7 +185,7 @@ export async function createSeasonMap(
     return { ok: false, error: e instanceof Error ? e.message : "The season map request failed." };
   }
   const map = parseSeasonMap(result.text, book.chapters);
-  if (!map) return { ok: false, error: "The expert's season map could not be read. Try again." };
+  if (!map) return { ok: false, error: "The expert's season map could not be read. Try again.", cost_usd: result.cost };
 
   const { data, error } = await getSupabaseAdmin()
     .from("expert_passes")
@@ -207,7 +207,7 @@ export async function createSeasonMap(
     })
     .select(COLS)
     .single();
-  if (error) return { ok: false, error: friendly(error.message) };
+  if (error) return { ok: false, error: friendly(error.message), cost_usd: result.cost };
   return { ok: true, map: toMap(data as Row) };
 }
 

@@ -3,8 +3,11 @@
  * Hardens extract against truncated / unterminated provider JSON (max_tokens).
  */
 
+import { coerceReviewStatus } from "@/lib/expert-review/coerce.ts";
 import { isolateFirstJsonValue } from "@/lib/ai/revision-candidate-recovery.ts";
 import {
+  LIBRARIAN_ESCALATION_EXPERTS,
+  LIBRARIAN_REVIEW_STATUSES,
   LIBRARIAN_DEFINITION_VERSION,
   LIBRARIAN_KEY,
   LIBRARIAN_NEGATIVE_ACCURACY_STATUSES,
@@ -483,6 +486,8 @@ export function buildLibrarianLiveSystemPrompt(): string {
     "strengths must be a non-empty string array naming specific credible research-supported depictions.",
     "overall_accuracy_assessment.conclusion must be a non-empty string; include primary_strengths/primary_concerns arrays.",
     "Keep the JSON compact: prefer 3–8 high-signal findings, short excerpts (≤40 words), and concise summaries so the response finishes inside the token budget.",
+    `review_status must be exactly "complete", or "partial" if you could not finish.`,
+    `escalation_expert, when used, must be exactly one of: ${LIBRARIAN_ESCALATION_EXPERTS.join(", ")}. Leave it out if none fits.`,
     `Required top-level keys: ${LIBRARIAN_MODEL_OUTPUT_KEYS.join(", ")}.`,
   ].join("\n");
 }
@@ -593,7 +598,7 @@ export function applyLibrarianSystemOwnedFields(
     review_scope: identity.review_scope ?? "sample",
     review_status: identity.repaired_truncated || softFilledMissingFields
       ? "partial"
-      : ((raw.review_status as LibrarianReview["review_status"]) ?? "complete"),
+      : coerceReviewStatus(raw.review_status, LIBRARIAN_REVIEW_STATUSES, Array.isArray(raw.findings) ? raw.findings.length : 0),
     authoritative: false,
     summary,
     strengths,

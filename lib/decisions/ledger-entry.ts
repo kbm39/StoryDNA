@@ -6,7 +6,8 @@
  *
  * What is ledger-eligible: a decision a future review could plausibly raise
  * again. That includes rejections and "don't ask again" (a withdrawn finding is
- * itself a decision) and accepted story or scene changes. Accepted sentence
+ * itself a decision) and accepted story or scene changes, once the edit is in
+ * the book (in-book.ts). Accepted sentence
  * polish from the Line Editor or Humanizer is a mechanical fix and is not
  * logged, or the ledger would fill with hundreds of one-word edits. Deferred
  * points are not settled, and "raised again" is bookkeeping.
@@ -34,6 +35,9 @@ export interface LedgerEntryDraft {
   name: string;
   fields: Record<string, string>;
 }
+
+/** The ledger's category for a finding the author turned down. */
+export const WITHDRAWN_CATEGORY = "Withdrawn finding";
 
 const SENTENCE_EXPERTS = new Set(["line_editor", "humanizer"]);
 
@@ -92,7 +96,7 @@ export function ledgerEntryForDecision(d: LedgerDecisionInput): LedgerEntryDraft
     Date: d.date,
     Detail: detail,
     Scope: d.bookTitle,
-    Category: d.decision === "rejected" || d.decision === "suppressed" ? "Withdrawn finding" : "Accepted change",
+    Category: d.decision === "rejected" || d.decision === "suppressed" ? WITHDRAWN_CATEGORY : "Accepted change",
     Key: d.findingKey,
     Expert: expert,
   };

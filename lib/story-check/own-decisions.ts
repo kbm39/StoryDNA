@@ -1,10 +1,11 @@
 /**
  * An edit may not be its own authority.
  *
- * Accepting an edit writes it to the decisions ledger at once, before the
- * whole-story check has read it. The check is told that a settled decision
- * wins over any editor, so it was being told that the author had already ruled
- * for the very edits it was judging, and it passed them. Decisions that only
+ * The whole-story check is told that a settled decision wins over any editor.
+ * Accepting an edit used to write it to the decisions ledger at once, so the
+ * check was told that the author had already ruled for the very edits it was
+ * judging, and it passed them. Accepted edits now wait until they are in the
+ * book, but a ledger can hold older or repeated entries, so decisions that only
  * record the acceptance of an edit still on the list are left out here. Once
  * the edit is in the book it is off the list, and its decision counts. Pure.
  */

@@ -27,6 +27,7 @@ import { uploadToDrive, type DriveResult } from "@/lib/drive/upload.ts";
 import { editAlreadyInDraft } from "@/lib/edit-choices/recommended.ts";
 import { findingKey, SETTLED_AGAINST } from "@/lib/decisions/decisions.ts";
 import { loadCurrentDecisions, recordDecision } from "@/app/actions/decisions.ts";
+import { settleEditsInBook } from "@/lib/decisions/ledger-write.ts";
 import { matchQuoteStyle } from "@/lib/story-check/mechanics.ts";
 import { checkKey, clearedForBook, currentCheck, draftKey, type StoryCheck } from "@/lib/story-check/story-check.ts";
 
@@ -399,7 +400,7 @@ export async function saveChoicesAsNewVersion(
   const supabase = getSupabaseAdmin();
   const { data: manuscript, error } = await supabase
     .from("manuscripts")
-    .select("storage_path, original_filename, title, current_version_id")
+    .select("storage_path, original_filename, title, series_id, current_version_id")
     .eq("id", manuscriptId)
     .maybeSingle();
   if (error) return { ok: false, error: error.message };
@@ -491,6 +492,21 @@ export async function saveChoicesAsNewVersion(
       ...dropped.map((d) => d.choice.id),
     ]);
   revalidatePath(`/manuscripts/${manuscriptId}`, "layout");
+
+  // These edits are now in the book, so the ledger may record them. Best
+  // effort: the draft is already saved.
+  try {
+    const inBook = new Set([...result.applied, ...result.alreadyApplied].map((a) => a.id));
+    const replaced = new Set(dropped.map((d) => d.choice.id));
+    await settleEditsInBook({
+      book: { id: manuscriptId, title: manuscript.title, series_id: manuscript.series_id },
+      versionTitle: newName,
+      inBook: listed.choices.filter((c) => inBook.has(c.id)),
+      waiting: listed.choices.filter((c) => !inBook.has(c.id) && !replaced.has(c.id)),
+    });
+  } catch {
+    /* ledger write is best effort */
+  }
 
   const failed = result.failed.map((f) => byId.get(f.id)!).filter(Boolean);
   const pass = await finishPass({

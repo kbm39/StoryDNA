@@ -5,7 +5,7 @@ import { assertManuscriptAccess } from "@/lib/auth/dal.ts";
 import { currentDecisions, findingKey, type Decision, type DecisionRecord } from "@/lib/decisions/decisions.ts";
 import { getManuscriptMeta } from "@/lib/reviews.ts";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
-import { ledgerEntryForDecision, retiresLedgerEntry } from "@/lib/decisions/ledger-entry.ts";
+import { writeLedgerForDecision } from "@/lib/decisions/ledger-write.ts";
 
 type Fail = { ok: false; error: string };
 
@@ -65,104 +65,13 @@ export async function recordDecision(input: {
     .select("finding_key, finding_id, expert_key, finding_title, excerpt, decision, chosen_text, note, created_at")
     .single();
   if (error) return { ok: false, error: friendly(error.message) };
-  // Keep the Resolved-Decisions Ledger in the story bible in step. Best effort:
+  // Keep the Resolved-Decisions Ledger in the story bible in step. An accepted
+  // edit is not written yet: it waits until it is in the book. Best effort:
   // the decision itself is already saved, so a ledger hiccup never undoes it.
   try {
-    await writeLedgerForDecision(meta, row);
+    await writeLedgerForDecision(meta, data as DecisionRecord);
   } catch {
     /* ledger write is best effort */
   }
   return { ok: true, record: data as DecisionRecord };
-}
-
-/** Book title without the version suffix, e.g. "Price of Redemption". */
-function bookTitleOf(title: string): string {
-  return title.replace(/_/g, " ").replace(/\s*\(text\)\s*$/i, "").replace(/\s*REVISED[\s\S]*$/i, "").trim() || title;
-}
-
-async function ledgerBibleId(meta: { id: string; title: string; series_id?: string | null }): Promise<string | null> {
-  const supabase = getSupabaseAdmin();
-  const col = meta.series_id ? "series_id" : "standalone_manuscript_id";
-  const key = meta.series_id ?? meta.id;
-  const found = await supabase.from("story_bibles").select("id").eq(col, key).maybeSingle();
-  const id = (found.data as { id?: string } | null)?.id;
-  if (id) return id;
-  const created = await supabase
-    .from("story_bibles")
-    .insert({ title: `${bookTitleOf(meta.title)} Story Bible`, [col]: key })
-    .select("id")
-    .single();
-  return (created.data as { id?: string } | null)?.id ?? null;
-}
-
-async function writeLedgerForDecision(
-  meta: { id: string; title: string; series_id?: string | null },
-  row: {
-    finding_key: string;
-    expert_key: string;
-    finding_title: string | null;
-    excerpt: string | null;
-    decision: Decision;
-    chosen_text: string | null;
-    note: string | null;
-  },
-): Promise<void> {
-  const supabase = getSupabaseAdmin();
-  const today = new Date().toISOString().slice(0, 10);
-  const draft = ledgerEntryForDecision({
-    bookTitle: bookTitleOf(meta.title),
-    versionLabel: meta.title.replace(/_/g, " "),
-    expertKey: row.expert_key,
-    findingKey: row.finding_key,
-    findingTitle: row.finding_title,
-    excerpt: row.excerpt,
-    decision: row.decision,
-    chosenText: row.chosen_text,
-    note: row.note,
-    date: today,
-  });
-  const retire = retiresLedgerEntry(row.decision);
-  if (!draft && !retire) return;
-  const bibleId = await ledgerBibleId(meta);
-  if (!bibleId) return;
-  const existing = await supabase
-    .from("story_bible_entries")
-    .select("id, fields")
-    .eq("bible_id", bibleId)
-    .eq("kind", "decision")
-    .eq("fields->>Key", row.finding_key)
-    .limit(1)
-    .maybeSingle();
-  const prev = existing.data as { id: string; fields: Record<string, string> } | null;
-  const now = new Date().toISOString();
-  if (retire) {
-    if (!prev) return;
-    await supabase
-      .from("story_bible_entries")
-      .update({
-        status: "rejected",
-        fields: { ...prev.fields, Detail: `Reopened by the author on ${today}; no longer settled. Was: ${prev.fields.Detail ?? ""}` },
-        updated_at: now,
-      })
-      .eq("id", prev.id);
-    return;
-  }
-  if (!draft) return;
-  if (prev) {
-    await supabase
-      .from("story_bible_entries")
-      .update({ name: draft.name, fields: draft.fields, status: "confirmed", updated_at: now })
-      .eq("id", prev.id);
-  } else {
-    await supabase.from("story_bible_entries").insert({
-      bible_id: bibleId,
-      kind: "decision",
-      name: draft.name,
-      fields: draft.fields,
-      status: "confirmed",
-      source: "author",
-      source_manuscript_id: meta.id,
-      updated_at: now,
-    });
-  }
 }

@@ -9,6 +9,7 @@ import { createHash } from "node:crypto";
 import { countManuscriptWords } from "@/lib/word-count";
 import { readDocxSourceWordCount } from "@/lib/docx-properties";
 import { nextVersionTitle } from "@/lib/draft-name.ts";
+import { settleFromUploadedDraft } from "@/lib/decisions/ledger-write.ts";
 import { getManuscriptText } from "@/lib/reviews";
 import { listIssues } from "@/lib/issues";
 import { recheckIssues as recheckOpenAI } from "@/lib/ai/openai";
@@ -61,7 +62,7 @@ export async function uploadRevision(
   const supabase = getSupabaseAdmin();
   const { data: manuscript, error: msErr } = await supabase
     .from("manuscripts")
-    .select("title, current_version_id")
+    .select("title, series_id, current_version_id")
     .eq("id", manuscriptId)
     .maybeSingle();
   if (msErr || !manuscript) return { ok: false, error: msErr?.message ?? "Manuscript not found." };
@@ -114,6 +115,15 @@ export async function uploadRevision(
     .eq("id", manuscriptId);
   if (updateError) {
     return { ok: false, error: `The draft was saved but could not be made current: ${updateError.message}` };
+  }
+
+  // Chosen edits this draft shows as made are settled now. Best effort: the
+  // draft is already saved.
+  try {
+    const m = manuscript as { title: string; series_id: string | null };
+    await settleFromUploadedDraft({ id: manuscriptId, title: m.title, series_id: m.series_id }, newTitle, extractedText);
+  } catch {
+    /* ledger write is best effort */
   }
 
   revalidatePath(`/manuscripts/${manuscriptId}`, "layout");

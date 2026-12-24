@@ -7,6 +7,7 @@ import mammoth from "mammoth";
 import { getSupabaseAdmin, MANUSCRIPTS_BUCKET } from "@/lib/supabase/server";
 import { countManuscriptWords } from "@/lib/word-count";
 import { readDocxSourceWordCount } from "@/lib/docx-properties";
+import { settleFromNewManuscript } from "@/lib/decisions/ledger-write.ts";
 
 const DOCX_MIME =
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
@@ -136,6 +137,14 @@ export async function uploadManuscript(
     // Roll back the stored file so we don't orphan it.
     await supabase.storage.from(MANUSCRIPTS_BUCKET).remove([storagePath]);
     return { ok: false, error: `Saving manuscript failed: ${insertError.message}` };
+  }
+
+  // Edits chosen on the last draft that this one shows as made are settled now.
+  // Best effort: the upload is already saved.
+  try {
+    await settleFromNewManuscript({ id, title, ownerId: owner.id }, extractedText);
+  } catch {
+    /* ledger write is best effort */
   }
 
   revalidatePath("/");

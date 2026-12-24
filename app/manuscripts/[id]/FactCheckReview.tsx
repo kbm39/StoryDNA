@@ -199,7 +199,7 @@ export interface ReviewActions {
   ask(input: { itemKey: string; history: AskTurn[]; question: string }): Promise<({ ok: true } & AskTurn) | Fail>;
 }
 
-/** The book's review actions: accepted wording becomes a chosen edit and lands in the decisions ledger. */
+/** The book's review actions: accepted wording becomes a chosen edit, and lands in the decisions ledger once it is in the book. */
 export function bookActions(manuscriptId: string): ReviewActions {
   return {
     async resolve(input) {

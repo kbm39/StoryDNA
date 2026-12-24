@@ -84,4 +84,6 @@ test("drafts of one book share a title", () => {
   assert.equal(bookTitleOf("My_Book_REVISED-42"), "My Book");
   assert.equal(bookTitleOf("My_Book_REVISED-43 - Galleywright tracked changes"), "My Book");
   assert.equal(bookTitleOf("My Book"), "My Book");
+  assert.equal(bookTitleOf("My_Book - Galleywright tracked changes"), "My Book");
+  assert.equal(bookTitleOf("My Book (Galleywright v3) - Galleywright tracked changes (1)"), "My Book");
 });

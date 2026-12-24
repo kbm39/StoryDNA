@@ -67,7 +67,7 @@ export function acceptancesNowInBook(
   );
 }
 
-/** Book title without the version suffix, e.g. "Price of Redemption". */
+/** Book title without the version suffix or the tag an exported file carries, e.g. "Price of Redemption". */
 export function bookTitleOf(title: string): string {
-  return title.replace(/_/g, " ").replace(/\s*\(text\)\s*$/i, "").replace(/\s*REVISED[\s\S]*$/i, "").trim() || title;
+  return title.replace(/_/g, " ").replace(/\s*-\s*Galleywright tracked changes[\s\S]*$/i, "").replace(/\s*\(Galleywright v\d+\)/gi, "").replace(/\s*\(text\)\s*$/i, "").replace(/\s*REVISED[\s\S]*$/i, "").trim() || title;
 }

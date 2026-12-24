@@ -29,7 +29,8 @@ On December 24, 2026 a ledger held 21 entries for edits the author had accepted 
 2. **The ledger is written when the edit is in the book:** when Galleywright saves the edits as a new draft, or when the author uploads a draft that shows the edit as made (`lib/decisions/in-book.ts`). An upload counts whether it is the book's next draft or a separate manuscript with the same title.
 3. **No proof, no entry.** If the uploaded draft does not show the edit word for word, nothing is written. An author who rewrites an edit by hand in Word gets no entry for it.
 4. **A plan with several edits** is written only when none of them is still waiting.
-5. **An old "leave as is" ruling** is retired when the author accepts an edit to the same finding, so it cannot be used against that edit.
+5. **A replaced edit** reopens its finding, since it will not go into the book.
+6. **An old "leave as is" ruling** is retired when the author accepts an edit to the same finding, so it cannot be used against that edit.
 
 Rejections, "never raise again", notes and "I will revise it by hand" are written at once, as before.
 

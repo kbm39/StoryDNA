@@ -47,6 +47,7 @@ export async function saveManuscriptIntake(
   input: IntakeInput,
 ): Promise<SaveIntakeResult> {
   await assertManuscriptAccess(manuscriptId);
+  const author = await requireUser();
   if (!manuscriptId) return { ok: false, error: "Missing manuscript id." };
   const supabase = getSupabaseAdmin();
   const now = new Date().toISOString();
@@ -58,7 +59,7 @@ export async function saveManuscriptIntake(
   } else if (input.relation === "new_series" && input.series_name.trim()) {
     const { data, error } = await supabase
       .from("series")
-      .insert({ title: input.series_name.trim() })
+      .insert({ title: input.series_name.trim(), owner_id: author.id })
       .select("id")
       .single();
     if (error) return { ok: false, error: `Creating the series failed: ${error.message}` };
@@ -104,7 +105,6 @@ export async function saveManuscriptIntake(
   if (intakeErr) return { ok: false, error: `Saving the intake failed: ${intakeErr.message}` };
 
   // Remember author-level preferences.
-  const author = await requireUser();
   await supabase.from("author_profile").upsert(
     {
       id: author.id,

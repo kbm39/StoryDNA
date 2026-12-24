@@ -27,6 +27,7 @@ import { uploadToDrive, type DriveResult } from "@/lib/drive/upload.ts";
 import { editAlreadyInDraft } from "@/lib/edit-choices/recommended.ts";
 import { findingKey, SETTLED_AGAINST } from "@/lib/decisions/decisions.ts";
 import { loadCurrentDecisions, recordDecision } from "@/app/actions/decisions.ts";
+import { settleEditsInBook } from "@/lib/decisions/ledger-write.ts";
 import { matchQuoteStyle } from "@/lib/story-check/mechanics.ts";
 import { checkKey, clearedForBook, currentCheck, draftKey, type StoryCheck } from "@/lib/story-check/story-check.ts";
 
@@ -144,14 +145,15 @@ const NONE_CLEARED = "Every chosen edit is waiting for your decision below, so t
 
 /**
  * The acceptance on file for a queued edit. Its passage can be longer than the
- * edit's, when only some words of it change, so it is found by overlap. New
+ * edit's, when only some words of it change, so it is found by overlap, or by
+ * the finding when one plan made several edits. New
  * decisions must be written under its passage, or the ledger keeps both.
  */
-async function acceptanceFor(manuscriptId: string, c: Pick<EditChoice, "expert_key" | "finding_title" | "before_text">) {
+async function acceptanceFor(manuscriptId: string, c: Pick<EditChoice, "expert_key" | "finding_id" | "finding_title" | "before_text">) {
   for (const d of (await loadCurrentDecisions(manuscriptId)).values()) {
     if (d.decision !== "accepted" && d.decision !== "accepted_modified") continue;
     if (d.expert_key !== c.expert_key || (d.finding_title ?? "") !== (c.finding_title ?? "").slice(0, 500)) continue;
-    if (d.excerpt && passagesOverlap(d.excerpt, c.before_text)) return d;
+    if ((d.finding_id && d.finding_id === c.finding_id) || (d.excerpt && passagesOverlap(d.excerpt, c.before_text))) return d;
   }
   return null;
 }
@@ -250,9 +252,8 @@ export async function queueEditChoice(
       .in("id", overlapping.map((c) => c.id));
     if (delErr) return { ok: false, error: friendly(delErr.message) };
   }
-  const replaced = overlapping
-    .filter((c) => !(c.expert_key === input.expertKey && c.finding_id === input.findingId))
-    .map((c) => ({ expert_key: c.expert_key, finding_title: c.finding_title }));
+  const displaced = overlapping.filter((c) => !(c.expert_key === input.expertKey && c.finding_id === input.findingId));
+  const replaced = displaced.map((c) => ({ expert_key: c.expert_key, finding_title: c.finding_title }));
 
   const { data, error } = await supabase
     .from("expert_edit_choices")
@@ -268,6 +269,21 @@ export async function queueEditChoice(
     .select("id, expert_key, finding_id, finding_title, chapter_label, before_text, after_text, created_at")
     .single();
   if (error) return { ok: false, error: friendly(error.message) };
+  // The edit this one replaced will not go into the book, so its finding (or
+  // the whole plan it belonged to) is no longer settled.
+  for (const c of displaced) {
+    const prior = await acceptanceFor(input.manuscriptId, c);
+    if (!prior) continue;
+    await recordDecision({
+      manuscriptId: input.manuscriptId,
+      expertKey: c.expert_key,
+      findingId: c.finding_id,
+      findingTitle: c.finding_title,
+      excerpt: prior.excerpt,
+      decision: "reopened",
+      note: "Another chosen edit replaced this one before it went into the book.",
+    });
+  }
   return { ok: true, choice: data as EditChoice, replaced };
 }
 
@@ -399,7 +415,7 @@ export async function saveChoicesAsNewVersion(
   const supabase = getSupabaseAdmin();
   const { data: manuscript, error } = await supabase
     .from("manuscripts")
-    .select("storage_path, original_filename, title, current_version_id")
+    .select("storage_path, original_filename, title, series_id, current_version_id")
     .eq("id", manuscriptId)
     .maybeSingle();
   if (error) return { ok: false, error: error.message };
@@ -491,6 +507,20 @@ export async function saveChoicesAsNewVersion(
       ...dropped.map((d) => d.choice.id),
     ]);
   revalidatePath(`/manuscripts/${manuscriptId}`, "layout");
+
+  // These edits are now in the book, so the ledger may record them. Best
+  // effort: the draft is already saved.
+  try {
+    const inBook = new Set([...result.applied, ...result.alreadyApplied].map((a) => a.id));
+    await settleEditsInBook({
+      book: { id: manuscriptId, title: manuscript.title, series_id: manuscript.series_id },
+      versionTitle: newName,
+      inBook: listed.choices.filter((c) => inBook.has(c.id)),
+      waiting: listed.choices.filter((c) => !inBook.has(c.id)),
+    });
+  } catch {
+    /* ledger write is best effort */
+  }
 
   const failed = result.failed.map((f) => byId.get(f.id)!).filter(Boolean);
   const pass = await finishPass({

@@ -61,8 +61,9 @@ export default function LedgerImport({ manuscriptId }: { manuscriptId: string })
     <section className="my-6 rounded border border-gray-200 p-4">
       <h3 className="font-semibold">Your decisions ledger</h3>
       <p className="mt-1 text-sm text-gray-600">
-        Every call you settle in the app (rejecting a finding, telling an expert never to raise it again, or accepting
-        a story or scene change) is written here automatically. Sentence polish you accept is not logged.
+        Every call you settle in the app is written here automatically. Rejecting a finding, or telling an expert never
+        to raise it again, is written at once. A story or scene change you accept is written when it is in your saved or
+        uploaded draft. Sentence polish you accept is not logged.
       </p>
       <button
         type="button"
